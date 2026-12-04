@@ -10,9 +10,9 @@ Every task must respect these. Values are copied from [PRD.md](PRD.md) and [ARCH
 
 | Constraint | Value |
 |---|---|
-| Resources | Gentle on CPU and RAM, installs without hassle on any device, including with the optional AI model. |
+| Resources | Gentle on CPU and RAM, installs without hassle on any device. |
 | Optimization | No fixed limits; most optimized option, measured before implementing (D14) |
-| Capture | Saved in ≤ 2 taps |
+| Logging | A habit tick is one tap; money saves on the Income/Expense tap |
 | Offline | 100% of features work without internet |
 | Network | No analytics, no network calls by default (no CDN fonts or scripts) |
 | Money | Integer minor units plus an ISO 4217 code per row; shown as `USD 2200`, never a symbol (D13) |
@@ -24,20 +24,20 @@ Every task must respect these. Values are copied from [PRD.md](PRD.md) and [ARCH
 
 ### 0.1 Pin the open choices
 
-The docs leave these open. Recommended answers below; record the final ones in [DECISIONS.md](DECISIONS.md) as D17 onward (D13 to D16 are already settled).
+The docs leave these open. Recommended answers below; record the final ones in [DECISIONS.md](DECISIONS.md) as D24 onward (D13 to D23 are already settled).
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
 | a | Preact or React | Preact + `@preact/preset-vite` | Smallest runtime |
-| b | Language | TypeScript, strict mode | Parser and money logic need types |
+| b | Language | TypeScript, strict mode | Money logic needs types |
 | c | Test runner | Vitest (unit), Playwright (one offline smoke test) | Vitest shares Vite config; Playwright can force offline |
 | d | IDs and dates | `crypto.randomUUID()`, native `Date` and `Intl` | No dependency needed |
 | e | Time zone | Device local time for "today", "tomorrow", habit dates and the daily snapshot | Bangladesh is UTC+6; using UTC dates would shift entries made before 6 am to the previous day |
 | f | Undo mechanism | In-memory stack of inverse operations, one per save/edit/delete, cleared on reload. Older recovery uses snapshots | The data model has soft delete and snapshots but no undo log |
-| g | What "learn from corrections" stores | Clause skeleton: normalized clause with numbers replaced by `#` and the detected person removed (`lunch 120tk` → `lunch #tk`). Single-word mappings only when the user picks the word on the edit card | Mapping a common word like "from" would misfile everything after it |
-| h | Repayment linking | Link to the person's oldest open loan. Loan is settled when linked repayments total ≥ its amount. Partial repayment leaves it open with the remainder shown. Overpayment shows a warning on the confirm card | Spec says "links open loan" but not which one |
-| i | Money with no kind word | Currency amount and no other kind signal → expense (matches `lunch 120tk`). Bare number with a money verb → the user's currency (RISKS ambiguity rule) | Implied by the acceptance tests, never stated |
-| j | Device-only settings | New `meta` key-value table (`last_export_at`, `persist_granted`, gate counters). Not exported, except `country` and `currency`, which export as `settings` | Backup banner (F13) needs a stored export date; no table holds it |
+| g | (Maybe later, parser) What "learn from corrections" stores | Clause skeleton: normalized clause with numbers replaced by `#` and the detected person removed (`lunch 120tk` → `lunch #tk`). Single-word mappings only when the user picks the word on the edit card | Mapping a common word like "from" would misfile everything after it |
+| h | (Maybe later, loans) Repayment linking | Link to the person's oldest open loan. Loan is settled when linked repayments total ≥ its amount. Partial repayment leaves it open with the remainder shown. Overpayment shows a warning on the confirm card | Spec says "links open loan" but not which one |
+| i | (Maybe later, parser) Money with no kind word | Currency amount and no other kind signal → expense (matches `lunch 120tk`). Bare number with a money verb → the user's currency (RISKS ambiguity rule) | Implied by the acceptance tests, never stated |
+| j | Device-only settings | New `meta` key-value table (`last_export_at`, `persist_granted`). Not exported, except `country` and `currency`, which export as `settings` | Backup banner (F13) needs a stored export date; no table holds it |
 | k | Hosting | GitHub Pages, ASCII repo name `APP_ID`, Vite `base: '/APP_ID/'` | Free; GitHub drops `'` and `৳` from repo names, and the base path must match the repo |
 | l | Merge clock (open) | Hybrid logical clock, to confirm | Plain `updated_at` can drop edits when clocks drift; changing base fields after v1 needs a migration (RISKS #18) |
 | m | Cross-device data | Settled (D16): JSON export on one device, import on the other; no third-party provider | F22, D16 |
@@ -57,41 +57,40 @@ src/
   lib/       currencies.ts (country list), money.ts (toMinor, formatMoney), date.ts (localDate, addDays), digits.ts (Bangla → 0-9)
   db/        schema.ts (Dexie tables + versions), repo.ts (CRUD), undo.ts, meta.ts
   backup/    export.ts, import.ts, validate.ts, migrate.ts, snapshot.ts
-  parser/    normalize.ts, split.ts, extract.ts, classify.ts, rules.ts, parse.ts
-  ui/        Capture.tsx, ConfirmCard.tsx, Banner.tsx, lists/*.tsx
-tests/       mirrors src/, plus parser.acceptance.test.ts and e2e/offline.spec.ts
+  ui/        Habits.tsx, Money.tsx, Todos.tsx, Notes.tsx, Dashboard.tsx, Settings.tsx, Banner.tsx
+tests/       mirrors src/, plus e2e/offline.spec.ts
 ```
 
-## Phase 1: MVP (F1 to F14, F21 to F23)
+## Phase 1: MVP (F6 to F14, F21 to F24)
 
-Tasks 1 to 3 and task 4 are independent. The parser can be built in parallel with the storage work.
+Do tasks 1 to 3 first.
 
 ### Task 1: PWA shell
 - `vite-plugin-pwa` with `registerType: 'prompt'`, manifest (name, icons, `display: standalone`), precache all assets.
 - Request `navigator.storage.persist()` on every launch; store the result in `meta`; show a one-time warning if denied (RISKS #8).
 - When opened in iPhone Safari (not from the icon), show an "Add to Home Screen" hint: the tab and the icon keep separate copies of the data (D15).
-- Update flow: "New version available" banner; reload only when the capture box is empty, so an unsaved entry is never lost.
+- Update flow: "New version available" banner; reload only when no form has unsaved input, so an unsaved entry is never lost.
 - Use system fonts only. Android and iOS both ship Bangla fonts.
 
 **Done when:** installs to the home screen on your phone, opens in airplane mode, update banner appears after a redeploy.
 
 ### Task 2: Tables, CRUD and undo
-- Dexie schema for every table in ARCHITECTURE.md plus `meta`. All rows carry the base fields (`id`, `created_at`, `updated_at`, `deleted_at`, `source_text`).
+- Dexie schema for every table in ARCHITECTURE.md plus `meta`. All rows carry the base fields (`id`, `created_at`, `updated_at`, `deleted_at`).
 - `repo.ts`: `add(table, fields)`, `update(table, id, patch)`, `softDelete(table, id)`, `list(table, filter?)`. Every write sets `updated_at` and pushes an inverse operation to `undo.ts`.
 - `undo.ts`: `undo(): Promise<boolean>` reverses the last operation.
-- `lib/currencies.ts`: the country list from ARCHITECTURE.md (country, code, minor digits, input words). `currencyFor(country)` and `currenciesForWord(word)`.
+- `lib/currencies.ts`: the country list from ARCHITECTURE.md (country, code, minor digits, input words). `currencyFor(country)`.
 - `lib/money.ts`: `toMinor("100.50", "BDT") === 10050`; `toMinor("1500", "JPY") === 1500`; rejects more decimals than the currency allows. `formatMoney(220000, "USD") === "USD 2200"`; `formatMoney(10050, "BDT") === "BDT 100.50"`. No symbols anywhere in output.
 - `lib/date.ts`: `localDate(d)` returns `YYYY-MM-DD` in device time.
-- `lib/digits.ts`: `toAsciiDigits("৫০০") === "500"`. Shared with the parser's normalize step, so Task 4 stays independent.
+- `lib/digits.ts`: `toAsciiDigits("৫০০") === "500"`. Used by the amount field.
 
 **Tests:** add/edit/soft-delete each table; undo each of the three; `toMinor` edge cases (`"0.1"`, `"1,000"`, `toAsciiDigits("৫০০")`, `"1.5"` for JPY rejected); `formatMoney` never outputs a symbol; a date at 01:00 local time maps to the local day, not the UTC day.
 
 **Done when:** tests pass and records survive a reload.
 
-### Task 3: Export, import, snapshots (before any capture UI)
+### Task 3: Export, import, snapshots (before any entry screen)
 - `exportAll(): ExportFile` in the exact format from ARCHITECTURE.md, soft-deleted rows included so deletions merge.
 - Share via `navigator.share` with a file; fall back to a download. Set `meta.last_export_at`.
-- `importFile(json)`: the 6-step merge rule from ARCHITECTURE.md (reject → migrate → validate → snapshot → one transaction, newer `updated_at` wins → undo).
+- `importFile(json)`: the merge rule from ARCHITECTURE.md (reject → migrate → validate → snapshot → one transaction, newer `updated_at` wins → undo).
 - Storage folder (F23): if `showDirectoryPicker` exists, let the user pick a folder and store the handle. Write the export format there after every write (save, edit, delete, undo, import), keeping a few rotated older files. At launch read and merge it. Show "Reconnect folder" when permission has lapsed. Test on a real Android phone: normal folders can be picked and permission persists.
 - `takeSnapshot()` on first open each local day; keep the last 7. `restoreSnapshot(id)`.
 - `migrate.ts` starts with an empty v1 migration list so the mechanism exists before it is needed.
@@ -100,58 +99,55 @@ Tasks 1 to 3 and task 4 are independent. The parser can be built in parallel wit
 
 **Done when:** all pass, plus a manual export from the phone imports on a laptop with 100% of records, and on the daily Android phone a normal folder can be picked and permission persists.
 
-### Task 4: Rules parser
-- `parse(text, ctx): ParsedItem[]` where `ctx = { dictionary, habits, now, currency }` (`currency` is the user's default code) and `ParsedItem = { type, fields, source_text }`, type one of `activity | task | note | money | habit_log`.
-- Pipeline as in ARCHITECTURE.md. Fix these spec problems first, each with a failing test:
+### Task 4: Habit grid (F9)
+- First run (F21): "Where are you from?" picker from `currencies.ts`, saved to `meta.country` and `meta.currency`. Shown once.
+- App frame with a bottom bar on phones. Suggest a few visual designs before building this first screen (D23).
+- Add, edit, delete a habit with optional start and end dates. Grid of habit rows × day columns, with month navigation.
 
-| Problem in the current spec | Fix | Test input → expected |
-|---|---|---|
-| Splitting on `.` and `,` breaks numbers | Split only on `.` or `,` not between digits | `paid 100.50 tk` → expense 10050 BDT; `rent 1,000 taka` → expense 100000 BDT |
-| Currency words hard-coded to taka | Read words from `currencies.ts`; accept them before or after the number; shared words resolve per D13 | `৫০০ টাকা রিকশা` → expense 50000 BDT; `tk 500 rickshaw` → 50000 BDT; `lunch $12` with default USD → 1200 USD; `book $12` with default BDT → 1200 USD |
-| Durations and times read as amounts | Extract time ranges and durations first; amounts skip claimed numbers | `studied 2 hours and spent 50 on tea` → activity 120 min + expense 5000 in the default currency |
-| `[-–to]+` is a character class, not "to" | Use `(?:-|–|to)` | `10 to 12 class` → activity 10:00–12:00 |
-| Repayment needs DB state | Keep `parse` pure: output `money/lent` with `repayment: true` and the person. Linking happens at save time (Task 5) | `ankush returned 200` → money/lent, 20000 BDT, ankush, `repayment: true` |
+**Tests:** today and past days can be ticked, future days cannot; days outside the dates are greyed and not counted; a tick survives reload and can be undone.
 
-- Every row of the acceptance table in ARCHITECTURE.md becomes a test in `tests/parser.acceptance.test.ts`.
-- Benchmark test: record the average parse time of 100 typical sentences.
+**Done when:** tests pass and ticking works on the phone.
 
-**Done when:** all acceptance and fix tests pass. No UI needed.
+### Task 5: Money and categories (F8)
+- Amount and description fields, category picker (default others), date (default today), Income and Expense buttons that save.
+- Add custom categories. List with edit and delete. Amount field accepts Bangla digits.
 
-### Task 5: Capture box and confirm card
-- First run (F21): "Where are you from?" picker from `currencies.ts`, saved to `meta.country` and `meta.currency`. Shown once, before the capture box.
-- Home screen is the capture box (F1). Enter → `parse` → confirm card listing each item (F3). Money items show the code, e.g. `USD 2200`.
-- One tap saves all items (tap 2). Tapping an item opens inline edit: type, amount, currency, times, person, due.
-- Saving writes through `repo.ts`, so undo works. Keep `source_text` on every record.
-- Repayments link to an open loan at save time using decision 0.1h. Test: `ankush returned 200` with two open loans links to the older one; a repayment equal to the remainder marks that loan settled.
-- Increment `meta` counters: `saves_total`, `saves_edited` (for the gate metric).
+**Tests:** each button saves the right kind; an empty or invalid amount is rejected; a custom category exports and imports; amounts show as `BDT 120`.
 
-**Done when:** typing the README example and tapping save produces one activity and one lent record in 2 taps.
+**Done when:** tests pass and a wrong entry can be fixed from the list.
 
-### Task 6: Lists
-- One screen per type: Activity, Task, Note, Money, Habit. Each supports view, edit, soft delete with undo.
-- Money list shows totals by kind and by currency; spending totals use `expense` only (RISKS #2); different currencies are never summed (RISKS #16).
-- Tasks: toggle done. Habits: define a habit, tap to log today, show the current streak.
+### Task 6: To-dos (F6)
+- Text, date and time, all required. Done, edit, delete.
+- "Not done" computed from due + 24 h (D22). Show pending to-dos when the app opens; the final reminder mechanism is open.
 
-**Done when:** every type can be created by capture and edited from its list.
+**Tests:** a missing date or time is rejected; 23 h 59 min after due is not "not done", 24 h after is; it can still be ticked.
 
-### Task 7: Learn from corrections
-- When a confirm-card edit changes an item's type, save the clause skeleton (decision 0.1g) to `dictionary`.
-- Dictionary is checked before rules (step 1 of the pipeline).
+**Done when:** tests pass.
 
-**Tests:** correct `gym 1h` from activity to habit_log once → `gym 2h` files as habit_log; a correction never stores a bare stop word; dictionary entries export and import.
+### Task 7: Notes (F7)
+Optional title and body; add, search, edit, delete.
 
-**Done when:** tests pass and the edit-once behaviour works on the phone.
+**Done when:** search finds text in title or body, and a deleted note can be restored with undo.
 
-### Task 8: Safety rails
+### Task 8: Dashboard (F24)
+- Habit %: ticked days ÷ days in range, overall, per habit, daily average, weekly, monthly, yearly.
+- Money: income vs expense by day, week, month; spending by category; tap a day for its entries. Currencies are never summed together.
+- Decide what a "week" is first (PRD, Open).
+
+**Tests:** percentages ignore out-of-range and future days; totals match a hand count; two currencies stay separate.
+
+**Done when:** tests pass.
+
+### Task 9: Safety rails
 - Backup banner (F13): red when `last_export_at` is missing or > 7 days old, one tap to export.
 - Undo toast after every save, edit, delete and import (F14).
 - Settings screen: country (changes the default currency for new entries only), export, import, restore snapshot, storage-persist status.
-- Gate stats screen: days with at least one entry in the last 14 (from `created_at`), and `1 - saves_edited / saves_total`. All local, no analytics.
+- Gate stats screen: days with at least one entry in the last 14 (from `created_at`). All local, no analytics.
 
 **Done when:** banner appears when the clock is moved forward 8 days; stats match a hand count.
 
-### Task 9: Release hardening
-- [ ] Playwright smoke test: load app, go offline, capture an entry, reload, entry still there.
+### Task 10: Release hardening
+- [ ] Playwright smoke test: load app, go offline, add an entry, reload, entry still there.
 - [ ] Installability check in DevTools > Application (manifest and service worker show no errors).
 - [ ] iPhone: clear Safari history and website data, then confirm the home-screen app still has its entries.
 - [ ] Android: clear Chrome site data, then record whether the installed app lost its entries.
@@ -161,45 +157,38 @@ Tasks 1 to 3 and task 4 are independent. The parser can be built in parallel wit
 - [ ] README: install steps for Android and iPhone, backup advice, privacy statement (no network calls).
 - [ ] Tag `v1.0.0`, deploy, install on your phone from the Pages URL.
 
-**Done when:** every item in the FEATURE_ENGINEERING definition of done holds for F1 to F14 and F21 to F23.
+**Done when:** every item in the FEATURE_ENGINEERING definition of done holds for F6 to F14 and F21 to F24.
 
 ## Phase 2: Usage gate (2 weeks)
 
 - Use the app daily. Change nothing except bug fixes.
-- Each evening, glance at the gate stats screen. Note misfiled inputs; they become parser tests later.
+- Each evening, glance at the gate stats screen. Note anything slow or annoying to enter.
 - Export a backup at least weekly. At the end, test export → import on a second device.
 
-**Pass:** used on ≥ 12 of 14 days, ≥ 90% saved without edits, zero data loss, second-device restore 100%.
+**Pass:** used on ≥ 12 of 14 days, zero data loss, second-device restore 100%.
 **Fail:** stop. Write down why in DECISIONS.md. The idea failed cheaply, which is the point of the gate.
 
-## Phase 3: v1.1 (only after the gate passes)
-
-| Feature | Steps | Done when |
-|---|---|---|
-| F15 Goals | Add `goals` CRUD; compute progress by querying the source table for the period (never store progress); progress bar per goal | "Study 60 h this month" shows the correct sum from activities |
-| F16 Loan balances | Per-person, per-currency view: lent minus repayments, borrowed minus repayments, using decision 0.1h | Balances match a hand count of 10 mixed loans |
-
-Each follows the 12-step recipe in FEATURE_ENGINEERING.md, including export coverage and a schema bump if the shape changes.
-
-## Phase 4: v1.2 (each item only if its trigger fires)
+## Phase 3: Later (only after the gate passes, each only if needed)
 
 | Feature | Trigger | Key steps |
 |---|---|---|
-| F17 Smart mode | Rules misfile > 10% during real use | Follow the smart-mode section in FEATURE_ENGINEERING.md: 200+ labelled examples, 20% holdout, must beat rules, optional download, type only |
 | F18 PIN lock | You want privacy on an unlocked phone | PIN screen on open; PIN hash in `meta`; no recovery other than a backup file |
 | F19 CSV export | You need data in a spreadsheet | One CSV per table from the same export data; amount and currency code in separate columns |
+| F20 Android APK | PWA backup friction hurts | Wrap the same build with Capacitor, write the daily export to a Syncthing folder. iPhone stays on the PWA (D1) |
 
-## Phase 5: v1.3 (only if PWA backup friction hurts)
+Each follows the 12-step recipe in FEATURE_ENGINEERING.md, including export coverage and a schema bump if the shape changes.
 
-F20: wrap the same build with Capacitor for Android, write the daily export to a Syncthing folder. iPhone stays on the PWA (D1).
+Maybe later, not planned: parser and smart mode (D17), loans (D19).
 
 ## Running order at a glance
 
 | Order | Step | Can run in parallel with |
 |---|---|---|
 | 1 | Phase 0 decisions and setup | |
-| 2 | Tasks 1, 2, 3 | Task 4 |
-| 3 | Tasks 5, 6, 7, 8 | |
-| 4 | Task 9, tag v1.0.0 | |
-| 5 | 2-week gate | |
-| 6 | v1.1, then v1.2 and v1.3 only on trigger | |
+| 2 | Tasks 1, 2, 3 | |
+| 3 | Task 4 (first run and app frame) | |
+| 4 | Tasks 5, 6, 7 | each other |
+| 5 | Tasks 8, 9 | |
+| 6 | Task 10, tag v1.0.0 | |
+| 7 | 2-week gate | |
+| 8 | Later phase, only on trigger | |

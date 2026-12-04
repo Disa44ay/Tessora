@@ -6,8 +6,6 @@
 | App | PWA: Preact (or React) + Vite | Tiny, free, any device |
 | Storage | IndexedDB via Dexie.js | Reliable, transactional, offline |
 | Offline | Service worker (vite-plugin-pwa) | Installable, works without network |
-| Parser | Plain TypeScript, no deps | Fast, deterministic, testable |
-| Smart mode (optional) | Transformers.js + tiny classifier | On-device, offline after download |
 | Hosting | GitHub Pages / Netlify | Free |
 | Native later | Capacitor (Android APK) | Same code, real file access |
 
@@ -20,26 +18,25 @@ id          uuid
 created_at  ISO datetime
 updated_at  ISO datetime   // merge key
 deleted_at  ISO datetime | null   // soft delete
-source_text string | null  // original input, for audit/fix
 ```
 
 | Table | Fields |
 |---|---|
-| activities | what, start, end, duration_min, tag |
-| tasks | title, due, done |
-| notes | body |
-| money | kind (expense/income/lent/borrowed), amount_minor (int), currency (ISO 4217 code, e.g. "BDT"), person, category, settled (bool), occurred_at, linked_id (repayment → loan) |
-| habits | name, target_per_week |
+| tasks | title, due (date and time, required), done |
+| notes | title (optional), body |
+| money | kind (expense/income), amount_minor (int), currency (ISO 4217 code, e.g. "BDT"), description, category (name), occurred_at |
+| categories | name, kind (expense/income); custom entries only |
+| habits | name, start_date (nullable), end_date (nullable) |
 | habit_logs | habit_id, date, done |
-| goals | metric (activity_minutes/expense_total/habit_days/task_done), filter (tag/category/habit_id), period (day/month/year), target |
-| dictionary | word, type, field (learned corrections) |
 | snapshots | taken_at, data (full export blob) |
 
-Goals are computed, never stored as progress: query the source table for the period and compare to target.
+Percentages, trends and a to-do's "not done" state are computed, never stored (D22). Built-in categories (D20) are constants in code, so two devices cannot create duplicate copies of them.
 
 ## Currency (D13)
 - First run asks "Where are you from?" from a fixed list in `src/lib/currencies.ts`. The choice sets the default currency; it can be changed in Settings and only affects new entries.
 - Each list entry: country, ISO 4217 code, minor-unit digits, and the words people type for it.
+
+"Input words" are used only by the parser (maybe later).
 
 | Country | Code | Minor digits | Input words (any case) |
 |---|---|---|---|
@@ -60,8 +57,8 @@ Starter list; more countries are added by editing this one file.
 
 - **Storage:** `amount_minor` is an integer in the currency's minor unit (poisha, cents). JPY has 0 minor digits, so `amount_minor` is whole yen.
 - **Display:** short code, space, number. No symbol, no full name. Decimals only when non-zero: `USD 2200`, `BDT 100.50`, `JPY 500`.
-- **Parsing:** a currency word in the clause sets that row's currency. No currency word → the user's default currency. A word shared by several currencies (`$`, `rs`, `dollar`) resolves to the user's currency when it is one of them, otherwise to the first in the list.
-- **Totals:** sums and loan balances are per currency. Different currencies are never added together; there is no exchange-rate conversion (it would need the network).
+- **New entries** use the current default currency. There is no per-entry currency picker.
+- **Totals:** sums are per currency. Different currencies are never added together; there is no exchange-rate conversion (it would need the network).
 
 ## Export format
 ```json
@@ -70,8 +67,8 @@ Starter list; more countries are added by editing this one file.
   "schema_version": 1,
   "exported_at": "2026-11-26T10:00:00Z",
   "settings": { "country": "Bangladesh", "currency": "BDT" },
-  "data": { "activities": [], "tasks": [], "notes": [], "money": [],
-            "habits": [], "habit_logs": [], "goals": [], "dictionary": [] }
+  "data": { "tasks": [], "notes": [], "money": [], "categories": [],
+            "habits": [], "habit_logs": [] }
 }
 ```
 
@@ -84,7 +81,14 @@ Starter list; more countries are added by editing this one file.
 6. Offer undo (restore snapshot).
 7. Write the result to the storage folder (F23) where available.
 
-## Parser pipeline
+## Maybe later: parser (not in v1, D17)
+Everything below applies only if a parser is built. It would need an `activities` type, loan kinds, a `dictionary` table (word, type, field) and a `source_text` field, none of which v1 has.
+
+- **Smart mode (optional):** Transformers.js + tiny classifier, on-device.
+- **Code:** plain TypeScript, no dependencies.
+- **Parsing:** a currency word in the clause sets that row's currency. No currency word → the user's default currency. A word shared by several currencies (`$`, `rs`, `dollar`) resolves to the user's currency when it is one of them, otherwise to the first in the list.
+
+### Parser pipeline
 ```
 text
  → normalize (lowercase, Bangla digits → 0-9, trim)
@@ -98,7 +102,7 @@ text
  → confirm card
 ```
 
-### Rule hints
+#### Rule hints
 | Signal | Pattern / words | Type |
 |---|---|---|
 | Time range | `\d{1,2}(:\d{2})?\s*(am|pm)?\s*[-–to]+\s*\d{1,2}(:\d{2})?\s*(am|pm)?` | activity |
@@ -112,7 +116,7 @@ text
 | Future | tomorrow, kal, next, need to, have to, korte hobe | task |
 | Habit | clause contains a defined habit name + done/korlam | habit_log |
 
-## Parser acceptance tests
+### Parser acceptance tests
 User's country is Bangladesh (default BDT) unless the row says otherwise. Amounts are `amount_minor` with the row's currency.
 
 | Input | Expected |
