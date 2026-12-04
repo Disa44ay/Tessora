@@ -1,0 +1,135 @@
+# Architecture
+
+## Stack
+| Layer | Choice | Why |
+|---|---|---|
+| App | PWA: Preact (or React) + Vite | Tiny, free, any device |
+| Storage | IndexedDB via Dexie.js | Reliable, transactional, offline |
+| Offline | Service worker (vite-plugin-pwa) | Installable, works without network |
+| Parser | Plain TypeScript, no deps | Fast, deterministic, testable |
+| Smart mode (optional) | Transformers.js + tiny classifier | On-device, offline after download |
+| Hosting | GitHub Pages / Netlify | Free |
+| Native later | Capacitor (Android APK) | Same code, real file access |
+
+**Where data lives (D16):** where the browser has a folder picker, the user's chosen folder is the source of truth and Dexie is the working copy. Without a picker (iPhone), Dexie is the only copy besides exports.
+
+## Data model
+Every table has these base fields:
+```
+id          uuid
+created_at  ISO datetime
+updated_at  ISO datetime   // merge key
+deleted_at  ISO datetime | null   // soft delete
+source_text string | null  // original input, for audit/fix
+```
+
+| Table | Fields |
+|---|---|
+| activities | what, start, end, duration_min, tag |
+| tasks | title, due, done |
+| notes | body |
+| money | kind (expense/income/lent/borrowed), amount_minor (int), currency (ISO 4217 code, e.g. "BDT"), person, category, settled (bool), occurred_at, linked_id (repayment → loan) |
+| habits | name, target_per_week |
+| habit_logs | habit_id, date, done |
+| goals | metric (activity_minutes/expense_total/habit_days/task_done), filter (tag/category/habit_id), period (day/month/year), target |
+| dictionary | word, type, field (learned corrections) |
+| snapshots | taken_at, data (full export blob) |
+
+Goals are computed, never stored as progress: query the source table for the period and compare to target.
+
+## Currency (D13)
+- First run asks "Where are you from?" from a fixed list in `src/lib/currencies.ts`. The choice sets the default currency; it can be changed in Settings and only affects new entries.
+- Each list entry: country, ISO 4217 code, minor-unit digits, and the words people type for it.
+
+| Country | Code | Minor digits | Input words (any case) |
+|---|---|---|---|
+| Bangladesh | BDT | 2 | taka, tk, bdt, ৳, টাকা |
+| India | INR | 2 | rupee, rupees, rs, inr, ₹ |
+| Pakistan | PKR | 2 | rupee, rupees, rs, pkr |
+| United States | USD | 2 | dollar, dollars, buck, bucks, usd, $ |
+| Canada | CAD | 2 | dollar, dollars, cad, $ |
+| Australia | AUD | 2 | dollar, dollars, aud, $ |
+| United Kingdom | GBP | 2 | pound, pounds, gbp, £ |
+| Euro area | EUR | 2 | euro, euros, eur, € |
+| United Arab Emirates | AED | 2 | dirham, dirhams, aed |
+| Saudi Arabia | SAR | 2 | riyal, riyals, sar |
+| Malaysia | MYR | 2 | ringgit, rm, myr |
+| Japan | JPY | 0 | yen, jpy, ¥ |
+
+Starter list; more countries are added by editing this one file.
+
+- **Storage:** `amount_minor` is an integer in the currency's minor unit (poisha, cents). JPY has 0 minor digits, so `amount_minor` is whole yen.
+- **Display:** short code, space, number. No symbol, no full name. Decimals only when non-zero: `USD 2200`, `BDT 100.50`, `JPY 500`.
+- **Parsing:** a currency word in the clause sets that row's currency. No currency word → the user's default currency. A word shared by several currencies (`$`, `rs`, `dollar`) resolves to the user's currency when it is one of them, otherwise to the first in the list.
+- **Totals:** sums and loan balances are per currency. Different currencies are never added together; there is no exchange-rate conversion (it would need the network).
+
+## Export format
+```json
+{
+  "app": "APP_ID",
+  "schema_version": 1,
+  "exported_at": "2026-11-26T10:00:00Z",
+  "settings": { "country": "Bangladesh", "currency": "BDT" },
+  "data": { "activities": [], "tasks": [], "notes": [], "money": [],
+            "habits": [], "habit_logs": [], "goals": [], "dictionary": [] }
+}
+```
+
+## Import / merge rule
+1. Parse JSON; reject if `app` ≠ "APP_ID" or `schema_version` unknown.
+2. Run migrations up to current version.
+3. Validate every record (required fields, types, integer amounts, currency code in the list). Apply `settings` only when the device has none yet; otherwise keep the device's settings (rows carry their own currency).
+4. Take a snapshot.
+5. In one transaction: same `id` → keep newer `updated_at`; new `id` → insert.
+6. Offer undo (restore snapshot).
+7. Write the result to the storage folder (F23) where available.
+
+## Parser pipeline
+```
+text
+ → normalize (lowercase, Bangla digits → 0-9, trim)
+ → split clauses on: " and ", ",", ".", " ar ", newline
+ → per clause:
+     1. dictionary lookup (learned words)        → type
+     2. smart mode classifier (if enabled)       → type
+     3. built-in rules                           → type
+     4. fallback                                 → note
+ → extract fields with regex (amount, time range, date, person)
+ → confirm card
+```
+
+### Rule hints
+| Signal | Pattern / words | Type |
+|---|---|---|
+| Time range | `\d{1,2}(:\d{2})?\s*(am|pm)?\s*[-–to]+\s*\d{1,2}(:\d{2})?\s*(am|pm)?` | activity |
+| Duration | `\d+(\.\d+)?\s*(h|hr|hour|ghonta)` | activity |
+| Amount | number with a currency word from `currencies.ts` before or after it (`500 taka`, `$12`, `12 usd`) | money |
+| Lent | took loan from me, nilo, dhar dilam, borrowed from me | money/lent |
+| Borrowed | i borrowed, dhar nilam, loan nilam | money/borrowed |
+| Repayment | returned, ferot dilo, paid back | money/lent + link |
+| Income | salary, pelam, got, received, income | money/income |
+| Expense | spent, paid, khoroch, kinlam, bought + amount | money/expense |
+| Future | tomorrow, kal, next, need to, have to, korte hobe | task |
+| Habit | clause contains a defined habit name + done/korlam | habit_log |
+
+## Parser acceptance tests
+User's country is Bangladesh (default BDT) unless the row says otherwise. Amounts are `amount_minor` with the row's currency.
+
+| Input | Expected |
+|---|---|
+| i prepared for exam from 10-2 pm | activity, 10:00–14:00, 240 min |
+| ankush took loan from me 500 taka | money/lent, 50000 BDT, ankush, unsettled |
+| lunch 120tk | money/expense, 12000 BDT |
+| ankush returned 200 | money/lent repayment → links open loan |
+| salary pelam 25000 | money/income, 2500000 BDT |
+| ৫০০ টাকা রিকশা | money/expense, 50000 BDT |
+| spent 20 usd on book | money/expense, 2000 USD |
+| lunch $12 (country United States) | money/expense, 1200 USD |
+| paid 2200 for rent (country United States) | money/expense, 220000 USD |
+| sushi 1500 yen | money/expense, 1500 JPY |
+| gym done | habit_log if habit "gym" exists, else note |
+| studied 2 hours and spent 50 on tea | activity 120 min + money/expense 5000 |
+| submit report tomorrow | task, due tomorrow |
+| feeling tired today | note |
+| 11-1 meeting | activity, 11:00–13:00 |
+| paid 100.50 tk | money/expense, 10050 BDT |
