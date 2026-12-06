@@ -1,3 +1,4 @@
 import { render } from 'preact'
+import { App } from './App.jsx'
 
-render(<p>Setup works.</p>, document.getElementById('app'))
+render(<App />, document.getElementById('app'))
