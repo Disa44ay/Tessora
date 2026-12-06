@@ -24,7 +24,7 @@ Every task must respect these. Values are copied from [PRD.md](PRD.md) and [ARCH
 
 ### 0.1 Pin the open choices
 
-Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D29 onward (D13 to D28 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
+Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D30 onward (D13 to D29 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
 
 | # | Question | Status | Why |
 |---|---|---|---|
@@ -105,7 +105,7 @@ Do tasks 1 to 3 first.
 
 ### Task 4: Habit grid (F9)
 - First run (F21): "Where are you from?" picker from `currencies.js`, saved to `meta.country` and `meta.currency`. Shown once.
-- App frame with a bottom bar on phones. Suggest a few visual designs before building this first screen (D23).
+- App frame with a bottom bar on phones. Plain skeleton, no styling (D29).
 - Add, edit, delete a habit with optional start and end dates. Grid of habit rows × day columns, with month navigation.
 
 **Tests:** today and past days can be ticked, future days cannot; days outside the dates are greyed and not counted; a tick survives reload and can be undone.
@@ -150,7 +150,12 @@ Optional title and body; add, search, edit, delete.
 
 **Done when:** banner appears when the clock is moved forward 8 days; stats match a hand count.
 
-### Task 10: Release hardening
+### Task 10: Design (skin)
+Give the plain screens from Tasks 4 to 9 their visual design: colours, spacing and type, with the app's own look and the bottom bar on phones (D23). Until this task, every screen is a plain skeleton (D29).
+
+**Done when:** you approve the look on your phone.
+
+### Task 11: Release hardening
 - [ ] Playwright smoke test: load app, go offline, add an entry, reload, entry still there.
 - [ ] Installability check in DevTools > Application (manifest and service worker show no errors).
 - [ ] iPhone: clear Safari history and website data, then confirm the home-screen app still has its entries.
@@ -193,6 +198,7 @@ Maybe later, not planned: parser and smart mode (D17), loans (D19).
 | 3 | Task 4 (first run and app frame) | |
 | 4 | Tasks 5, 6, 7 | each other |
 | 5 | Tasks 8, 9 | |
-| 6 | Task 10, tag v1.0.0 | |
-| 7 | 2-week gate | |
-| 8 | Later phase, only on trigger | |
+| 6 | Task 10 (design) | |
+| 7 | Task 11, tag v1.0.0 | |
+| 8 | 2-week gate | |
+| 9 | Later phase, only on trigger | |

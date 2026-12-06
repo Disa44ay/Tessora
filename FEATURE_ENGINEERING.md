@@ -36,7 +36,8 @@ How to add or build any feature. Short, direct, follow in order.
 | 7 | Notes | 2, 3, 4 | Add, search, edit, delete |
 | 8 | Dashboard | 4, 5 | Totals match a hand count |
 | 9 | Undo + backup reminder banner | 3 | Undo works; banner shows after 7 days |
-| 10 | **2-week usage gate** | 1–9 | Used ≥12 of 14 days |
+| 10 | Design (skin) | 4–9 | You approve the look on your phone |
+| 11 | **2-week usage gate** | 1–10 | Used ≥12 of 14 days |
 
 Do step 3 before steps 4–7: protect data before creating lots of it.
 
