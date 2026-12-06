@@ -24,7 +24,7 @@ Every task must respect these. Values are copied from [PRD.md](PRD.md) and [ARCH
 
 ### 0.1 Pin the open choices
 
-Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D30 onward (D13 to D29 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
+Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D31 onward (D13 to D30 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
 
 | # | Question | Status | Why |
 |---|---|---|---|
@@ -59,7 +59,7 @@ src/
   pages/        Habits, Money, Todos, Notes, Dashboard, Settings
   models/       schema.js (Dexie tables and versions), meta.js, migrate.js
   controllers/  repo.js, undo.js, export.js, import.js, snapshot.js
-  lib/          currencies.js, money.js, date.js, digits.js, validate.js
+  lib/          currencies.js, money.js, date.js, validate.js
 scripts/        size.js
 tests/          mirrors src/ and scripts/, plus e2e/offline.spec.js
 ```
@@ -86,9 +86,8 @@ Do tasks 1 to 3 first.
 - `lib/currencies.js`: the country list from ARCHITECTURE.md (country, code, minor digits). `currencyFor(country)`.
 - `lib/money.js`: `toMinor("100.50", "BDT") === 10050`; `toMinor("1500", "JPY") === 1500`; rejects more decimals than the currency allows. `formatMoney(220000, "USD") === "USD 2200"`; `formatMoney(10050, "BDT") === "BDT 100.50"`. No symbols anywhere in output.
 - `lib/date.js`: `localDate(d)` returns `YYYY-MM-DD` in device time.
-- `lib/digits.js`: `toAsciiDigits("৫০০") === "500"`. Used by the amount field.
 
-**Tests:** add/edit/soft-delete each table; undo each of the three; `toMinor` edge cases (`"0.1"`, `"1,000"`, `toAsciiDigits("৫০০")`, `"1.5"` for JPY rejected); `formatMoney` never outputs a symbol; a date at 01:00 local time maps to the local day, not the UTC day.
+**Tests:** add/edit/soft-delete each table; undo each of the three; `toMinor` edge cases (`"0.1"`, `"1,000"`, `"1.5"` for JPY rejected, Bangla digits such as `"৫০০"` rejected); `formatMoney` never outputs a symbol; a date at 01:00 local time maps to the local day, not the UTC day.
 
 **Done when:** tests pass and records survive a reload.
 
@@ -115,7 +114,7 @@ Do tasks 1 to 3 first.
 
 ### Task 5: Money and categories (F8)
 - Amount and description fields, category picker (default others), date (default today), Income and Expense buttons that save.
-- Add custom categories. List with edit and delete. Amount field accepts Bangla digits.
+- Add custom categories. List with edit and delete. Amount field takes English digits only (D30).
 
 **Tests:** each button saves the right kind; an empty or invalid amount is rejected; a custom category exports and imports; amounts show as `BDT 120`.
 
