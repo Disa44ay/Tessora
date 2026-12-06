@@ -54,11 +54,14 @@ Status of each choice. Decided items point to their D number. Record each new de
 ### Folder layout
 ```
 src/
-  lib/       currencies.js (country list), money.js (toMinor, formatMoney), date.js (localDate, addDays), digits.js (Bangla → 0-9)
-  db/        schema.js (Dexie tables + versions), repo.js (CRUD), undo.js, meta.js
-  backup/    export.js, import.js, validate.js, migrate.js, snapshot.js
-  ui/        Habits.jsx, Money.jsx, Todos.jsx, Notes.jsx, Dashboard.jsx, Settings.jsx, Banner.jsx
-tests/       mirrors src/, plus e2e/offline.spec.js
+  components/   reusable pieces: Banner, dialogs, form fields
+  layouts/      app frame: header, bottom bar
+  pages/        Habits, Money, Todos, Notes, Dashboard, Settings
+  models/       schema.js (Dexie tables and versions), meta.js, migrate.js
+  controllers/  repo.js, undo.js, export.js, import.js, snapshot.js
+  lib/          currencies.js, money.js, date.js, digits.js, validate.js
+scripts/        size.js
+tests/          mirrors src/ and scripts/, plus e2e/offline.spec.js
 ```
 
 ## Phase 1: MVP (F6 to F14, F21 to F24)
