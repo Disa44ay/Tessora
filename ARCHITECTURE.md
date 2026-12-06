@@ -29,6 +29,7 @@ deleted_at  ISO datetime | null   // soft delete
 | habits | name, start_date (nullable), end_date (nullable) |
 | habit_logs | habit_id, date, done |
 | snapshots | taken_at, data (full export blob) |
+| meta | key, value. Device-only settings (`last_export_at`, `persist_granted`, `country`, `currency`). Not exported, except `country` and `currency`, which export as `settings` (D28) |
 
 Percentages, trends and a to-do's "not done" state are computed, never stored (D22). Built-in categories (D20) are constants in code, so two devices cannot create duplicate copies of them.
 

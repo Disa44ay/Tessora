@@ -24,7 +24,7 @@ Every task must respect these. Values are copied from [PRD.md](PRD.md) and [ARCH
 
 ### 0.1 Pin the open choices
 
-Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D28 onward (D13 to D27 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
+Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D29 onward (D13 to D28 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
 
 | # | Question | Status | Why |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Status of each choice. Decided items point to their D number. Record each new de
 | g | (Maybe later, parser) What "learn from corrections" stores | Maybe later, not decided: Clause skeleton: normalized clause with numbers replaced by `#` and the detected person removed (`lunch 120tk` → `lunch #tk`). Single-word mappings only when the user picks the word on the edit card | Mapping a common word like "from" would misfile everything after it |
 | h | (Maybe later, loans) Repayment linking | Maybe later, not decided: Link to the person's oldest open loan. Loan is settled when linked repayments total ≥ its amount. Partial repayment leaves it open with the remainder shown. Overpayment shows a warning on the confirm card | Spec says "links open loan" but not which one |
 | i | (Maybe later, parser) Money with no kind word | Maybe later, not decided: Currency amount and no other kind signal → expense (matches `lunch 120tk`). Bare number with a money verb → the user's currency (RISKS ambiguity rule) | Implied by the acceptance tests, never stated |
-| j | Device-only settings | Open, suggestion: New `meta` key-value table (`last_export_at`, `persist_granted`). Not exported, except `country` and `currency`, which export as `settings` | Backup banner (F13) needs a stored export date; no table holds it |
+| j | Device-only settings | Decided: a `meta` key-value table (`last_export_at`, `persist_granted`). Not exported, except `country` and `currency`, which export as `settings` (D28) | Backup banner (F13) needs a stored export date; no table holds it |
 | k | Hosting | Open: host not chosen, probably not GitHub Pages. The base path and app id are set once it is | Phone install and offline checks need an HTTPS address, so they wait on this |
 | l | Merge clock (open) | Open, suggestion: Hybrid logical clock, to confirm | Plain `updated_at` can drop edits when clocks drift; changing base fields after v1 needs a migration (RISKS #18) |
 | m | Cross-device data | Settled (D16): JSON export on one device, import on the other; no third-party provider | F22, D16 |
