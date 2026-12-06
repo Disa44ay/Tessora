@@ -70,6 +70,7 @@ Do tasks 1 to 3 first.
 
 ### Task 1: PWA shell
 - `vite-plugin-pwa` with `registerType: 'prompt'`, manifest (name, icons, `display: standalone`), precache all assets.
+- Create the Dexie database (`models/schema.js`) with only the `meta` table; Task 2 adds the other tables before the first release.
 - Request `navigator.storage.persist()` on every launch; store the result in `meta`; show a one-time warning if denied (RISKS #8).
 - When opened in iPhone Safari (not from the icon), show an "Add to Home Screen" hint: the tab and the icon keep separate copies of the data (D15).
 - Update flow: "New version available" banner; reload only when no form has unsaved input, so an unsaved entry is never lost.
@@ -78,7 +79,7 @@ Do tasks 1 to 3 first.
 **Done when:** unit tests pass. The phone checks (installs to the home screen, opens in airplane mode, update banner appears after a redeploy) are done once hosting is chosen, because they need an HTTPS address.
 
 ### Task 2: Tables, CRUD and undo
-- Dexie schema for every table in ARCHITECTURE.md plus `meta`. All rows carry the base fields (`id`, `created_at`, `updated_at`, `deleted_at`).
+- Add every table in ARCHITECTURE.md to the schema Task 1 started. All rows carry the base fields (`id`, `created_at`, `updated_at`, `deleted_at`).
 - `repo.js`: `add(table, fields)`, `update(table, id, patch)`, `softDelete(table, id)`, `list(table, filter?)`. Every write sets `updated_at` and pushes an inverse operation to `undo.js`.
 - `undo.js`: `undo(): Promise<boolean>` reverses the last operation.
 - `lib/currencies.js`: the country list from ARCHITECTURE.md (country, code, minor digits). `currencyFor(country)`.
