@@ -37,7 +37,7 @@ Status of each choice. Decided items point to their D number. Record each new de
 | g | (Maybe later, parser) What "learn from corrections" stores | Maybe later, not decided: Clause skeleton: normalized clause with numbers replaced by `#` and the detected person removed (`lunch 120tk` → `lunch #tk`). Single-word mappings only when the user picks the word on the edit card | Mapping a common word like "from" would misfile everything after it |
 | h | (Maybe later, loans) Repayment linking | Maybe later, not decided: Link to the person's oldest open loan. Loan is settled when linked repayments total ≥ its amount. Partial repayment leaves it open with the remainder shown. Overpayment shows a warning on the confirm card | Spec says "links open loan" but not which one |
 | i | (Maybe later, parser) Money with no kind word | Maybe later, not decided: Currency amount and no other kind signal → expense (matches `lunch 120tk`). Bare number with a money verb → the user's currency (RISKS ambiguity rule) | Implied by the acceptance tests, never stated |
-| j | Device-only settings | Decided: a `meta` key-value table (`last_export_at`, `persist_granted`). Not exported, except `country` and `currency`, which export as `settings` (D28) | Backup banner (F13) needs a stored export date; no table holds it |
+| j | Device-only settings | Decided: a `meta` key-value table (`last_export_at`, `persist_granted`, `persist_warning_shown`). Not exported, except `country` and `currency`, which export as `settings` (D28) | Backup banner (F13) needs a stored export date; no table holds it |
 | k | Hosting | Open: host not chosen, probably not GitHub Pages. The base path and app id are set once it is | Phone install and offline checks need an HTTPS address, so they wait on this |
 | l | Merge clock (open) | Open, suggestion: Hybrid logical clock, to confirm | Plain `updated_at` can drop edits when clocks drift; changing base fields after v1 needs a migration (RISKS #18) |
 | m | Cross-device data | Settled (D16): JSON export on one device, import on the other; no third-party provider | F22, D16 |
@@ -71,9 +71,10 @@ Do tasks 1 to 3 first.
 ### Task 1: PWA shell
 - `vite-plugin-pwa` with `registerType: 'prompt'`, manifest (name, icons, `display: standalone`), precache all assets.
 - Create the Dexie database (`models/schema.js`) with only the `meta` table; Task 2 adds the other tables before the first release.
-- Request `navigator.storage.persist()` on every launch; store the result in `meta`; show a one-time warning if denied (RISKS #8).
-- When opened in iPhone Safari (not from the icon), show an "Add to Home Screen" hint: the tab and the icon keep separate copies of the data (D15).
-- Update flow: "New version available" banner; reload only when no form has unsaved input, so an unsaved entry is never lost.
+- Request `navigator.storage.persist()` on every launch; store the result in `meta`; show a one-time warning if denied (RISKS #8). The warning is tracked by the `meta` key `persist_warning_shown`.
+- When opened in iPhone or iPad Safari (not from the icon), show an "Add to Home Screen" hint: the tab and the icon keep separate copies of the data (D15). An iPad in desktop mode counts as an iPad. Other iOS browsers do not get the hint.
+- Update flow: "New version available" banner; reload only when no form has unsaved input, so an unsaved entry is never lost. If the user taps Update with unsaved input, show "Save first, then update."
+- The app name is the placeholder `App` until the real name is chosen (0.1 n). It is used for the manifest, the page title and the page heading.
 - Use system fonts only. Android and iOS both ship Bangla fonts.
 
 **Done when:** unit tests pass. The phone checks (installs to the home screen, opens in airplane mode, update banner appears after a redeploy) are done once hosting is chosen, because they need an HTTPS address.

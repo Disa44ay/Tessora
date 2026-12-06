@@ -31,5 +31,5 @@ Settled. Change only with a new entry explaining why.
 | D25 | Preact for the UI | User's choice | React |
 | D26 | Vitest for unit tests, Playwright for one offline browser test | User's choice | Not compared |
 | D27 | Browser built-ins for IDs and dates (`crypto.randomUUID()`, `Date`, `Intl`); no library | User's choice | ID and date libraries |
-| D28 | Device-only settings live in a `meta` key-value table (`last_export_at`, `persist_granted`, `country`, `currency`). It is not exported, except `country` and `currency`, which export as `settings` | User's choice | Not compared |
+| D28 | Device-only settings live in a `meta` key-value table (`last_export_at`, `persist_granted`, `persist_warning_shown`, `country`, `currency`). It is not exported, except `country` and `currency`, which export as `settings` | User's choice | Not compared |
 | D29 | The UI stays a plain skeleton (plain HTML structure, no colours or styling) until every feature task works. Visual design is its own later task (ROADMAP Task 10) | User's choice | Design suggestions at the first screen |
