@@ -27,3 +27,7 @@ Settled. Change only with a new entry explaining why.
 | D21 | A goal is a habit row with optional start and end dates, ticked by hand. No separate goals table | One concept to learn and store | Computed goals with metric and target |
 | D22 | A to-do requires a date and time. It shows "not done" 24 hours after that time if unticked; this is computed, never stored, and it can still be ticked. A reminder shows when the app opens; how it works is open | Missed to-dos stay visible | Optional dates; a stored "missed" state |
 | D23 | Habit percentages (daily average, weekly, monthly, yearly) and money trends live on the dashboard. The habit page is only the rows × days grid. The app has its own look, not that of the reference screenshot, with a bottom bar on phones | Keeps the habit page for ticking | Averages and weekly cards under the grid |
+| D24 | Plain JavaScript, no TypeScript | User's choice | TypeScript strict |
+| D25 | Preact for the UI | User's choice | React |
+| D26 | Vitest for unit tests, Playwright for one offline browser test | User's choice | Not compared |
+| D27 | Browser built-ins for IDs and dates (`crypto.randomUUID()`, `Date`, `Intl`); no library | User's choice | ID and date libraries |

@@ -3,10 +3,10 @@
 ## Stack
 | Layer | Choice | Why |
 |---|---|---|
-| App | PWA: Preact (or React) + Vite | Tiny, free, any device |
+| App | PWA: Preact + Vite, plain JavaScript | Tiny, free, any device |
 | Storage | IndexedDB via Dexie.js | Reliable, transactional, offline |
 | Offline | Service worker (vite-plugin-pwa) | Installable, works without network |
-| Hosting | GitHub Pages / Netlify | Free |
+| Hosting | Open: not chosen yet | Must be free and serve HTTPS |
 | Native later | Capacitor (Android APK) | Same code, real file access |
 
 **Where data lives (D16):** where the browser has a folder picker, the user's chosen folder is the source of truth and Dexie is the working copy. Without a picker (iPhone), Dexie is the only copy besides exports.
@@ -33,8 +33,8 @@ deleted_at  ISO datetime | null   // soft delete
 Percentages, trends and a to-do's "not done" state are computed, never stored (D22). Built-in categories (D20) are constants in code, so two devices cannot create duplicate copies of them.
 
 ## Currency (D13)
-- First run asks "Where are you from?" from a fixed list in `src/lib/currencies.ts`. The choice sets the default currency; it can be changed in Settings and only affects new entries.
-- Each list entry: country, ISO 4217 code, minor-unit digits, and the words people type for it.
+- First run asks "Where are you from?" from a fixed list in `src/lib/currencies.js`. The choice sets the default currency; it can be changed in Settings and only affects new entries.
+- Each list entry: country, ISO 4217 code and minor-unit digits. The input words in the table below are for the parser, which is maybe later.
 
 "Input words" are used only by the parser (maybe later).
 
@@ -85,7 +85,7 @@ Starter list; more countries are added by editing this one file.
 Everything below applies only if a parser is built. It would need an `activities` type, loan kinds, a `dictionary` table (word, type, field) and a `source_text` field, none of which v1 has.
 
 - **Smart mode (optional):** Transformers.js + tiny classifier, on-device.
-- **Code:** plain TypeScript, no dependencies.
+- **Code:** plain JavaScript, no dependencies.
 - **Parsing:** a currency word in the clause sets that row's currency. No currency word → the user's default currency. A word shared by several currencies (`$`, `rs`, `dollar`) resolves to the user's currency when it is one of them, otherwise to the first in the list.
 
 ### Parser pipeline
@@ -107,7 +107,7 @@ text
 |---|---|---|
 | Time range | `\d{1,2}(:\d{2})?\s*(am|pm)?\s*[-–to]+\s*\d{1,2}(:\d{2})?\s*(am|pm)?` | activity |
 | Duration | `\d+(\.\d+)?\s*(h|hr|hour|ghonta)` | activity |
-| Amount | number with a currency word from `currencies.ts` before or after it (`500 taka`, `$12`, `12 usd`) | money |
+| Amount | number with a currency word from `currencies.js` before or after it (`500 taka`, `$12`, `12 usd`) | money |
 | Lent | took loan from me, nilo, dhar dilam, borrowed from me | money/lent |
 | Borrowed | i borrowed, dhar nilam, loan nilam | money/borrowed |
 | Repayment | returned, ferot dilo, paid back | money/lent + link |

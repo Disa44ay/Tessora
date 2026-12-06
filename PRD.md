@@ -54,6 +54,7 @@ Dropped: F5 activity log (D18). F15 goals is part of F9 (D21).
 - What a "week" is on the dashboard: days 1–7, 8–14 and so on, or calendar weeks.
 - How to stop the same habit and day, ticked on two devices, from becoming two records after import.
 - What renaming or deleting a custom category does to entries that use it.
+- Where the app is hosted (probably not GitHub Pages). Phone install and offline checks wait on this.
 
 ## 5. Non-functional requirements
 | Area | Target |
@@ -62,7 +63,7 @@ Dropped: F5 activity log (D18). F15 goals is part of F9 (D21).
 | Optimization | No fixed limits; most optimized option, measured before implementing (D14) |
 | Offline | 100% of features work without internet |
 | Platforms | Android, iPhone, desktop — one PWA codebase |
-| Cost | Zero: free hosting (GitHub Pages / Netlify), no paid APIs |
+| Cost | Zero: free hosting (host not chosen yet), no paid APIs |
 | License | MIT; open-source dependencies only |
 | Privacy | No analytics, no network calls by default |
 | Reliability | Atomic writes; money stored as integer minor units with a currency code; schema-versioned export |

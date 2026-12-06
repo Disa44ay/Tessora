@@ -28,4 +28,4 @@ Like Clatri, but free, offline, open source, and your data never leaves your pho
 2. Free and open source (MIT), no paid dependency.
 3. Data is always exportable in a documented format.
 4. Every entry is editable and undoable.
-5. Lightweight: core app ~1–2 MB.
+5. Lightweight: gentle on CPU and RAM, installs on any device (D14).
