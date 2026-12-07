@@ -20,12 +20,12 @@ First user: the builder, in Bangladesh, on a phone daily. The product is open so
 | F9 | Habits & goals | A row is a name with optional start and end dates. Grid of habit rows × day columns, ticked by hand. Today and past days only. Days outside a row's dates are greyed and not counted |
 | F24 | Dashboard | Habit %: overall, per habit, daily average, weekly, monthly and yearly trend. Money: income vs expense by day, week and month, spending by category, tap a day to see its entries |
 | F10 | Export | One-tap JSON backup via share sheet / download |
-| F11 | Import | Choose a file, or on Chromium a folder. Validate → snapshot → atomic merge: the newest `updated_at` wins and the older copy is kept as a stale row (D35) |
+| F11 | Import | Choose a file, or on Chromium a folder. Validate → snapshot → atomic merge: the newest `updated_at` wins and the older copy is dropped (D39) |
 | F12 | Auto snapshots | Daily internal snapshot, keep last 7 |
 | F13 | Backup reminder | An always-visible "Last exported" date, and a banner on open when there has been no export or the last one is more than 7 days old (D36) |
 | F21 | Country & currency | First run asks "Where are you from?" from a fixed list; amounts show as currency code + number (`USD 2,200`, `BDT 100.50`; digits grouped by currency, D32), no symbol or full name; changeable in Settings (D13) |
 | F23 | Storage folder | Where the browser supports it (checked at runtime), user picks a folder; the app writes there after every write: save, edit, delete, import, and reads it at launch; "Reconnect folder" when permission lapses; works only on Chromium browsers, not on iPhone Safari or Firefox (D16, D34, D36) |
-| F22 | Same data across devices | Devices share data by exporting JSON on one and importing on the other: records match by creation date and time, the newest `updated_at` wins, the older copy is kept as a stale row, and the result is written to the storage folder where the browser allows it (D35). Each import is one-way (D16) |
+| F22 | Same data across devices | Devices share data by exporting JSON on one and importing on the other: records match by creation date and time, the newest `updated_at` wins, the older copy is dropped, and the result is written to the storage folder where the browser allows it (D39). Each import is one-way (D16) |
 
 ### Later (only on need)
 | ID | Feature |

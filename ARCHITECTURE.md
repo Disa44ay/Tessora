@@ -79,7 +79,7 @@ Starter list; more countries are added by editing this one file.
 2. Run migrations up to current version.
 3. Validate every record (required fields, types, integer amounts, currency code in the list). Apply `settings` only when the device has none yet; otherwise keep the device's settings (rows carry their own currency).
 4. Take a snapshot.
-5. In one transaction, match rows by `created_at` (UTC to the millisecond; an exported copy keeps it along with its `id`). The newest `updated_at` wins, whether the change is an edit or a delete. The older copy is kept as a stale row with a new `id` and a pointer to the entry it replaced (D35). A `created_at` with no match is inserted. When the app is empty, the file is copied in as it is.
+5. In one transaction, match rows by `created_at` (UTC to the millisecond; an exported copy keeps it along with its `id`). The newest `updated_at` wins, whether the change is an edit or a delete. The older copy is dropped, and a winning delete stays as one soft-deleted row (D39). A `created_at` with no match is inserted. When the app is empty, the file is copied in as it is.
 6. Write the result to the storage folder (F23) where available.
 
 ## Maybe later: parser (not in v1, D17)
