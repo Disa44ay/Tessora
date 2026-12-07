@@ -24,7 +24,7 @@ Every task must respect these. Values are copied from [PRD.md](PRD.md) and [ARCH
 
 ### 0.1 Pin the open choices
 
-Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D42 onward (D13 to D41 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
+Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D44 onward (D13 to D43 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
 
 | # | Question | Status | Why |
 |---|---|---|---|

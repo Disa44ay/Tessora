@@ -57,7 +57,7 @@ Percentages, trends and a to-do's "not done" state are computed, never stored (D
 Starter list; more countries are added by editing this one file.
 
 - **Storage:** `amount_minor` is an integer in the currency's minor unit (poisha, cents). JPY has 0 minor digits, so `amount_minor` is whole yen.
-- **Display:** short code, space, number, with digits grouped by currency (D32): lakh grouping for BDT, INR and PKR, Western grouping for every other code and as the fallback. No symbol, no full name. Decimals only when non-zero: `USD 2,200`, `BDT 1,00,000`, `BDT 100.50`, `JPY 500`.
+- **Display:** short code, space, number, with digits grouped by currency (D32): lakh grouping for BDT, INR and PKR, Western grouping for every other code and as the fallback. No symbol, no full name. Decimals only when non-zero: `USD 2,200`, `BDT 1,00,000`, `BDT 100.50`, `JPY 500`. A negative amount shows the minus after the code: `BDT -500` (D43, built at Task 5).
 - **Typing:** amounts are typed as plain digits with an optional decimal point. A typed comma is rejected (D32).
 - **New entries** use the current default currency. There is no per-entry currency picker.
 - **Totals:** sums are per currency. Different currencies are never added together; there is no exchange-rate conversion (it would need the network).
