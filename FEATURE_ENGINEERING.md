@@ -10,7 +10,7 @@ How to add or build any feature. Short, direct, follow in order.
 5. **Export** — Make sure new data is included in export and accepted by import.
 6. **Test first** — Before touching code, list the corner cases and write failing tests (happy path + edge cases).
 7. **Build** — Minimum code to pass the tests. No extra options.
-8. **Failsafe** — Can it lose or corrupt data? Add confirm, undo or snapshot.
+8. **Failsafe** — Can it lose or corrupt data? Add a confirm or a snapshot.
 9. **Offline check** — Works in airplane mode?
 10. **Size check** — Measure bundle size, speed and RAM. Did anything grow without a reason?
 11. **Use it** — Use it yourself for 3+ days before the next feature.
@@ -21,7 +21,7 @@ How to add or build any feature. Short, direct, follow in order.
 - [ ] Committed as one finished module
 - [ ] Works offline
 - [ ] Included in export/import
-- [ ] Undo or confirm for any data change
+- [ ] "Confirm delete?" before any delete; every entry editable
 - [ ] Docs updated
 
 ## Build order (MVP)
@@ -35,7 +35,7 @@ How to add or build any feature. Short, direct, follow in order.
 | 6 | To-dos | 2, 3, 4 | Missed one shows "not done" |
 | 7 | Notes | 2, 3, 4 | Add, search, edit, delete |
 | 8 | Dashboard | 4, 5 | Totals match a hand count |
-| 9 | Undo + backup reminder banner | 3 | Undo works; banner shows after 7 days |
+| 9 | Backup reminder banner | 3 | Banner shows after 7 days |
 | 10 | Design (skin) | 4–9 | You approve the look on your phone |
 | 11 | **2-week usage gate** | 1–10 | Used ≥12 of 14 days |
 

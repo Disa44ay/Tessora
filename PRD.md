@@ -20,13 +20,12 @@ First user: the builder, in Bangladesh, on a phone daily. The product is open so
 | F9 | Habits & goals | A row is a name with optional start and end dates. Grid of habit rows × day columns, ticked by hand. Today and past days only. Days outside a row's dates are greyed and not counted |
 | F24 | Dashboard | Habit %: overall, per habit, daily average, weekly, monthly and yearly trend. Money: income vs expense by day, week and month, spending by category, tap a day to see its entries |
 | F10 | Export | One-tap JSON backup via share sheet / download |
-| F11 | Import | Validate → snapshot → atomic merge → undo |
+| F11 | Import | Choose a file, or on Chromium a folder. Validate → snapshot → atomic merge: the newest `updated_at` wins and the older copy is kept as a stale row (D35) |
 | F12 | Auto snapshots | Daily internal snapshot, keep last 7 |
-| F13 | Backup reminder | Banner when last export > 7 days old |
-| F14 | Undo | Undo any save/edit/delete |
-| F21 | Country & currency | First run asks "Where are you from?" from a fixed list; amounts show as currency code + number (`USD 2200`, `BDT 100.50`), no symbol or full name; changeable in Settings (D13) |
-| F23 | Storage folder | Where the browser supports it (checked at runtime), user picks a folder; the app writes there after every write: save, edit, delete, undo, import, and reads it at launch; "Reconnect folder" when permission lapses; not available on iPhone (D16) |
-| F22 | Same data across devices | Devices share data by exporting JSON on one and importing on the other: records combine by id, the newer edit wins, and the result is written to the storage folder. Each import is one-way (D16) |
+| F13 | Backup reminder | An always-visible "Last exported" date, and a banner on open when there has been no export or the last one is more than 7 days old (D36) |
+| F21 | Country & currency | First run asks "Where are you from?" from a fixed list; amounts show as currency code + number (`USD 2,200`, `BDT 100.50`; digits grouped by currency, D32), no symbol or full name; changeable in Settings (D13) |
+| F23 | Storage folder | Where the browser supports it (checked at runtime), user picks a folder; the app writes there after every write: save, edit, delete, import, and reads it at launch; "Reconnect folder" when permission lapses; works only on Chromium browsers, not on iPhone Safari or Firefox (D16, D34, D36) |
+| F22 | Same data across devices | Devices share data by exporting JSON on one and importing on the other: records match by creation date and time, the newest `updated_at` wins, the older copy is kept as a stale row, and the result is written to the storage folder where the browser allows it (D35). Each import is one-way (D16) |
 
 ### Later (only on need)
 | ID | Feature |
@@ -42,7 +41,7 @@ First user: the builder, in Bangladesh, on a phone daily. The product is open so
 | F16 | Loans and balances per person (D19) |
 | F17 | "Smart mode": on-device tiny classifier model (~20–30 MB download) |
 
-Dropped: F5 activity log (D18). F15 goals is part of F9 (D21).
+Dropped: F5 activity log (D18). F14 undo (D31). F15 goals is part of F9 (D21).
 
 ### Won't (for now)
 - Cloud server, accounts, multi-user, sharing
@@ -54,7 +53,6 @@ Dropped: F5 activity log (D18). F15 goals is part of F9 (D21).
 - What a "week" is on the dashboard: days 1–7, 8–14 and so on, or calendar weeks.
 - How to stop the same habit and day, ticked on two devices, from becoming two records after import.
 - What renaming or deleting a custom category does to entries that use it.
-- Where the app is hosted (probably not GitHub Pages). Phone install and offline checks wait on this.
 
 ## 5. Non-functional requirements
 | Area | Target |
@@ -63,7 +61,7 @@ Dropped: F5 activity log (D18). F15 goals is part of F9 (D21).
 | Optimization | No fixed limits; most optimized option, measured before implementing (D14) |
 | Offline | 100% of features work without internet |
 | Platforms | Android, iPhone, desktop — one PWA codebase |
-| Cost | Zero: free hosting (host not chosen yet), no paid APIs |
+| Cost | Zero: free hosting (GitHub Pages, D33), no paid APIs |
 | License | MIT; open-source dependencies only |
 | Privacy | No analytics, no network calls by default |
 | Reliability | Atomic writes; money stored as integer minor units with a currency code; schema-versioned export |

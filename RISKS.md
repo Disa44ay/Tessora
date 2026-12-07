@@ -10,19 +10,23 @@ Ranked by how likely each is to kill the project.
 | 4 | Parser fails on real Banglish/typos | Rules written in English | Not in v1: no parser (D17) |
 | 5 | Phone lost = all data gone | Local-only; manual export forgotten | One-tap share backup; red banner if last backup > 7 days |
 | 6 | Data corrupted / bad edit | Bugs, mistakes | Daily internal snapshot, keep 7, restorable |
-| 7 | Bad import wipes data | Malformed / wrong file | Validate schema → snapshot → atomic transaction → undo |
-| 8 | Browser data evicted or cleared | Low disk, iOS policy; clearing site data on Android or PC likely wipes app storage; on iPhone the home-screen app most likely survives clearing Safari (test on a phone) | Storage folder (F23) where supported: files survive a clear, user picks the folder again; keep rotated older files; `storage.persist()` on every launch; exports. Snapshots (F12) inside app storage do not survive a clear |
+| 7 | Bad import wipes data | Malformed / wrong file | Validate schema → snapshot → atomic transaction |
+| 8 | Browser data evicted or cleared | Low disk, iOS policy; clearing site data on Android or PC likely wipes app storage; on iPhone the home-screen app most likely survives clearing Safari (test on a phone) | Storage folder (F23) where supported: files survive a clear, user picks the folder again; one dated snapshot file per day, last 7 kept (D36); `storage.persist()` on every launch; exports. Snapshots (F12) inside app storage do not survive a clear |
 | 9 | Money rounding errors | Floats (0.1+0.2) | Store integer minor units; format only on display |
 | 10 | Old backup won't import | Schema changed | `schema_version` + migration per version |
 | 11 | AI invents numbers | LLM hallucination | Not in v1: no AI (D17) |
 | 12 | AI model crashes weak phone | RAM limits | Not in v1: no AI (D17) |
 | 13 | iPhone "free" breaks | Native iOS needs $99/yr | Ship as PWA, not native |
 | 14 | Privacy (unlocked phone) | Finances visible | Optional PIN lock (later) |
-| 15 | Silent misfile | Wrong auto-classification | Not in v1: no automatic filing (D17). Edit and undo cover mistakes |
+| 15 | Silent misfile | Wrong auto-classification | Not in v1: no automatic filing (D17). Edit in place covers mistakes |
 | 16 | Mixed currencies summed | User travels or changes country | Every money row stores its `currency`; totals are per currency; no conversion |
 | 17 | Wrong currency on an entry | Shared words like `$` or `rs` | Not in v1: nothing is parsed; entries use the default currency |
-| 18 | Import merge drops an edit | Device clocks drift; the same record edited on two devices between imports | Choose the merge clock before coding (ROADMAP 0.1); snapshot before every merge; tests with skewed clocks |
+| 18 | Import merge picks the wrong copy | Device clocks drift, so "newest `updated_at`" can be wrong; the same record edited on two devices between imports | The older copy is kept as a stale row with its own id (D35), so nothing is lost and it can be recovered from the export; times are UTC to the millisecond; snapshot before every merge; tests with skewed clocks |
 | 19 | No storage folder on iPhone | Safari has no folder picker | App storage plus backup reminder and share-sheet export; native app only if this is not enough |
+| 20 | Safari deletes a site's data after 7 days | WebKit deletes all script-writable storage, IndexedDB included, after 7 days of Safari use without interaction on the site; home-screen apps are exempt (WebKit tracking-prevention page, read 2026-12-07) | iPhone users are asked to add the app to the home screen before entering data (D36); "Last exported" line and 7-day banner; restore with "Existing user" |
+| 21 | Safari tab and home-screen app hold separate data | WebKit isolates home-screen app data from Safari | Export from the tab, add to the home screen, then "Existing user" and choose the file (D36); the iPhone first-run hint (D15) |
+| 22 | Android folder permission lapses | Installed Android apps may not keep File System Access permission between launches (a Chromium issue-tracker request, excerpt only; not confirmed) | "Reconnect folder" prompt; the current file and 7 daily snapshots stay in the folder; test on a real Android phone (Task 3) |
+| 23 | Moving hosts empties every app | Browser data belongs to one site address, so a move from github.io to another domain starts every user empty | Users restore from their backup file with "Existing user"; keep the address stable once published; the manifest `id` is `/Tessora/` (D37) |
 
 ## Parser ambiguity rules (maybe later, not in v1)
 - "10-2 pm" → 10:00–14:00. If start > end and only end has am/pm, start is in the other half of day.

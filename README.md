@@ -2,7 +2,7 @@
 
 A free, open-source, offline-first personal tracker for habits, money, to-dos and notes, with a dashboard that shows your trends.
 
-Amounts always show as the currency code from your country, then the number: `BDT 500`, `USD 2200`.
+Amounts always show as the currency code from your country, then the number: `BDT 500`, `USD 2,200`.
 
 ## Pitch
 Like Clatri, but free, offline, open source, and your data never leaves your phone.
@@ -27,5 +27,5 @@ Like Clatri, but free, offline, open source, and your data never leaves your pho
 1. Local-first: works 100% offline, no server required.
 2. Free and open source (MIT), no paid dependency.
 3. Data is always exportable in a documented format.
-4. Every entry is editable and undoable.
+4. Every entry is editable. Deleting asks "Confirm delete?" first.
 5. Lightweight: gentle on CPU and RAM, installs on any device (D14).

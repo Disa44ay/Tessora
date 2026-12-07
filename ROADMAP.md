@@ -15,16 +15,16 @@ Every task must respect these. Values are copied from [PRD.md](PRD.md) and [ARCH
 | Logging | A habit tick is one tap; money saves on the Income/Expense tap |
 | Offline | 100% of features work without internet |
 | Network | No analytics, no network calls by default (no CDN fonts or scripts) |
-| Money | Integer minor units plus an ISO 4217 code per row; shown as `USD 2200`, never a symbol (D13) |
-| Export | `app: "APP_ID"`, `schema_version`, documented format |
-| Writes | Atomic; soft delete; undo or confirm on every data change |
+| Money | Integer minor units plus an ISO 4217 code per row; shown as `USD 2,200`, never a symbol (D13, D32) |
+| Export | `app: "tessora"`, `schema_version`, documented format |
+| Writes | Atomic; soft delete; "Confirm delete?" before every delete; every entry editable (D31) |
 | Cost and license | Zero cost, MIT, open-source dependencies only |
 
 ## Phase 0: Decisions and setup (half a day)
 
 ### 0.1 Pin the open choices
 
-Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D31 onward (D13 to D30 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
+Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D39 onward (D13 to D38 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
 
 | # | Question | Status | Why |
 |---|---|---|---|
@@ -33,21 +33,21 @@ Status of each choice. Decided items point to their D number. Record each new de
 | c | Test runner | Decided: Vitest for unit tests, Playwright for one offline smoke test (D26) | Vitest shares Vite config; Playwright can force offline |
 | d | IDs and dates | Decided: `crypto.randomUUID()`, native `Date` and `Intl` (D27) | No dependency needed |
 | e | Time zone | Open, suggestion: Device local time for "today", "tomorrow", habit dates and the daily snapshot | Bangladesh is UTC+6; using UTC dates would shift entries made before 6 am to the previous day |
-| f | Undo mechanism | Open, suggestion: In-memory stack of inverse operations, one per save/edit/delete, cleared on reload. Older recovery uses snapshots | The data model has soft delete and snapshots but no undo log |
+| f | Undo mechanism | Decided: no undo. Every entry is editable and deletes ask "Confirm delete?" (D31) | User's choice, 2026-12-07 |
 | g | (Maybe later, parser) What "learn from corrections" stores | Maybe later, not decided: Clause skeleton: normalized clause with numbers replaced by `#` and the detected person removed (`lunch 120tk` → `lunch #tk`). Single-word mappings only when the user picks the word on the edit card | Mapping a common word like "from" would misfile everything after it |
 | h | (Maybe later, loans) Repayment linking | Maybe later, not decided: Link to the person's oldest open loan. Loan is settled when linked repayments total ≥ its amount. Partial repayment leaves it open with the remainder shown. Overpayment shows a warning on the confirm card | Spec says "links open loan" but not which one |
 | i | (Maybe later, parser) Money with no kind word | Maybe later, not decided: Currency amount and no other kind signal → expense (matches `lunch 120tk`). Bare number with a money verb → the user's currency (RISKS ambiguity rule) | Implied by the acceptance tests, never stated |
 | j | Device-only settings | Decided: a `meta` key-value table (`last_export_at`, `persist_granted`, `persist_warning_shown`). Not exported, except `country` and `currency`, which export as `settings` (D28) | Backup banner (F13) needs a stored export date; no table holds it |
-| k | Hosting | Open: host not chosen, probably not GitHub Pages. The base path and app id are set once it is | Phone install and offline checks need an HTTPS address, so they wait on this |
-| l | Merge clock (open) | Open, suggestion: Hybrid logical clock, to confirm | Plain `updated_at` can drop edits when clocks drift; changing base fields after v1 needs a migration (RISKS #18) |
-| m | Cross-device data | Settled (D16): JSON export on one device, import on the other; no third-party provider | F22, D16 |
-| n | App name | Open: replaces every `APP_ID`. Set it before the first real export | The export key cannot change later without breaking import |
+| k | Hosting | Decided: GitHub Pages, public repo, deployed from GitHub Actions on `main`, served at `/Tessora/` (D33) | Phone install and offline checks need an HTTPS address; they can run once the first deploy is live |
+| l | Merge clock | Decided: plain `updated_at`, UTC to the millisecond; the newest wins; the older copy is kept as a stale row (D35) | User's choice, 2026-12-07; clock drift is covered in RISKS #18 |
+| m | Cross-device data | Settled (D16, D34): files only. JSON export on one device, import on the other; no third-party provider; Google routes rejected | F22, D16, D34 |
+| n | App name | Decided: Tessora. IndexedDB name and export `app` id `tessora`, manifest id `/Tessora/` (D37) | The export key cannot change later without breaking import |
 
 ### 0.2 Project setup
 - [x] `git init`, `.gitignore` and `LICENSE` (MIT, Sayeed) are in the repo.
 - [ ] Scaffold Vite with Preact and plain JavaScript (`npm create vite` prompts in a non-empty folder, so write the config by hand or scaffold in an empty folder and copy it in). Add `preact`, `@preact/preset-vite`, `dexie`, `vite-plugin-pwa`, `vitest`, `@playwright/test`.
 - [ ] Scripts in `package.json`: `dev`, `build`, `test`, `test:e2e`, `size` (reports gzipped JS+CSS size; no limit).
-- [ ] GitHub Actions workflow: `test`, `build`, `size`. The deploy step is added once hosting is chosen.
+- [ ] GitHub Actions workflow: `test`, `build`, `size`, then a deploy job to GitHub Pages that runs only on `main` (D33).
 
 **Done when:** CI is green on an empty app. The hosted URL loads once hosting is chosen.
 
@@ -58,7 +58,7 @@ src/
   layouts/      app frame: header, bottom bar
   pages/        Habits, Money, Todos, Notes, Dashboard, Settings
   models/       schema.js (Dexie tables and versions), meta.js, migrate.js
-  controllers/  repo.js, undo.js, export.js, import.js, snapshot.js
+  controllers/  repo.js, export.js, import.js, snapshot.js
   lib/          currencies.js, money.js, date.js, validate.js
 scripts/        size.js
 tests/          mirrors src/ and scripts/, plus e2e/offline.spec.js
@@ -74,32 +74,33 @@ Do tasks 1 to 3 first.
 - Request `navigator.storage.persist()` on every launch; store the result in `meta`; show a one-time warning if denied (RISKS #8). The warning is tracked by the `meta` key `persist_warning_shown`.
 - When opened in iPhone or iPad Safari (not from the icon), show an "Add to Home Screen" hint: the tab and the icon keep separate copies of the data (D15). An iPad in desktop mode counts as an iPad. Other iOS browsers do not get the hint.
 - Update flow: "New version available" banner; reload only when no form has unsaved input, so an unsaved entry is never lost. If the user taps Update with unsaved input, show "Save first, then update."
-- The app name is the placeholder `App` until the real name is chosen (0.1 n). It is used for the manifest, the page title and the page heading.
+- The app name is Tessora (0.1 n, D37). The placeholder `App` in the code is replaced in the rename step. It is used for the manifest, the page title and the page heading.
 - Use system fonts only. Android and iOS both ship Bangla fonts.
 
 **Done when:** unit tests pass. The phone checks (installs to the home screen, opens in airplane mode, update banner appears after a redeploy) are done once hosting is chosen, because they need an HTTPS address.
 
-### Task 2: Tables, CRUD and undo
+### Task 2: Tables and CRUD
 - Add every table in ARCHITECTURE.md to the schema Task 1 started. All rows carry the base fields (`id`, `created_at`, `updated_at`, `deleted_at`).
-- `repo.js`: `add(table, fields)`, `update(table, id, patch)`, `softDelete(table, id)`, `list(table, filter?)`. Every write sets `updated_at` and pushes an inverse operation to `undo.js`.
-- `undo.js`: `undo(): Promise<boolean>` reverses the last operation.
+- `repo.js`: `add(table, fields)`, `update(table, id, patch)`, `softDelete(table, id)`, `list(table, filter?)`. Every write sets `updated_at`.
 - `lib/currencies.js`: the country list from ARCHITECTURE.md (country, code, minor digits). `currencyFor(country)`.
-- `lib/money.js`: `toMinor("100.50", "BDT") === 10050`; `toMinor("1500", "JPY") === 1500`; rejects more decimals than the currency allows. `formatMoney(220000, "USD") === "USD 2200"`; `formatMoney(10050, "BDT") === "BDT 100.50"`. No symbols anywhere in output.
+- `lib/money.js`: `toMinor("100.50", "BDT") === 10050`; `toMinor("1500", "JPY") === 1500`; rejects more decimals than the currency allows. `formatMoney(220000, "USD") === "USD 2,200"`; `formatMoney(10050, "BDT") === "BDT 100.50"`; `formatMoney(10000000, "BDT") === "BDT 1,00,000"` (lakh grouping for BDT, INR and PKR, Western grouping for every other code and as the fallback, D32). `toMinor` rejects any typed comma and any amount that is not more than zero. No symbols anywhere in output.
 - `lib/date.js`: `localDate(d)` returns `YYYY-MM-DD` in device time.
 
-**Tests:** add/edit/soft-delete each table; undo each of the three; `toMinor` edge cases (`"0.1"`, `"1,000"`, `"1.5"` for JPY rejected, Bangla digits such as `"৫০০"` rejected); `formatMoney` never outputs a symbol; a date at 01:00 local time maps to the local day, not the UTC day.
+**Tests:** add/edit/soft-delete each table; `toMinor` edge cases (`"0.1"`, `"1,000"` rejected as a typed comma, `"1.5"` for JPY rejected, zero rejected, Bangla digits such as `"৫০০"` rejected); `formatMoney` never outputs a symbol; a date at 01:00 local time maps to the local day, not the UTC day.
 
 **Done when:** tests pass and records survive a reload.
 
 ### Task 3: Export, import, snapshots (before any entry screen)
-- `exportAll(): ExportFile` in the exact format from ARCHITECTURE.md, soft-deleted rows included so deletions merge.
-- Share via `navigator.share` with a file; fall back to a download. Set `meta.last_export_at`.
-- `importFile(json)`: the merge rule from ARCHITECTURE.md (reject → migrate → validate → snapshot → one transaction, newer `updated_at` wins → undo).
-- Storage folder (F23): if `showDirectoryPicker` exists, let the user pick a folder and store the handle. Write the export format there after every write (save, edit, delete, undo, import), keeping a few rotated older files. At launch read and merge it. Show "Reconnect folder" when permission has lapsed. Test on a real Android phone: normal folders can be picked and permission persists.
+- `exportAll(): ExportFile` in the exact format from ARCHITECTURE.md, soft-deleted and stale rows included so deletions and older copies merge (D35).
+- Share via `navigator.share` with a file; fall back to a download. Set `meta.last_export_at`. An iPhone export is a new file each time, named `tessora-export-YYYY-MM-DD-HHMM.json` in device local time (D36).
+- `importFile(json)`: the merge rule from ARCHITECTURE.md (reject → migrate → validate → snapshot → one transaction). Rows match by `created_at` (UTC to the millisecond). The newest `updated_at` wins, whether the change is an edit or a delete, and the older copy is kept as a stale row with a new `id` and a pointer to the entry it replaced (D35). Import means choosing a file; on Chromium the user can also choose or create the storage folder. An empty app takes the file as it is; otherwise it merges row by row.
+- Schema change (D35): a status for each row (active, deleted or stale) and the pointer field. Use the schema-change skill: fixture, new Dexie version, `schema_version` bump, migration and validation. The field names are chosen in this task. Stale and deleted rows are hidden in the app and appear only in the exported file.
+- Storage folder (F23): if `showDirectoryPicker` exists, let the user pick a folder and store the handle. Write one current file `tessora-backup.json` after every write (save, edit, delete, import), overwritten in place, plus one dated daily snapshot `tessora-backup-YYYY-MM-DD.json`, keeping the last 7 (D36). "Existing user" opens the folder picker and reads the newest file there; that folder is both the restore source and the save target. At launch read and merge it. Show "Reconnect folder" when permission has lapsed. Test on a real Android phone: normal folders can be picked and permission persists. Android may ask for a tap on Allow at each launch (not confirmed).
+- First run (D36): two buttons, "New user" and "Existing user". iPhone users are asked to add the app to the home screen before entering data. The purpose of the user's name is still open.
 - `takeSnapshot()` on first open each local day; keep the last 7. `restoreSnapshot(id)`.
 - `migrate.js` starts with an empty v1 migration list so the mechanism exists before it is needed.
 
-**Tests:** export → wipe → import restores every record; a file with `app: "other"` is rejected and nothing changes; a record with a float amount or an unknown currency code is rejected; `settings` export and are applied only on a device with none; same `id` with older `updated_at` does not overwrite; import then undo restores the pre-import state; an 8th snapshot drops the oldest. Storage folder, with a fake directory handle: every kind of write updates the folder file; launch merges the folder into an empty database; a corrupt newest file falls back to the previous rotated file; lapsed permission shows "Reconnect folder" and loses nothing. Two devices: A holds day-1 entries, B holds day-2 entries; import A into B, and B holds both and its folder file is updated; import B into A, and both hold identical record sets, including a soft-deleted row.
+**Tests:** export → wipe → import restores every record; a file with `app: "other"` is rejected and nothing changes; a record with a float amount or an unknown currency code is rejected; `settings` export and are applied only on a device with none; same `created_at` with older `updated_at` does not overwrite; a newer delete beats an older edit and a newer edit beats an older delete, and the losing copy is kept as a stale row; stale rows are hidden from `list()` and present in the export; an 8th snapshot drops the oldest. Storage folder, with a fake directory handle: every kind of write updates the current file; the daily snapshot file is added and the 8th is dropped; launch merges the folder into an empty database; a corrupt current file falls back to the newest daily snapshot; lapsed permission shows "Reconnect folder" and loses nothing. Two devices: A holds day-1 entries, B holds day-2 entries; import A into B, and B holds both and its folder file is updated; import B into A, and both hold identical record sets, including a soft-deleted row.
 
 **Done when:** all pass, plus a manual export from the phone imports on a laptop with 100% of records, and, once hosting gives an HTTPS address, on the daily Android phone a normal folder can be picked and permission persists.
 
@@ -108,13 +109,14 @@ Do tasks 1 to 3 first.
 - App frame with a bottom bar on phones. Plain skeleton, no styling (D29).
 - Add, edit, delete a habit with optional start and end dates. Grid of habit rows × day columns, with month navigation.
 
-**Tests:** today and past days can be ticked, future days cannot; days outside the dates are greyed and not counted; a tick survives reload and can be undone.
+**Tests:** today and past days can be ticked, future days cannot; days outside the dates are greyed and not counted; a tick survives reload.
 
 **Done when:** tests pass and ticking works on the phone.
 
 ### Task 5: Money and categories (F8)
 - Amount and description fields, category picker (default others), date (default today), Income and Expense buttons that save.
-- Add custom categories. List with edit and delete. Amount field takes English digits only (D30).
+- Add custom categories. List with edit and delete. Amount field takes English digits and an optional decimal point only; no typed commas (D30, D32).
+- The balance is computed and can go negative. Open, for the planning of this task: a monthly budget is not in the v1 docs. The user said that if a budget is set, the app shows what is left, and if not, it shows separate income and expense totals with no net figure.
 
 **Tests:** each button saves the right kind; an empty or invalid amount is rejected; a custom category exports and imports; amounts show as `BDT 120`.
 
@@ -131,7 +133,7 @@ Do tasks 1 to 3 first.
 ### Task 7: Notes (F7)
 Optional title and body; add, search, edit, delete.
 
-**Done when:** search finds text in title or body, and a deleted note can be restored with undo.
+**Done when:** search finds text in title or body, and deleting a note asks "Confirm delete?" first.
 
 ### Task 8: Dashboard (F24)
 - Habit %: ticked days ÷ days in range, overall, per habit, daily average, weekly, monthly, yearly.
@@ -143,8 +145,8 @@ Optional title and body; add, search, edit, delete.
 **Done when:** tests pass.
 
 ### Task 9: Safety rails
-- Backup banner (F13): red when `last_export_at` is missing or > 7 days old, one tap to export.
-- Undo toast after every save, edit, delete and import (F14).
+- Backup banner (F13): red when `last_export_at` is missing or > 7 days old, one tap to export. An always-visible "Last exported" date (D36).
+- "Confirm delete?" before every delete (D31).
 - Settings screen: country (changes the default currency for new entries only), export, import, restore snapshot, storage-persist status.
 - Gate stats screen: days with at least one entry in the last 14 (from `created_at`). All local, no analytics.
 
