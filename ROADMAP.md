@@ -24,7 +24,7 @@ Every task must respect these. Values are copied from [PRD.md](PRD.md) and [ARCH
 
 ### 0.1 Pin the open choices
 
-Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D41 onward (D13 to D40 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
+Status of each choice. Decided items point to their D number. Record each new decision in [DECISIONS.md](DECISIONS.md) as D42 onward (D13 to D41 are already settled). Rows marked "Open" are not decided; the text in them is only a suggestion.
 
 | # | Question | Status | Why |
 |---|---|---|---|
@@ -47,7 +47,7 @@ Status of each choice. Decided items point to their D number. Record each new de
 - [x] `git init`, `.gitignore` and `LICENSE` (MIT, Sayeed) are in the repo.
 - [ ] Scaffold Vite with Preact and plain JavaScript (`npm create vite` prompts in a non-empty folder, so write the config by hand or scaffold in an empty folder and copy it in). Add `preact`, `@preact/preset-vite`, `dexie`, `vite-plugin-pwa`, `vitest`, `@playwright/test`.
 - [ ] Scripts in `package.json`: `dev`, `build`, `test`, `test:e2e`, `size` (reports gzipped JS+CSS size; no limit).
-- [ ] GitHub Actions workflow: `test`, `build`, `size`, then a deploy job to GitHub Pages that runs only on `main` (D33).
+- [ ] GitHub Actions workflow: `test`, `build`, `size`, then a deploy job to GitHub Pages that runs only on `main` (D33), then a step that requests the live page and fails the run unless it returns 200 (D41).
 
 **Done when:** CI is green on an empty app. The hosted URL loads once hosting is chosen.
 
