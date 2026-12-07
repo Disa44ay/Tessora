@@ -4,7 +4,7 @@ import Dexie from 'dexie'
 export const USER_TABLES = ['tasks', 'notes', 'money', 'categories', 'habits', 'habit_logs']
 
 // The database name is a placeholder. Renaming it later leaves existing data behind in the old database, so pick the final name before the first release.
-export const db = new Dexie('app')
+export const db = new Dexie('tessora')
 
 // Never edit an existing version() block: browsers that already ran it would break. Add a new one.
 db.version(1).stores({ meta: 'key' })

@@ -2,8 +2,8 @@ import { defineConfig } from 'vite'
 import preact from '@preact/preset-vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// Placeholder name until the real one is chosen (ROADMAP 0.1 n). Used for the manifest, the page title and the page heading.
-const APP_NAME = 'App'
+// The app name (D37). Used for the manifest, the page title and the page heading.
+const APP_NAME = 'Tessora'
 const DESCRIPTION = 'Habits, money, to-dos and notes. Works offline.'
 
 export default defineConfig({

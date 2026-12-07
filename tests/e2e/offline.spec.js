@@ -7,12 +7,12 @@ test('the app opens offline and never contacts another website', async ({ page, 
   })
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'App' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tessora' })).toBeVisible()
   await page.evaluate(() => navigator.serviceWorker.ready)
 
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'App' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tessora' })).toBeVisible()
 
   expect([...origins]).toEqual([new URL(baseURL).origin])
 })

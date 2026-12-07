@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 describe('schema v2 to v3', () => {
   it('drops undo_log and keeps every other row', async () => {
     // A browser that ran the Task 2 build holds a v2 database, including an undo_log.
-    const old = new Dexie('app')
+    const old = new Dexie('tessora')
     old.version(1).stores({ meta: 'key' })
     old.version(2).stores({
       tasks: 'id',
@@ -32,7 +32,7 @@ describe('schema v2 to v3', () => {
     db.close()
 
     // Reading the raw database, with no schema given, shows the store is really gone.
-    const raw = await new Dexie('app').open()
+    const raw = await new Dexie('tessora').open()
     expect(raw.tables.map((t) => t.name)).not.toContain('undo_log')
     raw.close()
   })
