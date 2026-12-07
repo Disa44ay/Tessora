@@ -29,7 +29,7 @@ deleted_at  ISO datetime | null   // soft delete
 | habits | name, start_date (nullable), end_date (nullable) |
 | habit_logs | habit_id, date, done |
 | snapshots | taken_at, data (full export blob) |
-| meta | key, value. Device-only settings (`last_export_at`, `persist_granted`, `country`, `currency`). Not exported, except `country` and `currency`, which export as `settings` (D28) |
+| meta | key, value. Device-only settings (`last_export_at`, `persist_granted`, `persist_warning_shown`, `storage_folder`, `country`, `currency`). Not exported, except `country` and `currency`, which export as `settings` (D28) |
 
 Percentages, trends and a to-do's "not done" state are computed, never stored (D22). Built-in categories (D20) are constants in code, so two devices cannot create duplicate copies of them.
 
@@ -78,8 +78,8 @@ Starter list; more countries are added by editing this one file.
 1. Parse JSON; reject if `app` ≠ "tessora" or `schema_version` unknown.
 2. Run migrations up to current version.
 3. Validate every record (required fields, types, integer amounts, currency code in the list). Apply `settings` only when the device has none yet; otherwise keep the device's settings (rows carry their own currency).
-4. Take a snapshot.
-5. In one transaction, match rows by `created_at` (UTC to the millisecond; an exported copy keeps it along with its `id`). The newest `updated_at` wins, whether the change is an edit or a delete. The older copy is dropped, and a winning delete stays as one soft-deleted row (D39). A `created_at` with no match is inserted. When the app is empty, the file is copied in as it is.
+4. Take a snapshot. It replaces today's in-app snapshot if there is one (D46).
+5. In one transaction, match rows by `created_at` (UTC to the millisecond; an exported copy keeps it along with its `id`). The newest `updated_at` wins, whether the change is an edit or a delete. The older copy is dropped, and a winning delete stays as one soft-deleted row (D39). Equal `updated_at` keeps the row as it is and counts it unchanged (D45). A `created_at` with no match is inserted. When the app is empty, the file is copied in as it is.
 6. Write the result to the storage folder (F23) where available.
 
 ## Maybe later: parser (not in v1, D17)
