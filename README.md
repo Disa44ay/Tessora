@@ -12,7 +12,7 @@ Early development. The offline app shell and the data layer (tables, money and d
 - [ ] Habits, money, to-dos, notes and dashboard screens
 - [ ] 2-week daily-use gate
 
-There is no live site yet. It will be hosted on GitHub Pages.
+Live at https://disa44ay.github.io/Tessora/ (hosted on GitHub Pages). Every push to `main` that passes the checks is deployed there.
 
 ## Planned for version 1
 - **Habits and goals:** a grid of habit rows by day, ticked by hand, with optional start and end dates.
