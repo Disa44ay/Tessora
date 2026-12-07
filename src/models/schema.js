@@ -1,6 +1,6 @@
 import Dexie from 'dexie'
 
-// The tables the app writes through repo.js. meta, snapshots and undo_log are device-side and have their own code.
+// The tables the app writes through repo.js. meta and snapshots have their own code.
 export const USER_TABLES = ['tasks', 'notes', 'money', 'categories', 'habits', 'habit_logs']
 
 // The database name is a placeholder. Renaming it later leaves existing data behind in the old database, so pick the final name before the first release.
@@ -20,3 +20,6 @@ db.version(2).stores({
   snapshots: 'id',
   undo_log: '++seq', // device-only, never exported
 })
+
+// Undo was dropped (user decision, 2026-12-07). v2 browsers still hold an undo_log; null deletes it.
+db.version(3).stores({ undo_log: null })

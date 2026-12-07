@@ -1,6 +1,5 @@
 import { minorDigits } from '../lib/currencies.js'
 import { db, USER_TABLES } from './schema.js'
-import { record } from './undo.js'
 
 const BASE_FIELDS = ['id', 'created_at', 'updated_at', 'deleted_at']
 
@@ -35,9 +34,8 @@ export async function add(name, fields) {
   const now = new Date().toISOString()
   const row = { ...fields, id: crypto.randomUUID(), created_at: now, updated_at: now, deleted_at: null }
   if (name === 'money') checkMoney(row)
-  return db.transaction('rw', table, db.undo_log, async () => {
+  return db.transaction('rw', table, async () => {
     await table.add(row)
-    await record({ table: name, id: row.id, op: 'add', before: null })
     return row
   })
 }
@@ -45,23 +43,21 @@ export async function add(name, fields) {
 export async function update(name, id, patch) {
   const table = tableFor(name)
   refuseBaseFields(patch)
-  return db.transaction('rw', table, db.undo_log, async () => {
+  return db.transaction('rw', table, async () => {
     const before = await liveRow(table, id)
     const row = { ...before, ...patch, updated_at: new Date().toISOString() }
     if (name === 'money') checkMoney(row)
     await table.put(row)
-    await record({ table: name, id, op: 'update', before })
     return row
   })
 }
 
 export async function softDelete(name, id) {
   const table = tableFor(name)
-  return db.transaction('rw', table, db.undo_log, async () => {
+  return db.transaction('rw', table, async () => {
     const before = await liveRow(table, id)
     const now = new Date().toISOString()
     await table.put({ ...before, deleted_at: now, updated_at: now })
-    await record({ table: name, id, op: 'delete', before })
   })
 }
 

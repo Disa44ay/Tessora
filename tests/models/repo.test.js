@@ -84,7 +84,7 @@ describe('list', () => {
 })
 
 describe('repo refuses bad calls', () => {
-  it.each(['meta', 'undo_log', 'snapshots', 'nope'])('table %s', async (table) => {
+  it.each(['meta', 'snapshots', 'nope'])('table %s', async (table) => {
     await expect(add(table, {})).rejects.toThrow()
     await expect(list(table)).rejects.toThrow()
   })
@@ -127,21 +127,5 @@ describe('money guard', () => {
     const row = await add('money', SAMPLES.money)
     await expect(update('money', row.id, change)).rejects.toThrow()
     expect(await db.money.get(row.id)).toEqual(row)
-  })
-})
-
-describe('failed writes leave no undo entry', () => {
-  it('on a bad add, update or delete', async () => {
-    await expect(add('money', { ...SAMPLES.money, amount_minor: 1.5 })).rejects.toThrow()
-    await expect(update('notes', 'nope', { body: 'x' })).rejects.toThrow()
-    await expect(softDelete('notes', 'nope')).rejects.toThrow()
-    expect(await db.undo_log.count()).toBe(0)
-  })
-
-  it('each good write adds one entry', async () => {
-    const row = await add('notes', { body: 'x' })
-    await update('notes', row.id, { body: 'y' })
-    await softDelete('notes', row.id)
-    expect(await db.undo_log.count()).toBe(3)
   })
 })
