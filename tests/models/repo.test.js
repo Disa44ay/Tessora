@@ -128,4 +128,9 @@ describe('money guard', () => {
     await expect(update('money', row.id, change)).rejects.toThrow()
     expect(await db.money.get(row.id)).toEqual(row)
   })
+
+  it('uses the approved text for a zero amount and an unknown currency', async () => {
+    await expect(add('money', { ...SAMPLES.money, amount_minor: 0 })).rejects.toThrow('The amount must be more than zero.')
+    await expect(add('money', { ...SAMPLES.money, currency: 'XXX' })).rejects.toThrow('This currency is not supported.')
+  })
 })

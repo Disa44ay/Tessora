@@ -1,4 +1,4 @@
-import { minorDigits } from '../lib/currencies.js'
+import { checkMoney } from '../lib/validate.js'
 import { db, USER_TABLES } from './schema.js'
 
 const BASE_FIELDS = ['id', 'created_at', 'updated_at', 'deleted_at']
@@ -12,14 +12,6 @@ function refuseBaseFields(fields) {
   for (const key of BASE_FIELDS) {
     if (key in fields) throw new Error(`repo sets ${key} itself`)
   }
-}
-
-// Money is integer minor units with a known currency code, never a float. This is the write boundary.
-function checkMoney(row) {
-  if (!Number.isSafeInteger(row.amount_minor) || row.amount_minor <= 0) {
-    throw new Error('amount_minor must be a positive whole number')
-  }
-  if (minorDigits(row.currency) === undefined) throw new Error(`Unknown currency code: ${row.currency}`)
 }
 
 async function liveRow(table, id) {
