@@ -36,18 +36,18 @@ Not planned for version 1: accounts, a server, automatic parsing or AI.
 ## Docs
 | File | What's in it |
 |---|---|
-| [PRD.md](PRD.md) | What we're building, requirements, scope, phases |
-| [RESEARCH.md](RESEARCH.md) | Competitors, PWA capabilities, on-device AI options, sources (dated record) |
-| [RISKS.md](RISKS.md) | Where this fails and the failsafe for each |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, data model, export format, parser spec (maybe later) |
-| [FEATURE_ENGINEERING.md](FEATURE_ENGINEERING.md) | Step-by-step recipe for building every feature |
-| [DECISIONS.md](DECISIONS.md) | Key decisions and why, so nobody re-argues them |
-| [ROADMAP.md](ROADMAP.md) | Step-by-step production plan, from empty folder to release and later phases |
+| [PRD.md](docs/PRD.md) | What we're building, requirements, scope, phases |
+| [RESEARCH.md](docs/RESEARCH.md) | Competitors, PWA capabilities, on-device AI options, sources (dated record) |
+| [RISKS.md](docs/RISKS.md) | Where this fails and the failsafe for each |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, data model, export format, parser spec (maybe later) |
+| [FEATURE_ENGINEERING.md](docs/FEATURE_ENGINEERING.md) | Step-by-step recipe for building every feature |
+| [DECISIONS.md](docs/DECISIONS.md) | Key decisions and why, so nobody re-argues them |
+| [ROADMAP.md](docs/ROADMAP.md) | Step-by-step production plan, from empty folder to release and later phases |
 
 ## Contributing
 Issues and pull requests are welcome. The project is licensed under the MIT License (see [LICENSE](LICENSE)).
 
-- Read [DECISIONS.md](DECISIONS.md) before proposing a change. To change a settled choice, add a new entry instead of editing the old one.
+- Read [DECISIONS.md](docs/DECISIONS.md) before proposing a change. To change a settled choice, add a new entry instead of editing the old one.
 - The stack is Preact, Vite, plain JavaScript, Dexie, Vitest and Playwright.
 - Commands: `npm run dev`, `npm test`, `npm run test:e2e`, `npm run build` and `npm run size`.
 
