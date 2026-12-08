@@ -3,7 +3,7 @@ import { minorDigits } from './currencies.js'
 // Lakh grouping (1,00,000) for these codes. Every other code, and the fallback, groups in threes (D32).
 const LAKH_CODES = ['BDT', 'INR', 'PKR']
 
-// Rejection reasons are stable codes. The text is shown to the user (CLAUDE.md "User messages").
+// Rejection reasons are stable codes. The text is shown to the user (docs/DECISIONS.md D42).
 export class MoneyError extends Error {
   constructor(reason, message) {
     super(message)
