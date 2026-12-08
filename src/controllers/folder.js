@@ -1,0 +1,152 @@
+import { liveQuery } from 'dexie'
+import { localDate } from '../lib/date.js'
+import { spaceError } from '../lib/validate.js'
+import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
+import { db } from '../models/schema.js'
+import { exportAll } from './export.js'
+import { importFile } from './import.js'
+
+// Two backup files in a folder the user picked: the current one and one from an earlier day (D50). The app's database stays the working copy.
+const CURRENT = 'tessora-backup.json'
+const PREVIOUS = 'tessora-backup-previous.json'
+const ANY_BACKUP = /^tessora-(backup(-previous)?|export[-\d]*)\.json$/
+const DAMAGED = ['empty', 'unreadable'] // a half-written file; anything else readable is never overwritten
+
+const result = (status, message) => (message ? { status, message } : { status })
+const NEEDS_PERMISSION = result('needs_permission', 'Reconnect the folder to keep saving backups.')
+
+export async function chooseFolder() {
+  if (!globalThis.showDirectoryPicker) return result('no_picker', 'This browser cannot save to a folder. Use Export.')
+  let handle
+  try {
+    handle = await globalThis.showDirectoryPicker({ mode: 'readwrite' })
+  } catch (e) {
+    if (e.name === 'AbortError') return result('cancelled')
+    throw e
+  }
+  await setMeta('storage_folder', handle)
+  await setMeta('backup_written_at', null) // so whatever is already there is read before anything is written
+  await setMeta('backup_day', null)
+  await markBackupPending()
+  return result('chosen')
+}
+
+async function readFile(folder, name) {
+  try {
+    return await (await folder.getFileHandle(name)).getFile()
+  } catch (e) {
+    if (e.name === 'NotFoundError') return null
+    throw e
+  }
+}
+
+async function writeFile(folder, name, text) {
+  const handle = await folder.getFileHandle(name, { create: true })
+  const out = await handle.createWritable() // the file is replaced only on close
+  await out.write(text)
+  await out.close()
+  return handle
+}
+
+// Merges the newest readable Tessora file other than the current one.
+async function mergeNewestOther(folder) {
+  const files = []
+  for await (const { kind, name } of folder.values()) {
+    if (kind === 'file' && name !== CURRENT && ANY_BACKUP.test(name)) files.push(await readFile(folder, name))
+  }
+  for (const file of files.sort((a, b) => b.lastModified - a.lastModified)) {
+    try {
+      await importFile(await file.text())
+      return
+    } catch (e) {
+      if (!DAMAGED.includes(e.reason)) throw e
+    }
+  }
+}
+
+// Reads the folder if it changed outside the app. Returns true when a damaged file was replaced by an earlier copy.
+async function mergeOutsideChanges(folder) {
+  const written = await getMeta('backup_written_at')
+  const file = await readFile(folder, CURRENT)
+  if (!file) {
+    if (written == null) await mergeNewestOther(folder)
+    return false
+  }
+  if (file.lastModified === written) return false
+  try {
+    await importFile(await file.text())
+    return false
+  } catch (e) {
+    if (!DAMAGED.includes(e.reason)) throw e
+    await mergeNewestOther(folder)
+    return true
+  }
+}
+
+async function sync(now) {
+  const folder = await getMeta('storage_folder')
+  if (!folder) return result('no_folder')
+  try {
+    if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
+    const damaged = await mergeOutsideChanges(folder)
+    const pending = await getMeta('backup_pending')
+    if (!pending) return result('nothing')
+
+    const text = JSON.stringify(await exportAll(now))
+    // Before the first write of a day, the file as it stands becomes the earlier copy. A damaged one is not kept.
+    const today = localDate(now)
+    const old = (await getMeta('backup_day')) !== today && !damaged && (await readFile(folder, CURRENT))
+    if (old) await writeFile(folder, PREVIOUS, await old.text())
+    const handle = await writeFile(folder, CURRENT, text)
+    await setMeta('backup_written_at', (await handle.getFile()).lastModified)
+    await setMeta('backup_day', today)
+
+    await db.transaction('rw', db.meta, async () => {
+      if ((await getMeta('backup_pending')) === pending) await setMeta('backup_pending', null)
+    })
+    return result('saved', damaged ? 'The backup file is damaged, so the last daily copy was used.' : 'Backup saved.')
+  } catch (e) {
+    if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
+    const known = spaceError(e)
+    if (known.reason === 'no_space') return result('no_space', known.message)
+    if (e.name === 'ImportError') return result('blocked', e.message)
+    return result('failed', 'The backup could not be saved. Your data in the app is safe.')
+  }
+}
+
+// Called at app start and after changes. One tab at a time.
+export function syncFolder(now = new Date()) {
+  const locks = globalThis.navigator?.locks
+  return locks ? locks.request('tessora-backup', () => sync(now)) : sync(now)
+}
+
+// Needs a tap: the browser only asks for permission in answer to one.
+export async function reconnectFolder(now = new Date()) {
+  const folder = await getMeta('storage_folder')
+  if (!folder) return result('no_folder')
+  if ((await folder.requestPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
+  return syncFolder(now)
+}
+
+// Writes 2 seconds after the last change, and at once when the app is left. Returns a stop function.
+export function startAutoBackup({ delay = 2000, onResult = () => {} } = {}) {
+  let timer
+  const run = async () => {
+    clearTimeout(timer)
+    onResult(await syncFolder())
+  }
+  const watch = liveQuery(() => db.meta.get('backup_pending')).subscribe((row) => {
+    clearTimeout(timer)
+    if (row?.value) timer = setTimeout(run, delay)
+  })
+  const onHide = () => {
+    // Always run: the change just made may not have been announced yet. syncFolder skips the write if nothing is pending.
+    if (document.visibilityState === 'hidden') run()
+  }
+  document.addEventListener('visibilitychange', onHide)
+  return () => {
+    clearTimeout(timer)
+    watch.unsubscribe()
+    document.removeEventListener('visibilitychange', onHide)
+  }
+}

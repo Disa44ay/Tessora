@@ -1,4 +1,5 @@
 import { checkRow } from '../lib/validate.js'
+import { markBackupPending } from './meta.js'
 import { db, USER_TABLES } from './schema.js'
 
 const BASE_FIELDS = ['id', 'created_at', 'updated_at', 'deleted_at']
@@ -26,8 +27,9 @@ export async function add(name, fields) {
   const now = new Date().toISOString()
   const row = { ...fields, id: crypto.randomUUID(), created_at: now, updated_at: now, deleted_at: null }
   checkRow(name, row)
-  return db.transaction('rw', table, async () => {
+  return db.transaction('rw', table, db.meta, async () => {
     await table.add(row)
+    await markBackupPending()
     return row
   })
 }
@@ -35,21 +37,23 @@ export async function add(name, fields) {
 export async function update(name, id, patch) {
   const table = tableFor(name)
   refuseBaseFields(patch)
-  return db.transaction('rw', table, async () => {
+  return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
     const row = { ...before, ...patch, updated_at: new Date().toISOString() }
     checkRow(name, row)
     await table.put(row)
+    await markBackupPending()
     return row
   })
 }
 
 export async function softDelete(name, id) {
   const table = tableFor(name)
-  return db.transaction('rw', table, async () => {
+  return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
     const now = new Date().toISOString()
     await table.put({ ...before, deleted_at: now, updated_at: now })
+    await markBackupPending()
   })
 }
 

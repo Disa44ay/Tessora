@@ -1,5 +1,5 @@
 import { ImportError, parseBackup, spaceError, validateFile } from '../lib/validate.js'
-import { getMeta, setMeta } from '../models/meta.js'
+import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
 import { migrate } from '../models/migrate.js'
 import { db, USER_TABLES } from '../models/schema.js'
 import { takeSnapshot } from './snapshot.js'
@@ -60,6 +60,7 @@ export async function importFile(text) {
     return await db.transaction('rw', [...tables, db.meta], async () => {
       const counts = { added: 0, updated: 0, removed: 0, unchanged: 0 }
       for (const name of USER_TABLES) await mergeTable(name, file.data[name], counts)
+      await markBackupPending()
       return { ...counts, settingsKept: await mergeSettings(file.settings) }
     })
   } catch (e) {

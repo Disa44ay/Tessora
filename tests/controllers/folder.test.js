@@ -1,0 +1,286 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { chooseFolder, reconnectFolder, startAutoBackup, syncFolder } from '../../src/controllers/folder.js'
+import { importFile } from '../../src/controllers/import.js'
+import { restoreSnapshot, takeSnapshot } from '../../src/controllers/snapshot.js'
+import { getMeta } from '../../src/models/meta.js'
+import { add, list, softDelete, update } from '../../src/models/repo.js'
+import { db } from '../../src/models/schema.js'
+
+// A real folder handle can be stored in IndexedDB; the stand-in below cannot, so it is held here instead.
+const held = vi.hoisted(() => ({ handle: undefined }))
+vi.mock('../../src/models/meta.js', async (original) => {
+  const real = await original()
+  return {
+    ...real,
+    getMeta: async (key) => (key === 'storage_folder' ? held.handle : real.getMeta(key)),
+    setMeta: async (key, value) => {
+      if (key === 'storage_folder') held.handle = value
+      else await real.setMeta(key, value)
+    },
+  }
+})
+
+function fakeFolder() {
+  const files = new Map()
+  let clock = 1000
+  const notFound = () => Object.assign(new Error('gone'), { name: 'NotFoundError' })
+  const folder = {
+    files,
+    permission: 'granted',
+    fail: null,
+    put(name, text) {
+      files.set(name, { text, lastModified: ++clock })
+    },
+    json: (name = 'tessora-backup.json') => JSON.parse(files.get(name).text),
+    queryPermission: async () => folder.permission,
+    requestPermission: async () => (folder.permission = 'granted'),
+    async getFileHandle(name, { create } = {}) {
+      if (!files.has(name) && !create) throw notFound()
+      return {
+        getFile: async () => ({ text: async () => files.get(name).text, lastModified: files.get(name).lastModified }),
+        createWritable: async () => {
+          if (folder.fail) throw folder.fail
+          let buffer = ''
+          return { write: async (t) => (buffer += t), close: async () => folder.put(name, buffer) }
+        },
+      }
+    },
+    async removeEntry(name) {
+      files.delete(name)
+    },
+    async *values() {
+      for (const name of [...files.keys()]) yield { kind: 'file', name }
+    },
+  }
+  return folder
+}
+
+const day = (d) => new Date(2026, 11, d, 9)
+const bodies = (rows) => rows.map((r) => r.body).sort()
+const PREVIOUS = 'tessora-backup-previous.json'
+const wipe = () => Promise.all(db.tables.map((t) => t.clear()))
+let folder
+
+async function connect() {
+  vi.stubGlobal('showDirectoryPicker', async () => folder)
+  await chooseFolder()
+  return syncFolder(day(8))
+}
+
+// A backup file holding one note, made by this app.
+async function backupWith(body) {
+  await wipe()
+  await add('notes', { body })
+  const { exportAll } = await import('../../src/controllers/export.js')
+  const text = JSON.stringify(await exportAll())
+  await wipe()
+  return text
+}
+
+beforeEach(async () => {
+  await wipe()
+  held.handle = undefined
+  folder = fakeFolder()
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('chooseFolder', () => {
+  it('says when the browser has no folder picker', async () => {
+    expect(await chooseFolder()).toEqual({ status: 'no_picker', message: 'This browser cannot save to a folder. Use Export.' })
+  })
+
+  it('does nothing when the user closes the picker', async () => {
+    vi.stubGlobal('showDirectoryPicker', async () => {
+      throw new DOMException('closed', 'AbortError')
+    })
+    expect((await chooseFolder()).status).toBe('cancelled')
+    expect(held.handle).toBeUndefined()
+  })
+})
+
+describe('writing', () => {
+  it('writes only the current file on the first day', async () => {
+    await add('notes', { body: 'a' })
+    expect(await connect()).toEqual({ status: 'saved', message: 'Backup saved.' })
+    expect(bodies(folder.json().data.notes)).toEqual(['a'])
+    expect([...folder.files.keys()]).toEqual(['tessora-backup.json'])
+    expect(await getMeta('backup_pending')).toBeNull()
+  })
+
+  it.each([
+    ['add', async () => add('notes', { body: 'new' })],
+    ['edit', async (n) => update('notes', n.id, { body: 'edited' })],
+    ['delete', async (n) => softDelete('notes', n.id)],
+    ['import', async () => importFile(await backupWithout())],
+    ['restore', async () => restoreSnapshot('2026-12-07', day(8))],
+  ])('marks the backup pending after %s', async (_name, change) => {
+    await takeSnapshot(day(7))
+    const note = await add('notes', { body: 'a' })
+    await connect()
+    await change(note)
+    expect(await getMeta('backup_pending')).toBeTruthy()
+    expect((await syncFolder(day(8))).status).toBe('saved')
+    expect(folder.json().data.notes).toEqual(await db.notes.toArray())
+  })
+
+  it('does not write when nothing changed', async () => {
+    await connect()
+    const before = folder.files.get('tessora-backup.json').lastModified
+    expect((await syncFolder(day(8))).status).toBe('nothing')
+    expect(folder.files.get('tessora-backup.json').lastModified).toBe(before)
+  })
+
+  it('does nothing without a folder', async () => {
+    await add('notes', { body: 'a' })
+    expect((await syncFolder()).status).toBe('no_folder')
+  })
+
+  it('keeps one earlier file: everything as of the last day before today that had changes', async () => {
+    await add('notes', { body: 'monday' })
+    await connect()
+    await add('notes', { body: 'wednesday 1' })
+    await syncFolder(day(10))
+    expect(bodies(folder.json(PREVIOUS).data.notes)).toEqual(['monday'])
+    await add('notes', { body: 'wednesday 2' })
+    await syncFolder(day(10))
+    expect(bodies(folder.json(PREVIOUS).data.notes)).toEqual(['monday'])
+    await add('notes', { body: 'friday' })
+    await syncFolder(day(12))
+    expect(bodies(folder.json(PREVIOUS).data.notes)).toEqual(['monday', 'wednesday 1', 'wednesday 2'])
+    expect([...folder.files.keys()].sort()).toEqual([PREVIOUS, 'tessora-backup.json'])
+  })
+
+  it('keeps a file found in the folder as the earlier one before writing over it', async () => {
+    const found = await backupWith('was there')
+    folder.put('tessora-backup.json', found)
+    await connect()
+    expect(folder.files.get(PREVIOUS).text).toBe(found)
+  })
+
+  it('leaves other files in the folder alone', async () => {
+    folder.put('holiday.txt', 'x')
+    await connect()
+    expect(folder.files.get('holiday.txt').text).toBe('x')
+  })
+
+  it('stays pending when a change arrives while writing', async () => {
+    await connect()
+    await add('notes', { body: 'first' })
+    const real = folder.getFileHandle
+    folder.getFileHandle = async (name, options) => {
+      const handle = await real(name, options)
+      if (options?.create && name === 'tessora-backup.json') await add('notes', { body: 'during' })
+      return handle
+    }
+    await syncFolder(day(8))
+    expect(await getMeta('backup_pending')).toBeTruthy()
+  })
+
+  it('takes turns between tabs when the browser has locks', async () => {
+    const request = vi.fn(async (_name, run) => run())
+    vi.stubGlobal('navigator', { locks: { request } })
+    await connect()
+    expect(request).toHaveBeenCalledWith('tessora-backup', expect.any(Function))
+  })
+})
+
+async function backupWithout() {
+  const { exportAll } = await import('../../src/controllers/export.js')
+  return JSON.stringify(await exportAll())
+}
+
+describe('failures keep the backup pending and lose nothing', () => {
+  it.each([
+    ['lapsed permission', (f) => (f.permission = 'prompt'), 'needs_permission', 'Reconnect the folder to keep saving backups.'],
+    ['a full disk', (f) => (f.fail = Object.assign(new Error('q'), { name: 'QuotaExceededError' })), 'no_space', 'The device is out of space. Free some space and try again.'],
+    ['any other error', (f) => (f.fail = new Error('boom')), 'failed', 'The backup could not be saved. Your data in the app is safe.'],
+  ])('%s', async (_name, breakIt, status, message) => {
+    await connect()
+    await add('notes', { body: 'a' })
+    breakIt(folder)
+    expect(await syncFolder(day(8))).toEqual({ status, message })
+    expect(await getMeta('backup_pending')).toBeTruthy()
+    expect(await db.notes.count()).toBe(1)
+  })
+
+  it('writes after the user reconnects', async () => {
+    await connect()
+    await add('notes', { body: 'a' })
+    folder.permission = 'prompt'
+    await syncFolder(day(8))
+    expect((await reconnectFolder(day(8))).status).toBe('saved')
+  })
+})
+
+describe('reading what is in the folder', () => {
+  it('merges a current file that changed outside the app before writing', async () => {
+    const outside = await backupWith('from outside')
+    await add('notes', { body: 'mine' })
+    await connect()
+    folder.put('tessora-backup.json', outside)
+    await syncFolder(day(8))
+    expect(bodies(await list('notes'))).toEqual(['from outside', 'mine'])
+    expect(bodies(folder.json().data.notes)).toEqual(['from outside', 'mine'])
+  })
+
+  it('fills an empty app from the folder (existing user)', async () => {
+    folder.put('tessora-backup.json', await backupWith('old data'))
+    await connect()
+    expect(bodies(await list('notes'))).toEqual(['old data'])
+  })
+
+  it('reads the newest Tessora file when there is no current file', async () => {
+    folder.put(PREVIOUS, await backupWith('older'))
+    folder.put('tessora-export-2026-12-02-090000.json', await backupWith('newest'))
+    await connect()
+    expect(bodies(await list('notes'))).toEqual(['newest'])
+  })
+
+  it('uses the earlier copy when the current file is damaged', async () => {
+    folder.put(PREVIOUS, await backupWith('daily'))
+    folder.put('tessora-backup.json', '{half a file')
+    expect(await connect()).toEqual({ status: 'saved', message: 'The backup file is damaged, so the last daily copy was used.' })
+    expect(bodies(folder.json().data.notes)).toEqual(['daily'])
+    expect(bodies(folder.json(PREVIOUS).data.notes)).toEqual(['daily']) // the damaged file is never copied
+  })
+
+  it.each([
+    ['a newer app version', '{"app":"tessora","schema_version":9,"data":{}}', 'This file is from a newer version of Tessora. Update the app first.'],
+    ['someone else’s file', '{"app":"other","schema_version":1,"data":{}}', 'This file is not a Tessora backup.'],
+  ])('never overwrites %s', async (_name, text, message) => {
+    folder.put('tessora-backup.json', text)
+    await add('notes', { body: 'mine' })
+    expect(await connect()).toEqual({ status: 'blocked', message })
+    expect(folder.files.get('tessora-backup.json').text).toBe(text)
+    expect(await getMeta('backup_pending')).toBeTruthy()
+  })
+})
+
+describe('startAutoBackup', () => {
+  const until = (check) => vi.waitFor(check, { timeout: 2000, interval: 10 })
+
+  it('writes once after a burst of changes, and at once when the app is left', async () => {
+    await connect()
+    const listeners = {}
+    const doc = { visibilityState: 'visible', addEventListener: (t, f) => (listeners[t] = f), removeEventListener: () => {} }
+    vi.stubGlobal('document', doc)
+    const results = []
+    const stop = startAutoBackup({ delay: 40, onResult: (r) => results.push(r.status) })
+    await add('notes', { body: '1' })
+    await add('notes', { body: '2' })
+    await until(() => expect(results).toContain('saved'))
+    expect(results.filter((s) => s === 'saved')).toHaveLength(1)
+    stop()
+
+    const stopSlow = startAutoBackup({ delay: 60000, onResult: (r) => results.push(r.status) })
+    await add('notes', { body: '3' })
+    doc.visibilityState = 'hidden'
+    listeners.visibilitychange()
+    await until(() => expect(folder.json().data.notes).toHaveLength(3))
+    stopSlow()
+  })
+})

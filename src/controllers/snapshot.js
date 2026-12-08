@@ -1,6 +1,6 @@
 import { localDate } from '../lib/date.js'
 import { spaceError } from '../lib/validate.js'
-import { setMeta } from '../models/meta.js'
+import { markBackupPending, setMeta } from '../models/meta.js'
 import { migrate } from '../models/migrate.js'
 import { db, USER_TABLES } from '../models/schema.js'
 import { exportAll } from './export.js'
@@ -41,6 +41,7 @@ export async function restoreSnapshot(id, now = new Date()) {
         await db[name].clear()
         await db[name].bulkAdd(file.data[name])
       }
+      await markBackupPending()
       for (const key of ['country', 'currency']) {
         if (file.settings?.[key] != null) await setMeta(key, file.settings[key])
       }
