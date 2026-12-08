@@ -51,6 +51,45 @@ export function checkMoney(row) {
   if (minorDigits(row.currency) === undefined) throw new MoneyError('currency', 'This currency is not supported.')
 }
 
+// A refused save. The message names the field and says whether it is missing or wrong.
+export class SaveError extends Error {
+  constructor(reason, field, label) {
+    super(`Could not save: the ${label} is ${reason === 'missing' ? 'missing' : 'not valid'}.`)
+    this.name = 'SaveError'
+    this.reason = reason
+    this.field = field
+  }
+}
+
+const LABELS = {
+  body: 'text',
+  due: 'due time',
+  done: 'done mark',
+  kind: 'type',
+  occurred_at: 'date',
+  start_date: 'start date',
+  end_date: 'end date',
+  habit_id: 'habit',
+}
+// Text that may not be left blank when saving. A money description may be empty.
+const NOT_BLANK = ['tasks.title', 'notes.body', 'money.category', 'categories.name', 'habits.name', 'habit_logs.habit_id']
+
+// Save-time check of one row, with the same field rules import uses. Called by repo.js.
+export function checkRow(table, row) {
+  if (table === 'money' && (row.amount_minor === undefined || row.amount_minor === null)) {
+    throw new MoneyError('empty', 'Type an amount.')
+  }
+  for (const [field, check] of Object.entries(TABLE_FIELDS[table])) {
+    const value = row[field]
+    const label = LABELS[field] ?? field
+    const blank = typeof value === 'string' && value.trim() === '' && NOT_BLANK.includes(`${table}.${field}`)
+    if (blank) throw new SaveError('missing', field, label)
+    if (field === 'amount_minor' || field === 'currency') continue // checkMoney gives these their own text
+    if (!check(value)) throw new SaveError(value === undefined || value === null ? 'missing' : 'invalid', field, label)
+  }
+  if (table === 'money') checkMoney(row)
+}
+
 // Header checks, run on the raw text before migrate. Returns the parsed file.
 export function parseBackup(text) {
   if (text.trim() === '') throw new ImportError('empty', 'This file is empty.')

@@ -134,3 +134,48 @@ describe('money guard', () => {
     await expect(add('money', { ...SAMPLES.money, currency: 'XXX' })).rejects.toThrow('This currency is not supported.')
   })
 })
+
+describe('save refuses an incomplete entry and says why', () => {
+  const cases = [
+    ['tasks', { title: undefined }, 'Could not save: the title is missing.'],
+    ['tasks', { title: '   ' }, 'Could not save: the title is missing.'],
+    ['tasks', { title: 5 }, 'Could not save: the title is not valid.'],
+    ['tasks', { due: undefined }, 'Could not save: the due time is missing.'],
+    ['tasks', { due: 'soon' }, 'Could not save: the due time is not valid.'],
+    ['tasks', { done: undefined }, 'Could not save: the done mark is missing.'],
+    ['notes', { body: '' }, 'Could not save: the text is missing.'],
+    ['money', { amount_minor: undefined }, 'Type an amount.'],
+    ['money', { kind: 'loan' }, 'Could not save: the type is not valid.'],
+    ['money', { category: '' }, 'Could not save: the category is missing.'],
+    ['money', { description: undefined }, 'Could not save: the description is missing.'],
+    ['money', { occurred_at: 'x' }, 'Could not save: the date is not valid.'],
+    ['categories', { name: '' }, 'Could not save: the name is missing.'],
+    ['habits', { name: undefined }, 'Could not save: the name is missing.'],
+    ['habits', { start_date: '5 Dec' }, 'Could not save: the start date is not valid.'],
+    ['habits', { end_date: 'x' }, 'Could not save: the end date is not valid.'],
+    ['habit_logs', { habit_id: '' }, 'Could not save: the habit is missing.'],
+    ['habit_logs', { date: 'x' }, 'Could not save: the date is not valid.'],
+  ]
+
+  it.each(cases)('add on %s with %j', async (table, change, message) => {
+    await expect(add(table, { ...SAMPLES[table], ...change })).rejects.toThrow(message)
+    expect(await db[table].count()).toBe(0)
+  })
+
+  it.each(cases)('update on %s with %j leaves the row alone', async (table, change, message) => {
+    const row = await add(table, SAMPLES[table])
+    await expect(update(table, row.id, change)).rejects.toThrow(message)
+    expect(await db[table].get(row.id)).toEqual(row)
+  })
+
+  it('allows an empty money description and a note with no title', async () => {
+    await expect(add('money', { ...SAMPLES.money, description: '' })).resolves.toBeTruthy()
+    await expect(add('notes', { body: 'x' })).resolves.toBeTruthy()
+  })
+
+  it('can still delete an entry that would not pass the check', async () => {
+    const stamp = '2026-12-01T00:00:00.000Z'
+    await db.notes.add({ id: 'old', body: '', created_at: stamp, updated_at: stamp, deleted_at: null })
+    await expect(softDelete('notes', 'old')).resolves.toBeUndefined()
+  })
+})

@@ -1,4 +1,4 @@
-import { checkMoney } from '../lib/validate.js'
+import { checkRow } from '../lib/validate.js'
 import { db, USER_TABLES } from './schema.js'
 
 const BASE_FIELDS = ['id', 'created_at', 'updated_at', 'deleted_at']
@@ -25,7 +25,7 @@ export async function add(name, fields) {
   refuseBaseFields(fields)
   const now = new Date().toISOString()
   const row = { ...fields, id: crypto.randomUUID(), created_at: now, updated_at: now, deleted_at: null }
-  if (name === 'money') checkMoney(row)
+  checkRow(name, row)
   return db.transaction('rw', table, async () => {
     await table.add(row)
     return row
@@ -38,7 +38,7 @@ export async function update(name, id, patch) {
   return db.transaction('rw', table, async () => {
     const before = await liveRow(table, id)
     const row = { ...before, ...patch, updated_at: new Date().toISOString() }
-    if (name === 'money') checkMoney(row)
+    checkRow(name, row)
     await table.put(row)
     return row
   })
