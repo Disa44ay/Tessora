@@ -51,6 +51,12 @@ export function checkMoney(row) {
   if (minorDigits(row.currency) === undefined) throw new MoneyError('currency', 'This currency is not supported.')
 }
 
+// Turns a full-storage failure into the message the user sees; any other error passes through.
+export function spaceError(e) {
+  if (e.name !== 'QuotaExceededError' && e.inner?.name !== 'QuotaExceededError') return e
+  return new ImportError('no_space', 'The device is out of space. Free some space and try again.')
+}
+
 // A refused save. The message names the field and says whether it is missing or wrong.
 export class SaveError extends Error {
   constructor(reason, field, label) {

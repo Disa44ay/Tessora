@@ -1,4 +1,4 @@
-import { ImportError, parseBackup, validateFile } from '../lib/validate.js'
+import { ImportError, parseBackup, spaceError, validateFile } from '../lib/validate.js'
 import { getMeta, setMeta } from '../models/meta.js'
 import { migrate } from '../models/migrate.js'
 import { db, USER_TABLES } from '../models/schema.js'
@@ -63,9 +63,6 @@ export async function importFile(text) {
       return { ...counts, settingsKept: await mergeSettings(file.settings) }
     })
   } catch (e) {
-    if (e.name === 'QuotaExceededError' || e.inner?.name === 'QuotaExceededError') {
-      throw new ImportError('no_space', 'The device is out of space. Free some space and try again.')
-    }
-    throw e
+    throw spaceError(e)
   }
 }
