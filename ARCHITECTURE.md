@@ -9,7 +9,7 @@
 | Hosting | GitHub Pages, served at `/Tessora/` (D33) | Free for public repos, HTTPS |
 | Native later | Capacitor (Android APK) | Same code, real file access |
 
-**Where data lives (D16, D34):** Dexie is the working copy. Where the browser has a folder picker (Chromium), the app writes a copy to the user's chosen folder after every write. Without a picker (iPhone, Firefox), Dexie is the only copy besides exports.
+**Where data lives (D16, D34):** Dexie is the working copy. Where the browser has a folder picker (Chromium), the app writes a copy to the user's chosen folder shortly after changes (D50). Without a picker (iPhone, Firefox), Dexie is the only copy besides exports.
 
 ## Data model
 Every table has these base fields:
@@ -29,7 +29,7 @@ deleted_at  ISO datetime | null   // soft delete
 | habits | name, start_date (nullable), end_date (nullable) |
 | habit_logs | habit_id, date, done |
 | snapshots | taken_at, data (full export blob) |
-| meta | key, value. Device-only settings (`last_export_at`, `persist_granted`, `persist_warning_shown`, `storage_folder`, `country`, `currency`). Not exported, except `country` and `currency`, which export as `settings` (D28) |
+| meta | key, value. Device-only settings (`last_export_at`, `persist_granted`, `persist_warning_shown`, `storage_folder`, `backup_pending`, `country`, `currency`). Not exported, except `country` and `currency`, which export as `settings` (D28) |
 
 Percentages, trends and a to-do's "not done" state are computed, never stored (D22). Built-in categories (D20) are constants in code, so two devices cannot create duplicate copies of them.
 

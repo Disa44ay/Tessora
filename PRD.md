@@ -24,7 +24,7 @@ First user: the builder, in Bangladesh, on a phone daily. The product is open so
 | F12 | Auto snapshots | Daily internal snapshot, keep last 7 |
 | F13 | Backup reminder | An always-visible "Last exported" date, and a banner on open when there has been no export or the last one is more than 7 days old (D36) |
 | F21 | Country & currency | First run asks "Where are you from?" from a fixed list; amounts show as currency code + number (`USD 2,200`, `BDT 100.50`; digits grouped by currency, D32), no symbol or full name; changeable in Settings (D13) |
-| F23 | Storage folder | Where the browser supports it (checked at runtime), user picks a folder; the app writes there after every write: save, edit, delete, import, and reads it at launch; "Reconnect folder" when permission lapses; works only on Chromium browsers, not on iPhone Safari or Firefox (D16, D34, D36) |
+| F23 | Storage folder | Where the browser supports it (checked at runtime), user picks a folder; the app writes there shortly after any save, edit, delete or import (D50), and reads it at launch; "Reconnect folder" when permission lapses; works only on Chromium browsers, not on iPhone Safari or Firefox (D16, D34, D36) |
 | F22 | Same data across devices | Devices share data by exporting JSON on one and importing on the other: records match by creation date and time, the newest `updated_at` wins, the older copy is dropped, and the result is written to the storage folder where the browser allows it (D39). Each import is one-way (D16) |
 
 ### Later (only on need)
