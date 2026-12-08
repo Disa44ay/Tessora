@@ -16,7 +16,7 @@ function refuseBaseFields(fields) {
 
 async function liveRow(table, id) {
   const row = await table.get(id)
-  if (!row || row.deleted_at !== null) throw new Error(`No such row: ${id}`)
+  if (!row || row.deleted_at !== null) throw new Error('This entry no longer exists.')
   return row
 }
 

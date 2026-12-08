@@ -96,15 +96,15 @@ describe('repo refuses bad calls', () => {
   })
 
   it('update or softDelete of a missing row', async () => {
-    await expect(update('notes', 'nope', { body: 'x' })).rejects.toThrow()
-    await expect(softDelete('notes', 'nope')).rejects.toThrow()
+    await expect(update('notes', 'nope', { body: 'x' })).rejects.toThrow('This entry no longer exists.')
+    await expect(softDelete('notes', 'nope')).rejects.toThrow('This entry no longer exists.')
   })
 
   it('update or softDelete of an already deleted row', async () => {
     const row = await add('notes', { body: 'x' })
     await softDelete('notes', row.id)
-    await expect(update('notes', row.id, { body: 'y' })).rejects.toThrow()
-    await expect(softDelete('notes', row.id)).rejects.toThrow()
+    await expect(update('notes', row.id, { body: 'y' })).rejects.toThrow('This entry no longer exists.')
+    await expect(softDelete('notes', row.id)).rejects.toThrow('This entry no longer exists.')
   })
 })
 
