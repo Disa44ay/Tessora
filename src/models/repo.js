@@ -1,4 +1,4 @@
-import { checkRow } from '../lib/validate.js'
+import { checkFields, checkRow } from '../lib/validate.js'
 import { markBackupPending } from './meta.js'
 import { db, USER_TABLES } from './schema.js'
 
@@ -24,6 +24,7 @@ async function liveRow(table, id) {
 export async function add(name, fields) {
   const table = tableFor(name)
   refuseBaseFields(fields)
+  checkFields(name, fields)
   const now = new Date().toISOString()
   const row = { ...fields, id: crypto.randomUUID(), created_at: now, updated_at: now, deleted_at: null }
   checkRow(name, row)
@@ -37,6 +38,7 @@ export async function add(name, fields) {
 export async function update(name, id, patch) {
   const table = tableFor(name)
   refuseBaseFields(patch)
+  checkFields(name, patch)
   return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
     const row = { ...before, ...patch, updated_at: new Date().toISOString() }

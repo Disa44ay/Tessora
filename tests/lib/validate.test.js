@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { USER_TABLES } from '../../src/models/schema.js'
-import { ImportError, TABLE_FIELDS, checkMoney, parseBackup, validateFile } from '../../src/lib/validate.js'
+import { ImportError, TABLE_FIELDS, buildProblemsReport, checkFields, checkMoney, parseBackup, validateFile } from '../../src/lib/validate.js'
 import { MoneyError } from '../../src/lib/money.js'
 
 const FIXTURE = readFileSync(new URL('../fixtures/export-v1.json', import.meta.url), 'utf8')
@@ -264,5 +264,137 @@ describe('checkMoney (shared with repo)', () => {
 
   it.each([[100.5], ['100'], [undefined], [2 ** 60]])('throws on a non-whole amount %j (developer error)', (amount) => {
     expect(() => checkMoney({ amount_minor: amount, currency: 'BDT' })).toThrow()
+  })
+})
+
+describe('one rule set for saving and importing', () => {
+  it.each([
+    ['tasks', 'title'],
+    ['notes', 'body'],
+    ['money', 'category'],
+    ['categories', 'name'],
+    ['habits', 'name'],
+    ['habit_logs', 'habit_id'],
+  ])('a blank %s.%s is refused in a file too', (table, field) => {
+    const file = fresh()
+    file.data[table][0][field] = '  '
+    expect(reasonOf(() => validateFile(file))).toEqual(['invalid_entry', INVALID])
+  })
+
+  it('still allows an empty money description', () => {
+    const file = fresh()
+    file.data.money[0].description = ''
+    expect(() => validateFile(file)).not.toThrow()
+  })
+})
+
+describe('entries that clash inside one file', () => {
+  it('refuses two entries with the same id', () => {
+    const file = fresh()
+    file.data.notes[1].id = file.data.notes[0].id
+    expect(reasonOf(() => validateFile(file))).toEqual(['invalid_entry', INVALID])
+  })
+
+  it('refuses two entries with the same creation time', () => {
+    const file = fresh()
+    file.data.notes[1].created_at = file.data.notes[0].created_at
+    expect(reasonOf(() => validateFile(file))).toEqual(['invalid_entry', INVALID])
+  })
+
+  it('allows the same id or time in different tables', () => {
+    const file = fresh()
+    file.data.tasks[0].created_at = file.data.notes[0].created_at
+    expect(() => validateFile(file)).not.toThrow()
+  })
+})
+
+describe('the list of problems', () => {
+  it('names every problem, not only the first', () => {
+    const file = fresh()
+    file.data.money[0].amount_minor = 120.5
+    file.data.tasks[0].title = ''
+    file.data.notes[1].id = file.data.notes[0].id
+    try {
+      validateFile(file)
+    } catch (e) {
+      expect(e.problemCount).toBe(3)
+      expect(e.problems.map((p) => [p.table, p.field]).sort()).toEqual([
+        ['money', 'amount_minor'],
+        ['notes', 'id'],
+        ['tasks', 'title'],
+      ])
+      const money = e.problems.find((p) => p.table === 'money')
+      expect(money).toMatchObject({ id: file.data.money[0].id, created_at: file.data.money[0].created_at, value: 120.5, rule: 'must be a whole number above zero' })
+      return
+    }
+    throw new Error('should have refused the file')
+  })
+
+  it('keeps only the first 100 but counts them all', () => {
+    const file = fresh()
+    file.data.notes = Array.from({ length: 150 }, (_, i) => ({ ...file.data.notes[0], id: `n${i}`, created_at: new Date(1e12 + i).toISOString(), body: 5 }))
+    try {
+      validateFile(file)
+    } catch (e) {
+      expect(e.problems).toHaveLength(100)
+      expect(e.problemCount).toBe(150)
+      return
+    }
+    throw new Error('should have refused the file')
+  })
+
+  it('reports a settings problem', () => {
+    const file = fresh()
+    file.settings = { currency: 'XXX' }
+    try {
+      validateFile(file)
+    } catch (e) {
+      expect(e.problems[0]).toMatchObject({ table: 'settings', field: 'currency' })
+      return
+    }
+    throw new Error('should have refused the file')
+  })
+})
+
+describe('buildProblemsReport', () => {
+  const now = new Date('2026-12-09T10:00:00.000Z')
+
+  it('has the documented layout', () => {
+    const error = new ImportError('invalid_entry', INVALID, 'notes[0].body', [{ table: 'notes', id: 'a', created_at: 'c', field: 'body', rule: 'must be text', value: 5, where: 'notes[0].body' }], 1)
+    expect(buildProblemsReport(error, 'tessora-backup.json', now)).toEqual({
+      app: 'tessora',
+      kind: 'problems',
+      created_at: '2026-12-09T10:00:00.000Z',
+      file: 'tessora-backup.json',
+      reason: 'invalid_entry',
+      message: INVALID,
+      problem_count: 1,
+      problems: [{ table: 'notes', id: 'a', created_at: 'c', field: 'body', rule: 'must be text', value: 5, at: 'notes[0].body' }],
+    })
+  })
+
+  it('cuts long text to 80 characters and notes missing values as null', () => {
+    const error = new ImportError('invalid_entry', INVALID, 'x', [
+      { table: 'notes', id: 'a', created_at: 'c', field: 'body', rule: 'r', value: 'x'.repeat(200), where: 'x' },
+      { table: 'notes', id: 'b', created_at: 'c', field: 'body', rule: 'r', value: undefined, where: 'y' },
+    ], 2)
+    const [long, missing] = buildProblemsReport(error, 'f', now).problems
+    expect(long.value).toBe(`${'x'.repeat(80)}…`)
+    expect(missing.value).toBeNull()
+  })
+
+  it('has no list for an unreadable file', () => {
+    const report = buildProblemsReport(new ImportError('unreadable', 'This file could not be read.'), 'tessora-backup.json', now)
+    expect(report).toMatchObject({ reason: 'unreadable', problem_count: 0, problems: [] })
+  })
+})
+
+describe('checkFields (what a save may pass in)', () => {
+  it('accepts the fields of the table', () => {
+    expect(() => checkFields('notes', { title: 'a', body: 'b' })).not.toThrow()
+  })
+
+  it('refuses a field the table does not have, as a developer error', () => {
+    expect(() => checkFields('notes', { titel: 'a' })).toThrow('Unknown field: titel')
   })
 })

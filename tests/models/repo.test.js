@@ -179,3 +179,19 @@ describe('save refuses an incomplete entry and says why', () => {
     await expect(softDelete('notes', 'old')).resolves.toBeUndefined()
   })
 })
+
+describe('save refuses a field the table does not have', () => {
+  it('on add and on update', async () => {
+    await expect(add('notes', { body: 'x', titel: 'typo' })).rejects.toThrow('Unknown field: titel')
+    const row = await add('notes', { body: 'x' })
+    await expect(update('notes', row.id, { bodyy: 'typo' })).rejects.toThrow('Unknown field: bodyy')
+    expect(await db.notes.count()).toBe(1)
+  })
+
+  it('but can edit an entry that came from a file with extra fields', async () => {
+    const stamp = '2026-12-01T00:00:00.000Z'
+    await db.notes.add({ id: 'x', body: 'a', from_my_script: 1, created_at: stamp, updated_at: stamp, deleted_at: null })
+    const row = await update('notes', 'x', { body: 'b' })
+    expect(row.from_my_script).toBe(1)
+  })
+})
