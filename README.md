@@ -28,7 +28,7 @@ Not planned for version 1: accounts, a server, automatic parsing or AI.
 ## Your data
 - No account, no server and no network calls. Everything works offline.
 - The app keeps your data in the browser. That is the working copy.
-- On Chromium browsers (Chrome, Edge, Samsung on Android and desktop) the app also writes a backup copy to a folder you pick, shortly after your changes, plus one dated snapshot file per day (the last 7 are kept).
+- On Chromium browsers (Chrome, Edge, Samsung on Android and desktop) the app also writes a backup copy to a folder you pick, shortly after your changes. The folder keeps the current file and one earlier file. A damaged file is kept aside with a list of its problems.
 - On iPhone Safari and Firefox there is no folder access. You tap Export and save the file. On iPhone, add the app to the home screen before you enter data.
 - Moving to another device means exporting on one and importing on the other. This is a copy, not a live sync.
 - An import merges row by row. Entries are matched by their creation time, and the newest edit or delete wins. Deleted entries are hidden in the app and kept in the exported file.

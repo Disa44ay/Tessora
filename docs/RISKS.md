@@ -11,7 +11,7 @@ Ranked by how likely each is to kill the project.
 | 5 | Phone lost = all data gone | Local-only; manual export forgotten | One-tap share backup; red banner if last backup > 7 days |
 | 6 | Data corrupted / bad edit | Bugs, mistakes | Daily internal snapshot, keep 7, restorable |
 | 7 | Bad import wipes data | Malformed / wrong file | Validate schema → snapshot → atomic transaction |
-| 8 | Browser data evicted or cleared | Low disk, iOS policy; clearing site data on Android or PC likely wipes app storage; on iPhone the home-screen app most likely survives clearing Safari (test on a phone) | Storage folder (F23) where supported: files survive a clear, user picks the folder again; one dated snapshot file per day, last 7 kept (D36); `storage.persist()` on every launch; exports. Snapshots (F12) inside app storage do not survive a clear |
+| 8 | Browser data evicted or cleared | Low disk, iOS policy; clearing site data on Android or PC likely wipes app storage; on iPhone the home-screen app most likely survives clearing Safari (test on a phone) | Storage folder (F23) where supported: files survive a clear, user picks the folder again; a current and a previous backup file, a damaged file kept aside with a problems report (D51, D52); `storage.persist()` on every launch; exports. Snapshots (F12) inside app storage do not survive a clear |
 | 9 | Money rounding errors | Floats (0.1+0.2) | Store integer minor units; format only on display |
 | 10 | Old backup won't import | Schema changed | `schema_version` + migration per version |
 | 11 | AI invents numbers | LLM hallucination | Not in v1: no AI (D17) |
