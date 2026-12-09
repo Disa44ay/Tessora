@@ -284,3 +284,63 @@ describe('startAutoBackup', () => {
     stopSlow()
   })
 })
+
+describe('a current file that cannot be used', () => {
+  const DAMAGED_FILE = 'tessora-backup-damaged.json'
+  const REPORT = 'tessora-backup-problems.json'
+  const badEntry = async (body) => {
+    const file = JSON.parse(await backupWith(body))
+    file.data.notes[0].body = '   ' // a blank note is refused
+    return JSON.stringify(file)
+  }
+
+  it('keeps an unreadable file whole and writes a report with no entries', async () => {
+    folder.put(PREVIOUS, await backupWith('daily'))
+    folder.put('tessora-backup.json', '{half a file')
+    await connect()
+    expect(folder.files.get(DAMAGED_FILE).text).toBe('{half a file')
+    expect(folder.json(REPORT)).toMatchObject({ app: 'tessora', kind: 'problems', file: 'tessora-backup.json', reason: 'unreadable', problem_count: 0, problems: [] })
+  })
+
+  it('treats a file with an invalid entry as damaged: keeps it, reports each problem, uses the earlier copy', async () => {
+    const text = await badEntry('bad')
+    folder.put(PREVIOUS, await backupWith('daily'))
+    folder.put('tessora-backup.json', text)
+    expect(await connect()).toEqual({ status: 'saved', message: 'The backup file is damaged, so the last daily copy was used.' })
+    expect(folder.files.get(DAMAGED_FILE).text).toBe(text)
+    const report = folder.json(REPORT)
+    expect(report).toMatchObject({ reason: 'invalid_entry', problem_count: 1, file: 'tessora-backup.json' })
+    expect(report.problems[0]).toMatchObject({ table: 'notes', field: 'body', rule: 'must not be blank', at: 'notes[0].body' })
+    expect(bodies(folder.json().data.notes)).toEqual(['daily'])
+    expect(bodies(folder.json(PREVIOUS).data.notes)).toEqual(['daily']) // the damaged file is never copied
+  })
+
+  it('replaces an older damaged copy with the newer one', async () => {
+    folder.put(DAMAGED_FILE, 'older damage')
+    folder.put('tessora-backup.json', '{newer damage')
+    await connect()
+    expect(folder.files.get(DAMAGED_FILE).text).toBe('{newer damage')
+  })
+
+  it('writes no damaged copy or report for a newer version or someone else’s file', async () => {
+    folder.put('tessora-backup.json', '{"app":"tessora","schema_version":9,"data":{}}')
+    await connect()
+    expect(folder.files.has(DAMAGED_FILE)).toBe(false)
+    expect(folder.files.has(REPORT)).toBe(false)
+  })
+})
+
+describe('the app checks its own file before writing', () => {
+  it('writes nothing, reports the problem and stays pending when its own data is invalid', async () => {
+    folder.put('tessora-backup.json', await backupWith('already there'))
+    await add('notes', { body: 'fine' })
+    await db.notes.put({ ...(await db.notes.toArray())[0], id: 'x', created_at: '2026-12-01T00:00:00.000Z', body: '' })
+    const before = folder.files.get('tessora-backup.json').text
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    expect(await syncFolder(day(8))).toEqual({ status: 'failed', message: 'The backup could not be saved. Your data in the app is safe.' })
+    expect(folder.files.get('tessora-backup.json').text).toBe(before)
+    expect(folder.json('tessora-backup-problems.json')).toMatchObject({ file: 'app data', reason: 'invalid_entry' })
+    expect(await getMeta('backup_pending')).toBeTruthy()
+  })
+})

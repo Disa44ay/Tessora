@@ -1,4 +1,5 @@
 import { localDate } from '../lib/date.js'
+import { validateFile } from '../lib/validate.js'
 import { getMeta, setMeta } from '../models/meta.js'
 import { CURRENT_VERSION } from '../models/migrate.js'
 import { db, USER_TABLES } from '../models/schema.js'
@@ -20,6 +21,8 @@ export async function exportAll(now = new Date()) {
   })
 }
 
+export const SAVE_FAILED = 'The backup could not be saved. Your data in the app is safe.'
+
 // Device local time (D36, D44).
 export function exportFileName(now) {
   const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join('')
@@ -34,10 +37,18 @@ function download(file) {
   URL.revokeObjectURL(link.href)
 }
 
-// Hands the file to the share sheet, or downloads it. Returns { status: 'shared' | 'downloaded' | 'cancelled', name }.
+// Hands the file to the share sheet, or downloads it. Returns { status: 'shared' | 'downloaded' | 'cancelled' | 'failed', name }.
+// The file is checked first: a file the app itself could not import again is never handed out.
 export async function saveExport(now = new Date()) {
   const name = exportFileName(now)
-  const file = new File([JSON.stringify(await exportAll(now))], name, { type: 'application/json' })
+  const data = await exportAll(now)
+  try {
+    validateFile(data)
+  } catch (e) {
+    if (e.name !== 'ImportError') throw e
+    return { status: 'failed', name, message: SAVE_FAILED }
+  }
+  const file = new File([JSON.stringify(data)], name, { type: 'application/json' })
   let status
   if (navigator.canShare?.({ files: [file] })) {
     try {

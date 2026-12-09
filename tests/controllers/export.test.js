@@ -146,4 +146,13 @@ describe('saveExport', () => {
     await expect(saveExport(NOW)).rejects.toThrow('boom')
     expect(await getMeta('last_export_at')).toBeUndefined()
   })
+
+  it('shares nothing and records nothing when its own data is invalid', async () => {
+    stubDownload()
+    await add('notes', { body: 'fine' })
+    await db.notes.put({ ...(await db.notes.toArray())[0], id: 'x', created_at: '2026-12-01T00:00:00.000Z', body: '' })
+    expect(await saveExport(NOW)).toEqual({ status: 'failed', name: exportFileName(NOW), message: 'The backup could not be saved. Your data in the app is safe.' })
+    expect(anchor.click).not.toHaveBeenCalled()
+    expect(await getMeta('last_export_at')).toBeUndefined()
+  })
 })

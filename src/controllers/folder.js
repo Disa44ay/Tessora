@@ -1,16 +1,19 @@
 import { liveQuery } from 'dexie'
 import { localDate } from '../lib/date.js'
-import { spaceError } from '../lib/validate.js'
+import { buildProblemsReport, spaceError, validateFile } from '../lib/validate.js'
 import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
 import { db } from '../models/schema.js'
-import { exportAll } from './export.js'
+import { exportAll, SAVE_FAILED } from './export.js'
 import { importFile } from './import.js'
 
 // Two backup files in a folder the user picked: the current one and one from an earlier day (D50). The app's database stays the working copy.
 const CURRENT = 'tessora-backup.json'
 const PREVIOUS = 'tessora-backup-previous.json'
 const ANY_BACKUP = /^tessora-(backup(-previous)?|export[-\d]*)\.json$/
-const DAMAGED = ['empty', 'unreadable'] // a half-written file; anything else readable is never overwritten
+const DAMAGED_COPY = 'tessora-backup-damaged.json'
+const PROBLEMS = 'tessora-backup-problems.json'
+// A file that cannot be used as it is: kept aside, then replaced. newer_version and not_backup are never overwritten.
+const DAMAGED = ['empty', 'unreadable', 'invalid_entry']
 
 const result = (status, message) => (message ? { status, message } : { status })
 const NEEDS_PERMISSION = result('needs_permission', 'Reconnect the folder to keep saving backups.')
@@ -64,8 +67,13 @@ async function mergeNewestOther(folder) {
   }
 }
 
+// The report is for the user to read or send to the developer. The newer one replaces the older.
+async function writeReport(folder, error, fileName, now) {
+  await writeFile(folder, PROBLEMS, JSON.stringify(buildProblemsReport(error, fileName, now), null, 2))
+}
+
 // Reads the folder if it changed outside the app. Returns true when a damaged file was replaced by an earlier copy.
-async function mergeOutsideChanges(folder) {
+async function mergeOutsideChanges(folder, now) {
   const written = await getMeta('backup_written_at')
   const file = await readFile(folder, CURRENT)
   if (!file) {
@@ -73,11 +81,14 @@ async function mergeOutsideChanges(folder) {
     return false
   }
   if (file.lastModified === written) return false
+  const text = await file.text()
   try {
-    await importFile(await file.text())
+    await importFile(text)
     return false
   } catch (e) {
     if (!DAMAGED.includes(e.reason)) throw e
+    await writeFile(folder, DAMAGED_COPY, text)
+    await writeReport(folder, e, CURRENT, now)
     await mergeNewestOther(folder)
     return true
   }
@@ -88,11 +99,19 @@ async function sync(now) {
   if (!folder) return result('no_folder')
   try {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
-    const damaged = await mergeOutsideChanges(folder)
+    const damaged = await mergeOutsideChanges(folder, now)
     const pending = await getMeta('backup_pending')
     if (!pending) return result('nothing')
 
-    const text = JSON.stringify(await exportAll(now))
+    const data = await exportAll(now)
+    try {
+      validateFile(data)
+    } catch (e) {
+      if (e.name !== 'ImportError') throw e
+      await writeReport(folder, e, 'app data', now) // the folder file stays as it is and the backup stays pending
+      return result('failed', SAVE_FAILED)
+    }
+    const text = JSON.stringify(data)
     // Before the first write of a day, the file as it stands becomes the earlier copy. A damaged one is not kept.
     const today = localDate(now)
     const old = (await getMeta('backup_day')) !== today && !damaged && (await readFile(folder, CURRENT))
@@ -110,7 +129,7 @@ async function sync(now) {
     const known = spaceError(e)
     if (known.reason === 'no_space') return result('no_space', known.message)
     if (e.name === 'ImportError') return result('blocked', e.message)
-    return result('failed', 'The backup could not be saved. Your data in the app is safe.')
+    return result('failed', SAVE_FAILED)
   }
 }
 
