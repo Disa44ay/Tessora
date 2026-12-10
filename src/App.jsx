@@ -18,10 +18,13 @@ import { shouldShowHomeScreenHint } from './lib/platform.js'
 import { getMeta, setMeta } from './models/meta.js'
 import { BackupPage } from './pages/BackupPage.jsx'
 import { FirstRunPage } from './pages/FirstRunPage.jsx'
+import { TasksPage } from './pages/TasksPage.jsx'
 import { MoneyPage } from './pages/MoneyPage.jsx'
 import { HabitsPage } from './pages/HabitsPage.jsx'
 import { SettingsPage } from './pages/SettingsPage.jsx'
 import { loadSettings } from './controllers/settings.js'
+import { loadTasks } from './controllers/tasks.js'
+import { reminderMessage } from './lib/messages.js'
 
 const store = { get: getMeta, set: setMeta }
 
@@ -72,6 +75,16 @@ export function App() {
   }
 
   // Importing a backup can bring the country with it, so read it again after first run.
+  // Reminder on open: pending to-dos that are due now or earlier (D22).
+  const ready = firstRunDone === true && typeof country === 'string'
+  useEffect(() => {
+    if (!ready) return
+    loadTasks(new Date()).then((r) => {
+      const text = reminderMessage(r.reminder)
+      if (text) setMessage(text)
+    })
+  }, [ready])
+
   const finishFirstRun = () =>
     setMeta('first_run_done', true)
       .then(loadSettings)
@@ -110,6 +123,7 @@ export function App() {
           <p>{lastExportedLine(lastExportAt)}</p>
           {needsReconnect && page === 'habits' && <ReconnectButton onResult={onFolderResult} />}
           {page === 'habits' && <HabitsPage show={setMessage} />}
+          {page === 'tasks' && <TasksPage show={setMessage} />}
           {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} />}
           {page === 'backup' && (
             <BackupPage needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} onBack={() => setPage('habits')} show={setMessage} />

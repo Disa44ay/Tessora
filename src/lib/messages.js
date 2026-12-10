@@ -71,3 +71,26 @@ const CATEGORY_REJECTED = {
 export function categoryMessage(result) {
   return result.status === 'saved' ? 'Category saved.' : CATEGORY_REJECTED[result.reason]
 }
+
+const TASK_REJECTED = {
+  blank_title: 'Enter text for the to-do.',
+  missing_date: 'Choose a date.',
+  missing_time: 'Choose a time.',
+  bad_date: 'Choose a valid date.',
+  bad_time: 'Choose a valid time.',
+  no_task: 'That to-do no longer exists.',
+}
+const TASK_SAVED = { add: 'To-do saved.', edit: 'To-do updated.', tick: 'To-do ticked.', untick: 'To-do unticked.' }
+
+// verb is 'add', 'edit', 'tick', 'untick' or 'delete'.
+export function taskMessage(result, verb) {
+  if (result.status === 'deleted') return 'To-do deleted.'
+  if (result.status === 'saved') return TASK_SAVED[verb]
+  return TASK_REJECTED[result.reason]
+}
+
+// Shown when the app opens: pending to-dos that are due now or earlier. Not-done ones are not counted (user, 2026-12-11).
+export function reminderMessage(count) {
+  if (count === 0) return null
+  return count === 1 ? '1 to-do is due.' : `${count} to-dos are due.`
+}

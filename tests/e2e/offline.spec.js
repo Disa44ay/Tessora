@@ -124,3 +124,43 @@ test('money: save an expense and an income offline, a bad amount gets its own me
   await expect(page.getByRole('status')).toHaveText('Entry deleted.')
   await expect(page.getByText('Income: BDT 300. Expense: BDT 0.')).toBeVisible()
 })
+
+test('to-dos: each missing field gets its own message, a due to-do is reminded on open, ticking and delete work offline (F6, D22)', async ({ page, context }) => {
+  await page.goto('./')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await startAsNewUser(page)
+  await context.setOffline(true)
+  const nav = () => page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
+  await nav()
+
+  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await expect(page.getByRole('status')).toHaveText('Enter text for the to-do.')
+  await page.getByLabel('To-do', { exact: true }).fill('Pay rent')
+  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await expect(page.getByRole('status')).toHaveText('Choose a date.')
+  const today = await page.evaluate(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  await page.getByLabel('Date').fill(today)
+  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await expect(page.getByRole('status')).toHaveText('Choose a time.')
+  await page.getByLabel('Time').fill('00:00')
+  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await expect(page.getByRole('status')).toHaveText('To-do saved.')
+
+  await page.reload()
+  await expect(page.getByRole('status')).toHaveText('1 to-do is due.')
+  await nav()
+  await page.getByLabel('Done: Pay rent').check()
+  await expect(page.getByRole('status')).toHaveText('To-do ticked.')
+  await page.reload()
+  await expect(page.getByRole('status')).toHaveText('') // ticked, so no reminder
+  await nav()
+  await expect(page.getByLabel('Done: Pay rent')).toBeChecked()
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('status')).toHaveText('To-do deleted.')
+  await expect(page.getByLabel('Done: Pay rent')).toHaveCount(0)
+})
