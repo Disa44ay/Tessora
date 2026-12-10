@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
 
+// F21: after "New user" the app asks for the country once.
+async function startAsNewUser(page, country = 'Bangladesh') {
+  await page.getByRole('button', { name: 'New user' }).click()
+  await page.getByLabel('Where are you from?').selectOption({ label: `${country} (${{ Bangladesh: 'BDT' }[country]})` })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
+}
+
 test('the app opens offline and never contacts another website', async ({ page, context, baseURL }) => {
   const origins = new Set()
   page.on('request', (request) => {
@@ -27,7 +35,7 @@ test('the manifest is scoped to /Tessora/ (D33, D37)', async ({ page }) => {
 
 test('first run: New user reaches the app and the backup reminder asks for a first export (D36)', async ({ page }) => {
   await page.goto('./')
-  await page.getByRole('button', { name: 'New user' }).click()
+  await startAsNewUser(page)
   await expect(page.getByText('Last exported: never')).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: 'No backup yet. Export now.' })).toBeVisible()
   await page.reload()
@@ -37,8 +45,8 @@ test('first run: New user reaches the app and the backup reminder asks for a fir
 test('export downloads a Tessora backup and importing it again works offline', async ({ page, context }) => {
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
-  await page.getByRole('button', { name: 'New user' }).click()
-  await page.getByRole('button', { name: 'Backup' }).click()
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Backup' }).click()
   await context.setOffline(true)
 
   const download = page.waitForEvent('download')
@@ -50,4 +58,37 @@ test('export downloads a Tessora backup and importing it again works offline', a
 
   await page.locator('input[type=file]').setInputFiles(await file.path())
   await expect(page.getByRole('status')).toHaveText('Imported: 0 added, 0 updated, 0 removed, 0 unchanged.')
+})
+
+test('habits: add, tick today offline, it survives a reload, then delete asks first (F9, core rule 4)', async ({ page, context }) => {
+  await page.goto('./')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await startAsNewUser(page)
+  await context.setOffline(true)
+
+  await page.getByLabel('Habit').fill('Gym')
+  await page.getByRole('button', { name: 'Add habit' }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+  await page.getByRole('button', { name: 'Add habit' }).click()
+  await expect(page.getByRole('status')).toHaveText('Enter a name for the habit.')
+
+  const today = await page.evaluate(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  await page.getByLabel(`Gym ${today}`).check()
+  await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
+  await page.reload()
+  await expect(page.getByLabel(`Gym ${today}`)).toBeChecked()
+
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toBe('Confirm delete?')
+    dialog.dismiss()
+  })
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('row', { name: /Gym/ })).toBeVisible()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit deleted.')
+  await expect(page.getByRole('row', { name: /Gym/ })).toHaveCount(0)
 })

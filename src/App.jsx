@@ -4,8 +4,10 @@ import { exportBackup } from './controllers/actions.js'
 import { startAutoBackup, syncFolder } from './controllers/folder.js'
 import { snapshotOnOpen } from './controllers/snapshot.js'
 import { BackupBanner } from './components/BackupBanner.jsx'
+import { CountryPicker } from './components/CountryPicker.jsx'
 import { HomeScreenHint } from './components/HomeScreenHint.jsx'
 import { MessageArea } from './components/MessageArea.jsx'
+import { NavBar } from './components/NavBar.jsx'
 import { ReconnectButton } from './components/ReconnectButton.jsx'
 import { StorageWarning } from './components/StorageWarning.jsx'
 import { UpdateNotice } from './components/UpdateNotice.jsx'
@@ -15,14 +17,18 @@ import { shouldShowHomeScreenHint } from './lib/platform.js'
 import { getMeta, setMeta } from './models/meta.js'
 import { BackupPage } from './pages/BackupPage.jsx'
 import { FirstRunPage } from './pages/FirstRunPage.jsx'
+import { HabitsPage } from './pages/HabitsPage.jsx'
+import { SettingsPage } from './pages/SettingsPage.jsx'
+import { loadSettings } from './controllers/settings.js'
 
 const store = { get: getMeta, set: setMeta }
 
 export function App() {
   const [showStorageWarning, setShowStorageWarning] = useState(false)
   const [firstRunDone, setFirstRunDone] = useState(null) // null while the device setting is being read
-  const [page, setPage] = useState('home')
+  const [page, setPage] = useState('habits')
   const [message, setMessage] = useState('')
+  const [country, setCountry] = useState(undefined) // undefined while read; null when never chosen
   const [lastExportAt, setLastExportAt] = useState(null)
   const [needsReconnect, setNeedsReconnect] = useState(false)
   const {
@@ -45,6 +51,7 @@ export function App() {
   useEffect(() => {
     getMeta('first_run_done').then((v) => setFirstRunDone(v === true))
     readLastExport()
+    loadSettings().then((s) => setCountry(s.country))
   }, [])
 
   // Daily snapshot, then read and write the backup folder, then keep writing after changes (D46, D50).
@@ -62,7 +69,14 @@ export function App() {
     if (r.message) setMessage(r.message)
   }
 
-  const finishFirstRun = () => setMeta('first_run_done', true).then(() => setFirstRunDone(true))
+  // Importing a backup can bring the country with it, so read it again after first run.
+  const finishFirstRun = () =>
+    setMeta('first_run_done', true)
+      .then(loadSettings)
+      .then((s) => {
+        setCountry(s.country)
+        setFirstRunDone(true)
+      })
 
   const showHint = shouldShowHomeScreenHint({
     userAgent: navigator.userAgent,
@@ -79,7 +93,8 @@ export function App() {
       <h1>{__APP_NAME__}</h1>
       <MessageArea message={message} />
       {firstRunDone === false && <FirstRunPage onDone={finishFirstRun} show={setMessage} />}
-      {firstRunDone && (
+      {firstRunDone && country === null && <CountryPicker current={null} onSaved={(r) => setCountry(r.country)} show={setMessage} />}
+      {firstRunDone && country !== undefined && country !== null && (
         <>
           {backupReminder(lastExportAt) && (
             <BackupBanner
@@ -91,16 +106,13 @@ export function App() {
             />
           )}
           <p>{lastExportedLine(lastExportAt)}</p>
-          {needsReconnect && page === 'home' && <ReconnectButton onResult={onFolderResult} />}
-          {page === 'home' && (
-            <>
-              <p>Setup works.</p>
-              <button onClick={() => setPage('backup')}>Backup</button>
-            </>
-          )}
+          {needsReconnect && page === 'habits' && <ReconnectButton onResult={onFolderResult} />}
+          {page === 'habits' && <HabitsPage show={setMessage} />}
           {page === 'backup' && (
-            <BackupPage needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} onBack={() => setPage('home')} show={setMessage} />
+            <BackupPage needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} onBack={() => setPage('habits')} show={setMessage} />
           )}
+          {page === 'settings' && <SettingsPage country={country} onSaved={(r) => setCountry(r.country)} show={setMessage} />}
+          <NavBar page={page} onPage={setPage} />
         </>
       )}
     </main>
