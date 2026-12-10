@@ -379,7 +379,7 @@ describe('buildProblemsReport', () => {
       { table: 'notes', id: 'b', created_at: 'c', field: 'body', rule: 'r', value: undefined, where: 'y' },
     ], 2)
     const [long, missing] = buildProblemsReport(error, 'f', now).problems
-    expect(long.value).toBe(`${'x'.repeat(80)}…`)
+    expect(long.value).toBe(`${'x'.repeat(80)}â€¦`)
     expect(missing.value).toBeNull()
   })
 

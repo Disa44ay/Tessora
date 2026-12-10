@@ -190,7 +190,7 @@ export function validateFile(file) {
   if (out.length) throw new ImportError('invalid_entry', INVALID, out[0].where, out.slice(0, MAX_PROBLEMS), out.length)
 }
 
-const clip = (v) => (typeof v === 'string' && v.length > 80 ? `${v.slice(0, 80)}…` : (v ?? null))
+const clip = (v) => (typeof v === 'string' && v.length > 80 ? `${v.slice(0, 80)}â€¦` : (v ?? null))
 
 // The file written next to a refused backup (tessora-backup-problems.json).
 export function buildProblemsReport(error, file, now = new Date()) {
