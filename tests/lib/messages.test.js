@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryMessage, habitMessage, moneyMessage, settingsMessage, tickMessage } from '../../src/lib/messages.js'
+import { categoryMessage, habitMessage, moneyMessage, reminderMessage, settingsMessage, taskMessage, tickMessage } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -95,5 +95,41 @@ describe('categoryMessage', () => {
     [{ status: 'rejected', reason: 'bad_kind' }, 'Choose Income or Expense.'],
   ])('%j says %j', (result, text) => {
     expect(categoryMessage(result)).toBe(text)
+  })
+})
+
+// To-do wording, proposed and waiting for the user's approval (D42).
+describe('taskMessage', () => {
+  const saved = { status: 'saved' }
+  const rej = (reason) => ({ status: 'rejected', reason })
+  const cases = [
+    [saved, 'add', 'To-do saved.'],
+    [saved, 'edit', 'To-do updated.'],
+    [saved, 'tick', 'To-do ticked.'],
+    [saved, 'untick', 'To-do unticked.'],
+    [{ status: 'deleted' }, 'delete', 'To-do deleted.'],
+    [rej('blank_title'), 'add', 'Enter text for the to-do.'],
+    [rej('missing_date'), 'add', 'Choose a date.'],
+    [rej('missing_time'), 'add', 'Choose a time.'],
+    [rej('bad_date'), 'add', 'Choose a valid date.'],
+    [rej('bad_time'), 'add', 'Choose a valid time.'],
+    [rej('no_task'), 'edit', 'That to-do no longer exists.'],
+  ]
+  it.each(cases)('%j (%s) says %j', (result, verb, text) => {
+    expect(taskMessage(result, verb)).toBe(text)
+  })
+  it('gives every case a different message', () => {
+    const texts = cases.map(([result, verb]) => taskMessage(result, verb))
+    expect(new Set(texts).size).toBe(texts.length)
+  })
+})
+
+describe('reminderMessage', () => {
+  it('says nothing when no to-do is due', () => {
+    expect(reminderMessage(0)).toBeNull()
+  })
+  it('says one or many', () => {
+    expect(reminderMessage(1)).toBe('1 to-do is due.')
+    expect(reminderMessage(3)).toBe('3 to-dos are due.')
   })
 })
