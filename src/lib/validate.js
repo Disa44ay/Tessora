@@ -25,7 +25,7 @@ const isBool = (v) => typeof v === 'boolean'
 const isIso = (v) => isString(v) && ISO_ANY.test(v) && !Number.isNaN(Date.parse(v))
 // The exact toISOString() form. Rows match on created_at and compare updated_at as text (D39), so a looser time would not match.
 const isStamp = (v) => isString(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v
-const isDay = (v) => isString(v) && DAY.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
+export const isDay = (v) => isString(v) && DAY.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
 const isKind = (v) => v === 'expense' || v === 'income'
 const orNull = (check) => (v) => v === null || check(v)
 const optional = (check) => (v) => v === undefined || v === null || check(v)
