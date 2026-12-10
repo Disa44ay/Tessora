@@ -1,0 +1,157 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { exportBackup, reconnect, restoreFromSnapshot, startFromFile, startFromFolder } from '../../src/controllers/actions.js'
+import { exportAll } from '../../src/controllers/export.js'
+import { takeSnapshot } from '../../src/controllers/snapshot.js'
+import { getMeta } from '../../src/models/meta.js'
+import { add, list } from '../../src/models/repo.js'
+import { db } from '../../src/models/schema.js'
+import { fakeFolder } from '../helpers/fake-folder.js'
+
+// A folder handle cannot be stored in fake-indexeddb, so the folder key is held here (as in folder.test.js).
+const held = vi.hoisted(() => ({ handle: undefined }))
+vi.mock('../../src/models/meta.js', async (original) => {
+  const real = await original()
+  return {
+    ...real,
+    getMeta: async (key) => (key === 'storage_folder' ? held.handle : real.getMeta(key)),
+    setMeta: async (key, value) => {
+      if (key === 'storage_folder') held.handle = value
+      else await real.setMeta(key, value)
+    },
+  }
+})
+
+const wipe = () => Promise.all(db.tables.map((t) => t.clear()))
+const bodies = (rows) => rows.map((r) => r.body).sort()
+async function backupWith(body) {
+  await wipe()
+  await add('notes', { body })
+  const text = JSON.stringify(await exportAll())
+  await wipe()
+  return text
+}
+
+beforeEach(async () => {
+  await wipe()
+  held.handle = undefined
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('startFromFile (Existing user, no folder access)', () => {
+  it('imports a backup and reports the counts', async () => {
+    const text = await backupWith('hello')
+    expect(await startFromFile(text)).toEqual({ status: 'imported', message: 'Imported: 1 added, 0 updated, 0 removed, 0 unchanged.' })
+    expect(bodies(await list('notes'))).toEqual(['hello'])
+  })
+  it('says why a file was refused and changes nothing', async () => {
+    expect(await startFromFile('{half')).toEqual({ status: 'rejected', message: 'This file could not be read.' })
+    expect(await startFromFile('')).toEqual({ status: 'rejected', message: 'This file is empty.' })
+    expect(await startFromFile('{"app":"other","schema_version":1,"data":{}}')).toMatchObject({ status: 'rejected', message: 'This file is not a Tessora backup.' })
+    expect(await list('notes')).toEqual([])
+  })
+  it('says something went wrong on an unexpected error, and logs it for the developer', async () => {
+    const text = await backupWith('x')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(db, 'transaction').mockRejectedValue(new TypeError('boom'))
+    expect(await startFromFile(text)).toEqual({ status: 'error', message: 'Something went wrong. Your data in the app is safe.' })
+    expect(log).toHaveBeenCalled()
+  })
+})
+
+describe('startFromFolder (Existing user on Chromium)', () => {
+  it('says so when the browser has no folder picker', async () => {
+    expect(await startFromFolder()).toEqual({ status: 'no_picker', message: 'This browser cannot save to a folder. Use Export.' })
+  })
+  it('says so when the picker is closed', async () => {
+    vi.stubGlobal('showDirectoryPicker', async () => {
+      throw Object.assign(new Error('x'), { name: 'AbortError' })
+    })
+    expect(await startFromFolder()).toEqual({ status: 'cancelled', message: 'No folder chosen.' })
+  })
+  it('reads the newest backup in the folder', async () => {
+    const folder = fakeFolder()
+    folder.put('tessora-backup.json', await backupWith('from folder'))
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    expect((await startFromFolder()).status).toBe('saved')
+    expect(bodies(await list('notes'))).toEqual(['from folder'])
+  })
+  it('says when the folder holds no backup', async () => {
+    vi.stubGlobal('showDirectoryPicker', async () => fakeFolder())
+    expect(await startFromFolder()).toEqual({ status: 'empty', message: 'No backup was found there.' })
+  })
+  it('shows the file’s own message for a file that must not be overwritten, not "no backup"', async () => {
+    const folder = fakeFolder()
+    folder.put('tessora-backup.json', '{"app":"tessora","schema_version":9,"data":{}}')
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    expect(await startFromFolder()).toEqual({ status: 'blocked', message: 'This file is from a newer version of Tessora. Update the app first.' })
+  })
+})
+
+describe('restoreFromSnapshot', () => {
+  it('restores the copy and names its day', async () => {
+    await add('notes', { body: 'then' })
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    await add('notes', { body: 'later' })
+    expect(await restoreFromSnapshot('2026-12-08')).toEqual({ status: 'restored', message: 'Restored the copy from 2026-12-08.' })
+    expect(bodies(await list('notes'))).toEqual(['then'])
+  })
+  it('says when there is no copy for that day', async () => {
+    expect(await restoreFromSnapshot('2020-01-01')).toEqual({ status: 'no_snapshot', message: 'There is no copy for that day.' })
+  })
+})
+
+describe('exportBackup', () => {
+  it('says a downloaded file was downloaded', async () => {
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('document', { createElement: () => ({ click() {} }) })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    expect(await exportBackup()).toMatchObject({ status: 'downloaded', message: 'Backup file downloaded.' })
+    expect(await getMeta('last_export_at')).toBeTruthy()
+  })
+  it('says a shared file was shared', async () => {
+    vi.stubGlobal('navigator', { canShare: () => true, share: async () => {} })
+    expect(await exportBackup()).toMatchObject({ status: 'shared', message: 'Backup file shared.' })
+  })
+  it('says something went wrong on an unexpected error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('document', { createElement: () => { throw new Error('boom') } })
+    expect(await exportBackup()).toEqual({ status: 'error', message: 'Something went wrong. Your data in the app is safe.' })
+  })
+  it('says when the share sheet is closed', async () => {
+    vi.stubGlobal('navigator', { canShare: () => true, share: async () => { throw Object.assign(new Error('x'), { name: 'AbortError' }) } })
+    expect(await exportBackup()).toMatchObject({ status: 'cancelled', message: 'Export cancelled.' })
+  })
+  it('passes on the failure message when its own data is invalid', async () => {
+    await add('notes', { body: 'fine' })
+    await db.notes.put({ ...(await db.notes.toArray())[0], id: 'x', created_at: '2026-12-01T00:00:00.000Z', body: '' })
+    expect(await exportBackup()).toMatchObject({ status: 'failed', message: 'The backup could not be saved. Your data in the app is safe.' })
+  })
+})
+
+describe('reconnect', () => {
+  it('says the folder is reconnected when there is nothing to write', async () => {
+    const folder = fakeFolder()
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await startFromFolder() // connects the folder and writes once
+    folder.permission = 'prompt'
+    folder.requestPermission = async () => (folder.permission = 'granted')
+    expect(await reconnect()).toEqual({ status: 'reconnected', message: 'Folder reconnected.' })
+  })
+  it('keeps asking when the user does not allow', async () => {
+    const folder = fakeFolder()
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await startFromFolder()
+    folder.permission = 'prompt'
+    folder.requestPermission = async () => 'denied'
+    expect(await reconnect()).toEqual({ status: 'needs_permission', message: 'Reconnect the folder to keep saving backups.' })
+  })
+  it('says what happens when there is no folder', async () => {
+    expect(await reconnect()).toEqual({ status: 'no_folder' })
+  })
+})

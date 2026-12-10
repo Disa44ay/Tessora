@@ -96,15 +96,15 @@ describe('repo refuses bad calls', () => {
   })
 
   it('update or softDelete of a missing row', async () => {
-    await expect(update('notes', 'nope', { body: 'x' })).rejects.toThrow()
-    await expect(softDelete('notes', 'nope')).rejects.toThrow()
+    await expect(update('notes', 'nope', { body: 'x' })).rejects.toThrow('This entry no longer exists.')
+    await expect(softDelete('notes', 'nope')).rejects.toThrow('This entry no longer exists.')
   })
 
   it('update or softDelete of an already deleted row', async () => {
     const row = await add('notes', { body: 'x' })
     await softDelete('notes', row.id)
-    await expect(update('notes', row.id, { body: 'y' })).rejects.toThrow()
-    await expect(softDelete('notes', row.id)).rejects.toThrow()
+    await expect(update('notes', row.id, { body: 'y' })).rejects.toThrow('This entry no longer exists.')
+    await expect(softDelete('notes', row.id)).rejects.toThrow('This entry no longer exists.')
   })
 })
 
@@ -127,5 +127,84 @@ describe('money guard', () => {
     const row = await add('money', SAMPLES.money)
     await expect(update('money', row.id, change)).rejects.toThrow()
     expect(await db.money.get(row.id)).toEqual(row)
+  })
+
+  it('uses the approved text for a zero amount and an unknown currency', async () => {
+    await expect(add('money', { ...SAMPLES.money, amount_minor: 0 })).rejects.toThrow('The amount must be more than zero.')
+    await expect(add('money', { ...SAMPLES.money, currency: 'XXX' })).rejects.toThrow('This currency is not supported.')
+  })
+})
+
+describe('save refuses an incomplete entry and says why', () => {
+  const cases = [
+    ['tasks', { title: undefined }, 'Could not save: the title is missing.'],
+    ['tasks', { title: '   ' }, 'Could not save: the title is missing.'],
+    ['tasks', { title: 5 }, 'Could not save: the title is not valid.'],
+    ['tasks', { due: undefined }, 'Could not save: the due time is missing.'],
+    ['tasks', { due: 'soon' }, 'Could not save: the due time is not valid.'],
+    ['tasks', { done: undefined }, 'Could not save: the done mark is missing.'],
+    ['notes', { body: '' }, 'Could not save: the text is missing.'],
+    ['money', { amount_minor: undefined }, 'Type an amount.'],
+    ['money', { kind: 'loan' }, 'Could not save: the type is not valid.'],
+    ['money', { category: '' }, 'Could not save: the category is missing.'],
+    ['money', { description: undefined }, 'Could not save: the description is missing.'],
+    ['money', { occurred_at: 'x' }, 'Could not save: the date is not valid.'],
+    ['categories', { name: '' }, 'Could not save: the name is missing.'],
+    ['habits', { name: undefined }, 'Could not save: the name is missing.'],
+    ['habits', { start_date: '5 Dec' }, 'Could not save: the start date is not valid.'],
+    ['habits', { end_date: 'x' }, 'Could not save: the end date is not valid.'],
+    ['habit_logs', { habit_id: '' }, 'Could not save: the habit is missing.'],
+    ['habit_logs', { date: 'x' }, 'Could not save: the date is not valid.'],
+  ]
+
+  it.each(cases)('add on %s with %j', async (table, change, message) => {
+    await expect(add(table, { ...SAMPLES[table], ...change })).rejects.toThrow(message)
+    expect(await db[table].count()).toBe(0)
+  })
+
+  it.each(cases)('update on %s with %j leaves the row alone', async (table, change, message) => {
+    const row = await add(table, SAMPLES[table])
+    await expect(update(table, row.id, change)).rejects.toThrow(message)
+    expect(await db[table].get(row.id)).toEqual(row)
+  })
+
+  it('allows an empty money description and a note with no title', async () => {
+    await expect(add('money', { ...SAMPLES.money, description: '' })).resolves.toBeTruthy()
+    await expect(add('notes', { body: 'x' })).resolves.toBeTruthy()
+  })
+
+  it('can still delete an entry that would not pass the check', async () => {
+    const stamp = '2026-12-01T00:00:00.000Z'
+    await db.notes.add({ id: 'old', body: '', created_at: stamp, updated_at: stamp, deleted_at: null })
+    await expect(softDelete('notes', 'old')).resolves.toBeUndefined()
+  })
+})
+
+describe('save refuses a field the table does not have', () => {
+  it('on add and on update', async () => {
+    await expect(add('notes', { body: 'x', titel: 'typo' })).rejects.toThrow('Unknown field: titel')
+    const row = await add('notes', { body: 'x' })
+    await expect(update('notes', row.id, { bodyy: 'typo' })).rejects.toThrow('Unknown field: bodyy')
+    expect(await db.notes.count()).toBe(1)
+  })
+
+  it('but can edit an entry that came from a file with extra fields', async () => {
+    const stamp = '2026-12-01T00:00:00.000Z'
+    await db.notes.add({ id: 'x', body: 'a', from_my_script: 1, created_at: stamp, updated_at: stamp, deleted_at: null })
+    const row = await update('notes', 'x', { body: 'b' })
+    expect(row.from_my_script).toBe(1)
+  })
+})
+
+// D39 matches entries by created_at, and D53 refuses a file with two entries sharing one.
+describe('add gives every entry its own creation time', () => {
+  it('moves on by a millisecond when the clock has not moved', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000_000_000)
+    const rows = []
+    for (let i = 0; i < 3; i++) rows.push(await add('notes', { body: `n${i}` }))
+    const times = rows.map((r) => r.created_at)
+    expect(new Set(times).size).toBe(3)
+    expect([...times].sort()).toEqual(times)
+    expect(rows.every((r) => r.updated_at === r.created_at)).toBe(true)
   })
 })

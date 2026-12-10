@@ -1,0 +1,52 @@
+import { localDate } from '../lib/date.js'
+import { spaceError } from '../lib/validate.js'
+import { markBackupPending, setMeta } from '../models/meta.js'
+import { migrate } from '../models/migrate.js'
+import { db, USER_TABLES } from '../models/schema.js'
+import { exportAll } from './export.js'
+
+const KEEP_DAYS = 7
+
+// One in-app copy per local day; a later one the same day replaces it, and the last 7 days are kept (D46).
+export async function takeSnapshot(now = new Date()) {
+  const data = await exportAll(now)
+  await db.transaction('rw', db.snapshots, async () => {
+    await db.snapshots.put({ id: localDate(now), taken_at: now.toISOString(), data })
+    const days = await db.snapshots.orderBy('id').primaryKeys()
+    await db.snapshots.bulkDelete(days.slice(0, -KEEP_DAYS))
+  })
+}
+
+// Called at app start: only the first open of a local day takes one.
+export async function snapshotOnOpen(now = new Date()) {
+  if (!(await db.snapshots.get(localDate(now)))) await takeSnapshot(now)
+}
+
+export async function listSnapshots() {
+  const all = await db.snapshots.orderBy('id').reverse().toArray()
+  return all.map(({ id, taken_at }) => ({ id, taken_at }))
+}
+
+// Replaces all data with the snapshot's, after keeping the current data as today's snapshot.
+// The screen asks for confirmation before calling this.
+export async function restoreSnapshot(id, now = new Date()) {
+  const snap = await db.snapshots.get(id) // read first: the safety copy may replace this very snapshot
+  if (!snap) throw Object.assign(new Error(`No snapshot: ${id}`), { reason: 'no_snapshot' })
+  const file = migrate(snap.data)
+  try {
+    await takeSnapshot(now)
+    const tables = USER_TABLES.map((name) => db[name])
+    await db.transaction('rw', [...tables, db.meta], async () => {
+      for (const name of USER_TABLES) {
+        await db[name].clear()
+        await db[name].bulkAdd(file.data[name])
+      }
+      await markBackupPending()
+      for (const key of ['country', 'currency']) {
+        if (file.settings?.[key] != null) await setMeta(key, file.settings[key])
+      }
+    })
+  } catch (e) {
+    throw spaceError(e)
+  }
+}

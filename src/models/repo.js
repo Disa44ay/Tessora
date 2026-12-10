@@ -1,4 +1,5 @@
-import { minorDigits } from '../lib/currencies.js'
+import { checkFields, checkRow } from '../lib/validate.js'
+import { markBackupPending } from './meta.js'
 import { db, USER_TABLES } from './schema.js'
 
 const BASE_FIELDS = ['id', 'created_at', 'updated_at', 'deleted_at']
@@ -14,28 +15,30 @@ function refuseBaseFields(fields) {
   }
 }
 
-// Money is integer minor units with a known currency code, never a float. This is the write boundary.
-function checkMoney(row) {
-  if (!Number.isSafeInteger(row.amount_minor) || row.amount_minor <= 0) {
-    throw new Error('amount_minor must be a positive whole number')
-  }
-  if (minorDigits(row.currency) === undefined) throw new Error(`Unknown currency code: ${row.currency}`)
-}
-
 async function liveRow(table, id) {
   const row = await table.get(id)
-  if (!row || row.deleted_at !== null) throw new Error(`No such row: ${id}`)
+  if (!row || row.deleted_at !== null) throw new Error('This entry no longer exists.')
   return row
+}
+
+// Entries are matched by created_at (D39), so two entries must never share one. If the clock has not moved since the last add, step forward a millisecond.
+// shortcut: remembered per page load only; another open tab adding in the same millisecond is not covered, add an index on created_at to check the table if that ever matters.
+let lastCreated = 0
+function creationTime() {
+  lastCreated = Math.max(Date.now(), lastCreated + 1)
+  return new Date(lastCreated).toISOString()
 }
 
 export async function add(name, fields) {
   const table = tableFor(name)
   refuseBaseFields(fields)
-  const now = new Date().toISOString()
+  checkFields(name, fields)
+  const now = creationTime()
   const row = { ...fields, id: crypto.randomUUID(), created_at: now, updated_at: now, deleted_at: null }
-  if (name === 'money') checkMoney(row)
-  return db.transaction('rw', table, async () => {
+  checkRow(name, row)
+  return db.transaction('rw', table, db.meta, async () => {
     await table.add(row)
+    await markBackupPending()
     return row
   })
 }
@@ -43,21 +46,24 @@ export async function add(name, fields) {
 export async function update(name, id, patch) {
   const table = tableFor(name)
   refuseBaseFields(patch)
-  return db.transaction('rw', table, async () => {
+  checkFields(name, patch)
+  return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
     const row = { ...before, ...patch, updated_at: new Date().toISOString() }
-    if (name === 'money') checkMoney(row)
+    checkRow(name, row)
     await table.put(row)
+    await markBackupPending()
     return row
   })
 }
 
 export async function softDelete(name, id) {
   const table = tableFor(name)
-  return db.transaction('rw', table, async () => {
+  return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
     const now = new Date().toISOString()
     await table.put({ ...before, deleted_at: now, updated_at: now })
+    await markBackupPending()
   })
 }
 
