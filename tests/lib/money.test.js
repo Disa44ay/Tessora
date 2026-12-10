@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MoneyError, formatMoney, parseAmount, toMinor } from '../../src/lib/money.js'
+import { MoneyError, formatMoney, parseAmount, toMinor, typedAmount } from '../../src/lib/money.js'
 
 function reasonOf(text, code) {
   try {
@@ -149,9 +149,19 @@ describe('formatMoney', () => {
     expect(out).not.toMatch(/dollar|taka|yen/i)
   })
 
-  it('throws on a non-integer, a negative or an unknown code', () => {
+  // D43: a negative computed amount shows as code, a minus sign, then the number.
+  it('shows a negative amount as code, minus, then the number', () => {
+    expect(formatMoney(-50000, 'BDT')).toBe('BDT -500')
+    expect(formatMoney(-10050, 'BDT')).toBe('BDT -100.50')
+    expect(formatMoney(-12345678, 'BDT')).toBe('BDT -1,23,456.78')
+    expect(formatMoney(-150000, 'USD')).toBe('USD -1,500')
+    expect(formatMoney(-500, 'JPY')).toBe('JPY -500')
+    expect(formatMoney(-1, 'USD')).toBe('USD -0.01')
+  })
+
+  it('throws on a non-integer or an unknown code', () => {
     expect(() => formatMoney(10.5, 'USD')).toThrow()
-    expect(() => formatMoney(-100, 'USD')).toThrow()
+    expect(() => formatMoney(NaN, 'USD')).toThrow()
     expect(() => formatMoney(100, 'XXX')).toThrow()
   })
 })
@@ -161,5 +171,16 @@ describe('round trip', () => {
     expect(formatMoney(toMinor('100.50', 'BDT'), 'BDT')).toBe('BDT 100.50')
     expect(formatMoney(toMinor('1500', 'JPY'), 'JPY')).toBe('JPY 1,500')
     expect(formatMoney(toMinor('100000', 'BDT'), 'BDT')).toBe('BDT 1,00,000')
+  })
+})
+
+describe('typedAmount', () => {
+  it('gives back digits that parseAmount reads as the same amount', () => {
+    for (const [minor, code] of [[10050, 'BDT'], [100, 'USD'], [5, 'USD'], [500, 'JPY'], [12345678, 'BDT']]) {
+      expect(toMinor(typedAmount(minor, code), code)).toBe(minor)
+    }
+    expect(typedAmount(10050, 'BDT')).toBe('100.50')
+    expect(typedAmount(500, 'JPY')).toBe('500')
+    expect(typedAmount(5, 'USD')).toBe('0.05')
   })
 })

@@ -92,3 +92,35 @@ test('habits: add, tick today offline, it survives a reload, then delete asks fi
   await expect(page.getByRole('status')).toHaveText('Habit deleted.')
   await expect(page.getByRole('row', { name: /Gym/ })).toHaveCount(0)
 })
+
+test('money: save an expense and an income offline, a bad amount gets its own message, totals add up (F8, D32, D38)', async ({ page, context }) => {
+  await page.goto('./')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await startAsNewUser(page)
+  await context.setOffline(true)
+  await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+
+  await page.getByLabel('Amount (BDT)').fill('1,000')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Type digits only, with no commas.')
+
+  await page.getByLabel('Amount (BDT)').fill('100.50')
+  await page.getByLabel('Description').fill('lunch')
+  await page.getByLabel('Category', { exact: true }).selectOption('food')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Expense saved.')
+
+  await page.getByLabel('Amount (BDT)').fill('300')
+  await page.getByRole('button', { name: 'Income', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Income saved.')
+  await expect(page.getByText('Income: BDT 300. Expense: BDT 100.50.')).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'BDT 100.50 food lunch' })).toBeVisible()
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('listitem').filter({ hasText: 'lunch' }).getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('status')).toHaveText('Entry deleted.')
+  await expect(page.getByText('Income: BDT 300. Expense: BDT 0.')).toBeVisible()
+})

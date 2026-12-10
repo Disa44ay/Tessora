@@ -63,13 +63,23 @@ function group(whole, code) {
   return `${parts.join(',')},${tail}`
 }
 
+// Integer minor units back to the digits the user types, for an edit field: 10050 BDT -> "100.50", 500 JPY -> "500". No grouping.
+export function typedAmount(minor, code) {
+  const digits = digitsFor(code)
+  const unit = 10 ** digits
+  const whole = Math.floor(minor / unit)
+  return digits === 0 ? String(whole) : `${whole}.${String(minor % unit).padStart(digits, '0')}`
+}
+
 // Integer minor units to "BDT 1,00,000.50". Decimals only when non-zero. No symbol.
 export function formatMoney(minor, code) {
   const digits = digitsFor(code)
-  if (!Number.isSafeInteger(minor) || minor < 0) throw new Error(`Not a valid amount: ${minor}`)
+  if (!Number.isSafeInteger(minor)) throw new Error(`Not a valid amount: ${minor}`)
+  const sign = minor < 0 ? '-' : '' // D43
+  const abs = Math.abs(minor)
   const unit = 10 ** digits
-  const whole = group(Math.floor(minor / unit), code)
-  const fraction = minor % unit
-  if (fraction === 0) return `${code} ${whole}`
-  return `${code} ${whole}.${String(fraction).padStart(digits, '0')}`
+  const whole = group(Math.floor(abs / unit), code)
+  const fraction = abs % unit
+  if (fraction === 0) return `${code} ${sign}${whole}`
+  return `${code} ${sign}${whole}.${String(fraction).padStart(digits, '0')}`
 }
