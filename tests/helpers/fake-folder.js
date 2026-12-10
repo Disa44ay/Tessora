@@ -1,0 +1,35 @@
+// A stand-in for a folder the user picked: enough of the File System Access API for the backup code.
+export function fakeFolder() {
+  const files = new Map()
+  let clock = 1000
+  const notFound = () => Object.assign(new Error('gone'), { name: 'NotFoundError' })
+  const folder = {
+    files,
+    permission: 'granted',
+    fail: null,
+    put(name, text) {
+      files.set(name, { text, lastModified: ++clock })
+    },
+    json: (name = 'tessora-backup.json') => JSON.parse(files.get(name).text),
+    queryPermission: async () => folder.permission,
+    requestPermission: async () => (folder.permission = 'granted'),
+    async getFileHandle(name, { create } = {}) {
+      if (!files.has(name) && !create) throw notFound()
+      return {
+        getFile: async () => ({ text: async () => files.get(name).text, lastModified: files.get(name).lastModified }),
+        createWritable: async () => {
+          if (folder.fail) throw folder.fail
+          let buffer = ''
+          return { write: async (t) => (buffer += t), close: async () => folder.put(name, buffer) }
+        },
+      }
+    },
+    async removeEntry(name) {
+      files.delete(name)
+    },
+    async *values() {
+      for (const name of [...files.keys()]) yield { kind: 'file', name }
+    },
+  }
+  return folder
+}

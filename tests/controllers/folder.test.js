@@ -6,6 +6,7 @@ import { restoreSnapshot, takeSnapshot } from '../../src/controllers/snapshot.js
 import { getMeta } from '../../src/models/meta.js'
 import { add, list, softDelete, update } from '../../src/models/repo.js'
 import { db } from '../../src/models/schema.js'
+import { fakeFolder } from '../helpers/fake-folder.js'
 
 // A real folder handle can be stored in IndexedDB; the stand-in below cannot, so it is held here instead.
 const held = vi.hoisted(() => ({ handle: undefined }))
@@ -20,41 +21,6 @@ vi.mock('../../src/models/meta.js', async (original) => {
     },
   }
 })
-
-function fakeFolder() {
-  const files = new Map()
-  let clock = 1000
-  const notFound = () => Object.assign(new Error('gone'), { name: 'NotFoundError' })
-  const folder = {
-    files,
-    permission: 'granted',
-    fail: null,
-    put(name, text) {
-      files.set(name, { text, lastModified: ++clock })
-    },
-    json: (name = 'tessora-backup.json') => JSON.parse(files.get(name).text),
-    queryPermission: async () => folder.permission,
-    requestPermission: async () => (folder.permission = 'granted'),
-    async getFileHandle(name, { create } = {}) {
-      if (!files.has(name) && !create) throw notFound()
-      return {
-        getFile: async () => ({ text: async () => files.get(name).text, lastModified: files.get(name).lastModified }),
-        createWritable: async () => {
-          if (folder.fail) throw folder.fail
-          let buffer = ''
-          return { write: async (t) => (buffer += t), close: async () => folder.put(name, buffer) }
-        },
-      }
-    },
-    async removeEntry(name) {
-      files.delete(name)
-    },
-    async *values() {
-      for (const name of [...files.keys()]) yield { kind: 'file', name }
-    },
-  }
-  return folder
-}
 
 const day = (d) => new Date(2026, 11, d, 9)
 const bodies = (rows) => rows.map((r) => r.body).sort()
@@ -322,7 +288,7 @@ describe('a current file that cannot be used', () => {
     expect(folder.files.get(DAMAGED_FILE).text).toBe('{newer damage')
   })
 
-  it('writes no damaged copy or report for a newer version or someone else’s file', async () => {
+  it('writes no damaged copy or report for a newer version or someone elseâ€™s file', async () => {
     folder.put('tessora-backup.json', '{"app":"tessora","schema_version":9,"data":{}}')
     await connect()
     expect(folder.files.has(DAMAGED_FILE)).toBe(false)

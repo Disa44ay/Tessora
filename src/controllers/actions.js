@@ -1,0 +1,61 @@
+import { db, USER_TABLES } from '../models/schema.js'
+import { saveExport } from './export.js'
+import { chooseFolder, syncFolder } from './folder.js'
+import { importFile } from './import.js'
+import { restoreSnapshot } from './snapshot.js'
+
+// What the backup screens call. Each returns { status, message? }; the screen shows the message (D42).
+// An error with a reason is a known case with its own message. Any other error is a bug: it is logged and the user is told.
+const UNEXPECTED = { status: 'error', message: 'Something went wrong. Your data in the app is safe.' }
+const safely = (action) => async (...args) => {
+  try {
+    return await action(...args)
+  } catch (e) {
+    console.error(e)
+    return UNEXPECTED
+  }
+}
+
+export const startFromFile = safely(async (text) => {
+  try {
+    const { added, updated, removed, unchanged } = await importFile(text)
+    return { status: 'imported', message: `Imported: ${added} added, ${updated} updated, ${removed} removed, ${unchanged} unchanged.` }
+  } catch (e) {
+    if (!e.reason) throw e
+    return { status: 'rejected', message: e.message }
+  }
+})
+
+async function isEmpty() {
+  for (const name of USER_TABLES) if ((await db[name].count()) > 0) return false
+  return true
+}
+
+// "Existing user" where the browser can pick a folder: the folder is read, merged, and becomes the backup target.
+export const startFromFolder = safely(async () => {
+  const picked = await chooseFolder()
+  if (picked.status === 'cancelled') return { status: 'cancelled', message: 'No folder chosen.' }
+  if (picked.status !== 'chosen') return picked
+  const synced = await syncFolder()
+  if (['blocked', 'failed', 'needs_permission', 'no_space'].includes(synced.status)) return synced
+  if (await isEmpty()) return { status: 'empty', message: 'No backup was found there.' }
+  return synced
+})
+
+export const restoreFromSnapshot = safely(async (id) => {
+  try {
+    await restoreSnapshot(id)
+    return { status: 'restored', message: `Restored the copy from ${id}.` }
+  } catch (e) {
+    if (e.reason === 'no_snapshot') return { status: 'no_snapshot', message: 'There is no copy for that day.' }
+    if (!e.reason) throw e
+    return { status: 'rejected', message: e.message }
+  }
+})
+
+const EXPORT_MESSAGES = { shared: 'Backup file shared.', downloaded: 'Backup file downloaded.', cancelled: 'Export cancelled.' }
+
+export const exportBackup = safely(async () => {
+  const done = await saveExport()
+  return { ...done, message: done.message ?? EXPORT_MESSAGES[done.status] }
+})
