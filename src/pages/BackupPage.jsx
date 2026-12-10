@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'preact/hooks'
 import { exportBackup, restoreFromSnapshot, startFromFile, startFromFolder } from '../controllers/actions.js'
-import { reconnectFolder } from '../controllers/folder.js'
 import { listSnapshots } from '../controllers/snapshot.js'
+import { ReconnectButton } from '../components/ReconnectButton.jsx'
 
-export function BackupPage({ needsReconnect, onExported, onBack, show }) {
+export function BackupPage({ needsReconnect, onReconnect, onExported, onBack, show }) {
   const [snapshots, setSnapshots] = useState([])
   const refresh = () => listSnapshots().then(setSnapshots)
   useEffect(() => {
@@ -37,7 +37,7 @@ export function BackupPage({ needsReconnect, onExported, onBack, show }) {
         Import file <input type="file" accept=".json,application/json" onChange={importFromPicker} />
       </label>
       {globalThis.showDirectoryPicker && <button onClick={async () => show((await startFromFolder()).message)}>Choose folder</button>}
-      {needsReconnect && <button onClick={async () => show((await reconnectFolder()).message)}>Reconnect folder</button>}
+      {needsReconnect && <ReconnectButton onResult={onReconnect} />}
       <h3>Copies from the last 7 days</h3>
       <ul>
         {snapshots.map(({ id }) => (

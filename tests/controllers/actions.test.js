@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { exportBackup, restoreFromSnapshot, startFromFile, startFromFolder } from '../../src/controllers/actions.js'
+import { exportBackup, reconnect, restoreFromSnapshot, startFromFile, startFromFolder } from '../../src/controllers/actions.js'
 import { exportAll } from '../../src/controllers/export.js'
 import { takeSnapshot } from '../../src/controllers/snapshot.js'
 import { getMeta } from '../../src/models/meta.js'
@@ -131,5 +131,27 @@ describe('exportBackup', () => {
     await add('notes', { body: 'fine' })
     await db.notes.put({ ...(await db.notes.toArray())[0], id: 'x', created_at: '2026-12-01T00:00:00.000Z', body: '' })
     expect(await exportBackup()).toMatchObject({ status: 'failed', message: 'The backup could not be saved. Your data in the app is safe.' })
+  })
+})
+
+describe('reconnect', () => {
+  it('says the folder is reconnected when there is nothing to write', async () => {
+    const folder = fakeFolder()
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await startFromFolder() // connects the folder and writes once
+    folder.permission = 'prompt'
+    folder.requestPermission = async () => (folder.permission = 'granted')
+    expect(await reconnect()).toEqual({ status: 'reconnected', message: 'Folder reconnected.' })
+  })
+  it('keeps asking when the user does not allow', async () => {
+    const folder = fakeFolder()
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await startFromFolder()
+    folder.permission = 'prompt'
+    folder.requestPermission = async () => 'denied'
+    expect(await reconnect()).toEqual({ status: 'needs_permission', message: 'Reconnect the folder to keep saving backups.' })
+  })
+  it('says what happens when there is no folder', async () => {
+    expect(await reconnect()).toEqual({ status: 'no_folder' })
   })
 })

@@ -1,6 +1,6 @@
 import { db, USER_TABLES } from '../models/schema.js'
 import { saveExport } from './export.js'
-import { chooseFolder, syncFolder } from './folder.js'
+import { chooseFolder, reconnectFolder, syncFolder } from './folder.js'
 import { importFile } from './import.js'
 import { restoreSnapshot } from './snapshot.js'
 
@@ -51,6 +51,12 @@ export const restoreFromSnapshot = safely(async (id) => {
     if (!e.reason) throw e
     return { status: 'rejected', message: e.message }
   }
+})
+
+// A tap on "Reconnect folder". With nothing waiting to be written the folder module says nothing, so say it here.
+export const reconnect = safely(async () => {
+  const result = await reconnectFolder()
+  return result.status === 'nothing' ? { status: 'reconnected', message: 'Folder reconnected.' } : result
 })
 
 const EXPORT_MESSAGES = { shared: 'Backup file shared.', downloaded: 'Backup file downloaded.', cancelled: 'Export cancelled.' }
