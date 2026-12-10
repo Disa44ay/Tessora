@@ -1,6 +1,7 @@
 // Plain buttons for now; the bottom-bar design comes in Task 10. A screen is added here when its task is built.
 const PAGES = [
   ['habits', 'Habits'],
+  ['money', 'Money'],
   ['backup', 'Backup'],
   ['settings', 'Settings'],
 ]

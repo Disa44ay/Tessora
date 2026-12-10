@@ -63,6 +63,14 @@ function group(whole, code) {
   return `${parts.join(',')},${tail}`
 }
 
+// Integer minor units back to the digits the user types, for an edit field: 10050 BDT -> "100.50", 500 JPY -> "500". No grouping.
+export function typedAmount(minor, code) {
+  const digits = digitsFor(code)
+  const unit = 10 ** digits
+  const whole = Math.floor(minor / unit)
+  return digits === 0 ? String(whole) : `${whole}.${String(minor % unit).padStart(digits, '0')}`
+}
+
 // Integer minor units to "BDT 1,00,000.50". Decimals only when non-zero. No symbol.
 export function formatMoney(minor, code) {
   const digits = digitsFor(code)

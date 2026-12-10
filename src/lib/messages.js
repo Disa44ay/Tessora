@@ -1,3 +1,5 @@
+import { minorDigits } from './currencies.js'
+
 // What the user reads for each habit and settings case (D42). Wording proposed, waiting for the user's approval.
 const HABIT_REJECTED = {
   blank_name: 'Enter a name for the habit.',
@@ -28,4 +30,44 @@ export function settingsMessage(result) {
   if (result.status === 'saved') return `Country set to ${result.country}. New entries use ${result.currency}.`
   if (result.status === 'unchanged') return `The country is already ${result.country}.`
   return 'Choose a country from the list.'
+}
+
+const AMOUNT_REJECTED = {
+  empty: 'Type an amount.',
+  zero: 'The amount must be more than zero.',
+  sign: 'Type digits only, with no minus or plus sign.',
+  leading_dot: 'Start with a digit, for example 0.5.',
+  comma: 'Type digits only, with no commas.',
+  non_ascii_digit: 'Type digits 0 to 9 only.',
+  letters: 'Type digits only.',
+  too_large: 'This amount is too large.',
+}
+const MONEY_REJECTED = {
+  bad_kind: 'Choose Income or Expense.',
+  no_currency: 'Choose your country in Settings first.',
+  unknown_category: 'Choose a category from the list.',
+  bad_date: 'Choose a valid date.',
+  no_entry: 'That entry no longer exists.',
+}
+
+// verb is 'add', 'edit' or 'delete'. currency fills in the decimal-places text; kind (when known) makes the category text exact.
+export function moneyMessage(result, verb, currency, kind) {
+  if (result.status === 'deleted') return 'Entry deleted.'
+  if (result.status === 'saved') {
+    const head = verb === 'add' ? (result.entry.kind === 'income' ? 'Income saved.' : 'Expense saved.') : 'Entry updated.'
+    return [head, ...(result.notes ?? []).map((n) => n.message)].join(' ')
+  }
+  if (result.reason === 'decimals') return `${currency} allows ${minorDigits(currency)} decimal places.`
+  if (result.reason === 'unknown_category' && kind) return `That category is not ${kind === 'income' ? 'an income' : 'an expense'} category.`
+  return AMOUNT_REJECTED[result.reason] ?? MONEY_REJECTED[result.reason]
+}
+
+const CATEGORY_REJECTED = {
+  blank_name: 'Enter a name for the category.',
+  name_taken: 'You already have a category with that name.',
+  bad_kind: 'Choose Income or Expense.',
+}
+
+export function categoryMessage(result) {
+  return result.status === 'saved' ? 'Category saved.' : CATEGORY_REJECTED[result.reason]
 }

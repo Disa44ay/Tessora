@@ -12,11 +12,13 @@ import { ReconnectButton } from './components/ReconnectButton.jsx'
 import { StorageWarning } from './components/StorageWarning.jsx'
 import { UpdateNotice } from './components/UpdateNotice.jsx'
 import { backupReminder, lastExportedLine } from './lib/backup-reminder.js'
+import { currencyFor } from './lib/currencies.js'
 import { checkPersistence, markWarningShown } from './lib/persist.js'
 import { shouldShowHomeScreenHint } from './lib/platform.js'
 import { getMeta, setMeta } from './models/meta.js'
 import { BackupPage } from './pages/BackupPage.jsx'
 import { FirstRunPage } from './pages/FirstRunPage.jsx'
+import { MoneyPage } from './pages/MoneyPage.jsx'
 import { HabitsPage } from './pages/HabitsPage.jsx'
 import { SettingsPage } from './pages/SettingsPage.jsx'
 import { loadSettings } from './controllers/settings.js'
@@ -108,6 +110,7 @@ export function App() {
           <p>{lastExportedLine(lastExportAt)}</p>
           {needsReconnect && page === 'habits' && <ReconnectButton onResult={onFolderResult} />}
           {page === 'habits' && <HabitsPage show={setMessage} />}
+          {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} />}
           {page === 'backup' && (
             <BackupPage needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} onBack={() => setPage('habits')} show={setMessage} />
           )}

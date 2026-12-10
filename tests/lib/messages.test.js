@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { habitMessage, settingsMessage, tickMessage } from '../../src/lib/messages.js'
+import { categoryMessage, habitMessage, moneyMessage, settingsMessage, tickMessage } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -40,5 +40,60 @@ describe('settingsMessage', () => {
     [{ status: 'rejected', reason: 'unknown_country' }, 'Choose a country from the list.'],
   ])('%j says %j', (result, text) => {
     expect(settingsMessage(result)).toBe(text)
+  })
+})
+
+// Money wording, proposed and waiting for the user's approval (D42). Amount reasons reuse the texts parseAmount already carries.
+describe('moneyMessage', () => {
+  const saved = { status: 'saved', entry: { kind: 'expense' }, notes: [] }
+  const rej = (reason) => ({ status: 'rejected', reason })
+  const cases = [
+    [saved, 'add', 'BDT', 'Expense saved.'],
+    [{ ...saved, entry: { kind: 'income' } }, 'add', 'BDT', 'Income saved.'],
+    [saved, 'edit', 'BDT', 'Entry updated.'],
+    [{ status: 'deleted' }, 'delete', 'BDT', 'Entry deleted.'],
+    [rej('empty'), 'add', 'BDT', 'Type an amount.'],
+    [rej('zero'), 'add', 'BDT', 'The amount must be more than zero.'],
+    [rej('sign'), 'add', 'BDT', 'Type digits only, with no minus or plus sign.'],
+    [rej('leading_dot'), 'add', 'BDT', 'Start with a digit, for example 0.5.'],
+    [rej('comma'), 'add', 'BDT', 'Type digits only, with no commas.'],
+    [rej('non_ascii_digit'), 'add', 'BDT', 'Type digits 0 to 9 only.'],
+    [rej('letters'), 'add', 'BDT', 'Type digits only.'],
+    [rej('decimals'), 'add', 'BDT', 'BDT allows 2 decimal places.'],
+    [rej('too_large'), 'add', 'BDT', 'This amount is too large.'],
+    [rej('bad_kind'), 'add', 'BDT', 'Choose Income or Expense.'],
+    [rej('no_currency'), 'add', 'BDT', 'Choose your country in Settings first.'],
+    [rej('unknown_category'), 'add', 'BDT', 'Choose a category from the list.'],
+    [rej('bad_date'), 'add', 'BDT', 'Choose a valid date.'],
+    [rej('no_entry'), 'edit', 'BDT', 'That entry no longer exists.'],
+  ]
+  it.each(cases)('%j (%s) says %j', (result, verb, currency, text) => {
+    expect(moneyMessage(result, verb, currency)).toBe(text)
+  })
+  it('gives every case a different message', () => {
+    const texts = cases.map(([result, verb, currency]) => moneyMessage(result, verb, currency))
+    expect(new Set(texts).size).toBe(texts.length)
+  })
+  it('uses the right number of decimal places per currency', () => {
+    expect(moneyMessage(rej('decimals'), 'add', 'JPY')).toBe('JPY allows 0 decimal places.')
+  })
+  it('adds the notes about an accepted amount that was changed', () => {
+    const notes = [{ message: 'Spaces removed.' }, { message: 'Read as 7.' }]
+    expect(moneyMessage({ ...saved, notes }, 'add', 'BDT')).toBe('Expense saved. Spaces removed. Read as 7.')
+  })
+  it('says an unknown category does not fit the chosen type', () => {
+    expect(moneyMessage(rej('unknown_category'), 'add', 'BDT', 'income')).toBe('That category is not an income category.')
+    expect(moneyMessage(rej('unknown_category'), 'add', 'BDT', 'expense')).toBe('That category is not an expense category.')
+  })
+})
+
+describe('categoryMessage', () => {
+  it.each([
+    [{ status: 'saved' }, 'Category saved.'],
+    [{ status: 'rejected', reason: 'blank_name' }, 'Enter a name for the category.'],
+    [{ status: 'rejected', reason: 'name_taken' }, 'You already have a category with that name.'],
+    [{ status: 'rejected', reason: 'bad_kind' }, 'Choose Income or Expense.'],
+  ])('%j says %j', (result, text) => {
+    expect(categoryMessage(result)).toBe(text)
   })
 })
