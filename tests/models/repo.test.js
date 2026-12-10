@@ -195,3 +195,16 @@ describe('save refuses a field the table does not have', () => {
     expect(row.from_my_script).toBe(1)
   })
 })
+
+// D39 matches entries by created_at, and D53 refuses a file with two entries sharing one.
+describe('add gives every entry its own creation time', () => {
+  it('moves on by a millisecond when the clock has not moved', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000_000_000)
+    const rows = []
+    for (let i = 0; i < 3; i++) rows.push(await add('notes', { body: `n${i}` }))
+    const times = rows.map((r) => r.created_at)
+    expect(new Set(times).size).toBe(3)
+    expect([...times].sort()).toEqual(times)
+    expect(rows.every((r) => r.updated_at === r.created_at)).toBe(true)
+  })
+})

@@ -21,11 +21,19 @@ async function liveRow(table, id) {
   return row
 }
 
+// Entries are matched by created_at (D39), so two entries must never share one. If the clock has not moved since the last add, step forward a millisecond.
+// shortcut: remembered per page load only; another open tab adding in the same millisecond is not covered, add an index on created_at to check the table if that ever matters.
+let lastCreated = 0
+function creationTime() {
+  lastCreated = Math.max(Date.now(), lastCreated + 1)
+  return new Date(lastCreated).toISOString()
+}
+
 export async function add(name, fields) {
   const table = tableFor(name)
   refuseBaseFields(fields)
   checkFields(name, fields)
-  const now = new Date().toISOString()
+  const now = creationTime()
   const row = { ...fields, id: crypto.randomUUID(), created_at: now, updated_at: now, deleted_at: null }
   checkRow(name, row)
   return db.transaction('rw', table, db.meta, async () => {
