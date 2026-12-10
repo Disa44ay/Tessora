@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { canTick, datesProblem, daysOfMonth, hasHabitName, inHabitDates } from '../../src/lib/habits.js'
+
+// ROADMAP Task 4, PRD F9: today and past days can be ticked, future days cannot;
+// days outside a habit's dates are greyed and not counted.
+describe('daysOfMonth', () => {
+  it('lists every day of the month as YYYY-MM-DD', () => {
+    const days = daysOfMonth(2026, 12)
+    expect(days).toHaveLength(31)
+    expect(days[0]).toBe('2026-12-01')
+    expect(days[30]).toBe('2026-12-31')
+  })
+  it.each([
+    [2026, 2, 28],
+    [2028, 2, 29],
+    [2100, 2, 28],
+    [2000, 2, 29],
+    [2026, 4, 30],
+  ])('has the right length for %i-%i', (year, month, length) => {
+    expect(daysOfMonth(year, month)).toHaveLength(length)
+  })
+})
+
+describe('inHabitDates', () => {
+  it('counts every day when there are no dates', () => {
+    expect(inHabitDates({ start_date: null, end_date: null }, '2026-12-05')).toBe(true)
+  })
+  it('includes the start and end days themselves', () => {
+    const habit = { start_date: '2026-12-03', end_date: '2026-12-07' }
+    expect(inHabitDates(habit, '2026-12-02')).toBe(false)
+    expect(inHabitDates(habit, '2026-12-03')).toBe(true)
+    expect(inHabitDates(habit, '2026-12-07')).toBe(true)
+    expect(inHabitDates(habit, '2026-12-08')).toBe(false)
+  })
+  it('works with only a start or only an end', () => {
+    expect(inHabitDates({ start_date: '2026-12-03', end_date: null }, '2026-12-02')).toBe(false)
+    expect(inHabitDates({ start_date: '2026-12-03', end_date: null }, '2027-01-01')).toBe(true)
+    expect(inHabitDates({ start_date: null, end_date: '2026-12-03' }, '2026-12-04')).toBe(false)
+    expect(inHabitDates({ start_date: null, end_date: '2026-12-03' }, '2026-01-01')).toBe(true)
+  })
+})
+
+describe('canTick', () => {
+  const habit = { start_date: '2026-12-03', end_date: '2026-12-20' }
+  it('allows today and past days inside the dates', () => {
+    expect(canTick(habit, '2026-12-10', '2026-12-10')).toBe(true)
+    expect(canTick(habit, '2026-12-04', '2026-12-10')).toBe(true)
+  })
+  it('refuses a future day', () => {
+    expect(canTick(habit, '2026-12-11', '2026-12-10')).toBe(false)
+  })
+  it('refuses a day outside the dates', () => {
+    expect(canTick(habit, '2026-12-02', '2026-12-10')).toBe(false)
+    expect(canTick({ ...habit, end_date: '2026-12-08' }, '2026-12-09', '2026-12-10')).toBe(false)
+  })
+})
+
+describe('datesProblem', () => {
+  it('accepts no dates, one date, equal dates and a normal range', () => {
+    expect(datesProblem(null, null)).toBeNull()
+    expect(datesProblem('2026-12-01', null)).toBeNull()
+    expect(datesProblem(null, '2026-12-01')).toBeNull()
+    expect(datesProblem('2026-12-01', '2026-12-01')).toBeNull()
+    expect(datesProblem('2026-12-01', '2026-12-31')).toBeNull()
+  })
+  it('names the problem when the end is before the start', () => {
+    expect(datesProblem('2026-12-05', '2026-12-04')).toBe('end_before_start')
+  })
+})
+
+// The user decided on 2026-12-10: two habits cannot share a name, and "Gym" and "gym" are different names.
+describe('hasHabitName', () => {
+  const habits = [
+    { id: 'a', name: 'Gym', deleted_at: null },
+    { id: 'b', name: 'Read', deleted_at: '2026-12-01T00:00:00.000Z' },
+  ]
+  it('finds an exact match', () => {
+    expect(hasHabitName(habits, 'Gym')).toBe(true)
+  })
+  it('treats a different case or spacing as a different name', () => {
+    expect(hasHabitName(habits, 'gym')).toBe(false)
+    expect(hasHabitName(habits, 'Gym ')).toBe(false)
+  })
+  it('ignores a deleted habit, so its name can be used again', () => {
+    expect(hasHabitName(habits, 'Read')).toBe(false)
+  })
+  it('lets a habit keep its own name when editing', () => {
+    expect(hasHabitName(habits, 'Gym', 'a')).toBe(false)
+  })
+})

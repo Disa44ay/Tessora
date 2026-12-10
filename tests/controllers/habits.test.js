@@ -1,0 +1,159 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../../src/controllers/habits.js'
+import { db } from '../../src/models/schema.js'
+import { add } from '../../src/models/repo.js'
+import { getMeta } from '../../src/models/meta.js'
+
+const TODAY = '2026-12-10'
+const none = { start_date: null, end_date: null }
+
+beforeEach(async () => {
+  await Promise.all(db.tables.map((t) => t.clear()))
+})
+
+// Each rejected case returns its own stable reason; the screen turns it into a message later (D42, rule 4).
+describe('addHabit', () => {
+  it('saves a habit and marks the backup pending', async () => {
+    const out = await addHabit({ name: 'Gym', ...none })
+    expect(out.status).toBe('saved')
+    expect(out.habit.name).toBe('Gym')
+    expect(await db.habits.count()).toBe(1)
+    expect(await getMeta('backup_pending')).toBeTruthy()
+  })
+  it.each([[''], ['   ']])('rejects a blank name %j', async (name) => {
+    expect(await addHabit({ name, ...none })).toEqual({ status: 'rejected', reason: 'blank_name' })
+    expect(await db.habits.count()).toBe(0)
+  })
+  it('rejects a second habit with the same name, but not a different case', async () => {
+    await addHabit({ name: 'Gym', ...none })
+    expect(await addHabit({ name: 'Gym', ...none })).toEqual({ status: 'rejected', reason: 'name_taken' })
+    expect((await addHabit({ name: 'gym', ...none })).status).toBe('saved')
+  })
+  it('lets a deleted habit name be used again', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    await deleteHabit(habit.id)
+    expect((await addHabit({ name: 'Gym', ...none })).status).toBe('saved')
+  })
+  it('rejects an end date before the start date', async () => {
+    const out = await addHabit({ name: 'Gym', start_date: '2026-12-05', end_date: '2026-12-04' })
+    expect(out).toEqual({ status: 'rejected', reason: 'end_before_start' })
+  })
+})
+
+describe('editHabit', () => {
+  it('changes the name and dates and sets updated_at', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    const out = await editHabit(habit.id, { name: 'Run', start_date: '2026-12-01' })
+    expect(out.status).toBe('saved')
+    expect(out.habit).toMatchObject({ name: 'Run', start_date: '2026-12-01' })
+    expect(out.habit.updated_at >= habit.updated_at).toBe(true)
+  })
+  it('keeps the same name without a name_taken error', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    expect((await editHabit(habit.id, { end_date: '2026-12-31' })).status).toBe('saved')
+    expect((await editHabit(habit.id, { name: 'Gym' })).status).toBe('saved')
+  })
+  it('rejects a blank name, a taken name and an end before the start', async () => {
+    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-05', end_date: null })
+    await addHabit({ name: 'Run', ...none })
+    expect(await editHabit(habit.id, { name: ' ' })).toEqual({ status: 'rejected', reason: 'blank_name' })
+    expect(await editHabit(habit.id, { name: 'Run' })).toEqual({ status: 'rejected', reason: 'name_taken' })
+    expect(await editHabit(habit.id, { end_date: '2026-12-01' })).toEqual({ status: 'rejected', reason: 'end_before_start' })
+  })
+  it('says so when the habit no longer exists', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    await deleteHabit(habit.id)
+    expect(await editHabit(habit.id, { name: 'x' })).toEqual({ status: 'rejected', reason: 'no_habit' })
+  })
+})
+
+describe('deleteHabit', () => {
+  it('soft deletes: the row stays, the habit is hidden, its ticks stay stored', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    await setTick(habit.id, '2026-12-03', true, TODAY)
+    expect(await deleteHabit(habit.id)).toEqual({ status: 'deleted' })
+    expect((await db.habits.get(habit.id)).deleted_at).not.toBeNull()
+    expect(await db.habit_logs.count()).toBe(1)
+    expect((await loadMonth(2026, 12)).habits).toHaveLength(0)
+  })
+  it('says so when the habit no longer exists', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    await deleteHabit(habit.id)
+    expect(await deleteHabit(habit.id)).toEqual({ status: 'rejected', reason: 'no_habit' })
+  })
+})
+
+describe('setTick', () => {
+  it('ticks today and a past day, and a tick survives a reload of the data', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    expect((await setTick(habit.id, TODAY, true, TODAY)).status).toBe('saved')
+    expect((await setTick(habit.id, '2026-12-03', true, TODAY)).status).toBe('saved')
+    const month = await loadMonth(2026, 12)
+    expect([...month.ticks.get(habit.id)].sort()).toEqual(['2026-12-03', TODAY])
+  })
+  it('refuses a future day', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    expect(await setTick(habit.id, '2026-12-11', true, TODAY)).toEqual({ status: 'rejected', reason: 'future_day' })
+    expect(await db.habit_logs.count()).toBe(0)
+  })
+  it('refuses a day outside the dates', async () => {
+    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-05', end_date: '2026-12-08' })
+    expect(await setTick(habit.id, '2026-12-04', true, TODAY)).toEqual({ status: 'rejected', reason: 'outside_dates' })
+    expect(await setTick(habit.id, '2026-12-09', true, TODAY)).toEqual({ status: 'rejected', reason: 'outside_dates' })
+  })
+  it('unticks by setting done to false and keeps one row per day', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    await setTick(habit.id, '2026-12-03', true, TODAY)
+    expect(await setTick(habit.id, '2026-12-03', false, TODAY)).toMatchObject({ status: 'saved' })
+    await setTick(habit.id, '2026-12-03', true, TODAY)
+    expect(await db.habit_logs.count()).toBe(1)
+    await setTick(habit.id, '2026-12-03', false, TODAY)
+    expect((await loadMonth(2026, 12)).ticks.get(habit.id)?.size ?? 0).toBe(0)
+  })
+  it('does not write a row when unticking a day that was never ticked', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    expect((await setTick(habit.id, '2026-12-03', false, TODAY)).status).toBe('saved')
+    expect(await db.habit_logs.count()).toBe(0)
+  })
+  it('says so when the habit no longer exists', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    await deleteHabit(habit.id)
+    expect(await setTick(habit.id, '2026-12-03', true, TODAY)).toEqual({ status: 'rejected', reason: 'no_habit' })
+  })
+  it('keeps an old tick stored but not counted after the dates change', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    await setTick(habit.id, '2026-12-03', true, TODAY)
+    await editHabit(habit.id, { start_date: '2026-12-05' })
+    expect(await db.habit_logs.count()).toBe(1)
+    const month = await loadMonth(2026, 12)
+    expect(month.ticks.get(habit.id)?.has('2026-12-03') ?? false).toBe(false)
+  })
+})
+
+describe('loadMonth', () => {
+  it('returns only live habits and only ticks of this month', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    await setTick(habit.id, '2026-11-30', true, TODAY)
+    await setTick(habit.id, '2026-12-01', true, TODAY)
+    const month = await loadMonth(2026, 12)
+    expect(month.days).toHaveLength(31)
+    expect(month.habits.map((h) => h.name)).toEqual(['Gym'])
+    expect([...month.ticks.get(habit.id)]).toEqual(['2026-12-01'])
+  })
+  it('lists habits in the order they were created', async () => {
+    await add('habits', { name: 'B', ...none })
+    await add('habits', { name: 'A', ...none })
+    expect((await loadMonth(2026, 12)).habits.map((h) => h.name)).toEqual(['B', 'A'])
+  })
+  // D39 merges rows by created_at, so two phones can each hold a row for the same habit and day.
+  it('lets the newest row win when two rows exist for the same habit and day', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    const base = { habit_id: habit.id, date: '2026-12-03', deleted_at: null }
+    await db.habit_logs.bulkAdd([
+      { ...base, id: 'l1', done: true, created_at: '2026-12-03T01:00:00.000Z', updated_at: '2026-12-03T01:00:00.000Z' },
+      { ...base, id: 'l2', done: false, created_at: '2026-12-03T02:00:00.000Z', updated_at: '2026-12-03T02:00:00.000Z' },
+    ])
+    expect((await loadMonth(2026, 12)).ticks.get(habit.id)?.size ?? 0).toBe(0)
+  })
+})
