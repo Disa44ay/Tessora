@@ -86,6 +86,15 @@ describe('saveExport', () => {
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   }
 
+  it('keeps the download link alive after the click so the browser can read it (D57)', async () => {
+    stubDownload()
+    vi.stubGlobal('navigator', {})
+    const out = await saveExport(NOW)
+    expect(out.status).toBe('downloaded')
+    expect(anchor.click).toHaveBeenCalled()
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+  })
+
   it('shares the file where sharing a file works', async () => {
     stubDownload()
     const share = vi.fn(async () => {})

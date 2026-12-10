@@ -34,7 +34,9 @@ function download(file) {
   link.href = URL.createObjectURL(file)
   link.download = file.name
   link.click()
-  URL.revokeObjectURL(link.href)
+  // The browser reads the link after the click returns, so release it later (D57).
+  const url = link.href
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 // Hands the file to the share sheet, or downloads it. Returns { status: 'shared' | 'downloaded' | 'cancelled' | 'failed', name }.
