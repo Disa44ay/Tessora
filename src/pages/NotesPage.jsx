@@ -40,8 +40,15 @@ export function NotesPage({ show }) {
   const [editing, setEditing] = useState(null)
 
   const refresh = () => loadNotes(query).then(setNotes)
+  // A slow read for an older search must not replace the list for a newer one.
   useEffect(() => {
-    refresh()
+    let stale = false
+    loadNotes(query).then((found) => {
+      if (!stale) setNotes(found)
+    })
+    return () => {
+      stale = true
+    }
   }, [query])
 
   async function add(fields) {

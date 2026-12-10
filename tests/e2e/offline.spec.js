@@ -183,11 +183,14 @@ test('notes: a blank body is refused, search finds the title or the body, delete
   await page.getByLabel('Note', { exact: true }).fill('call the bank')
   await page.getByRole('button', { name: 'Add note' }).click()
 
+  // Wait for the expected note first, then check nothing else is listed: an old list is still on screen until the search result arrives.
+  const items = page.getByRole('listitem')
   await page.getByLabel('Search').fill('SHOPPING')
-  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await expect(items.filter({ hasText: 'Shopping' })).toHaveCount(1)
+  await expect(items).toHaveCount(1)
   await page.getByLabel('Search').fill('bank')
-  await expect(page.getByRole('listitem')).toHaveCount(1)
-  await expect(page.getByRole('listitem')).toContainText('call the bank')
+  await expect(items.filter({ hasText: 'call the bank' })).toHaveCount(1)
+  await expect(items).toHaveCount(1)
   await page.getByLabel('Search').fill('zzz')
   await expect(page.getByText('No notes match your search.')).toBeVisible()
   await page.getByLabel('Search').fill('')
