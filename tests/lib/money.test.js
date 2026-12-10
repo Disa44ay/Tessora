@@ -149,9 +149,19 @@ describe('formatMoney', () => {
     expect(out).not.toMatch(/dollar|taka|yen/i)
   })
 
-  it('throws on a non-integer, a negative or an unknown code', () => {
+  // D43: a negative computed amount shows as code, a minus sign, then the number.
+  it('shows a negative amount as code, minus, then the number', () => {
+    expect(formatMoney(-50000, 'BDT')).toBe('BDT -500')
+    expect(formatMoney(-10050, 'BDT')).toBe('BDT -100.50')
+    expect(formatMoney(-12345678, 'BDT')).toBe('BDT -1,23,456.78')
+    expect(formatMoney(-150000, 'USD')).toBe('USD -1,500')
+    expect(formatMoney(-500, 'JPY')).toBe('JPY -500')
+    expect(formatMoney(-1, 'USD')).toBe('USD -0.01')
+  })
+
+  it('throws on a non-integer or an unknown code', () => {
     expect(() => formatMoney(10.5, 'USD')).toThrow()
-    expect(() => formatMoney(-100, 'USD')).toThrow()
+    expect(() => formatMoney(NaN, 'USD')).toThrow()
     expect(() => formatMoney(100, 'XXX')).toThrow()
   })
 })
