@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { ChartsSection } from '../components/ChartsSection.jsx'
 import { loadDay, loadHabitDashboard, loadMoneyDashboard } from '../controllers/dashboard.js'
 import { localDate } from '../lib/date.js'
 import { emptyDashboardMessage, percentText } from '../lib/messages.js'
@@ -54,6 +55,21 @@ export function DashboardPage() {
   return (
     <section>
       <h2>Dashboard</h2>
+      <ChartsSection today={today} onDay={openDay} />
+      {shown && (
+        <>
+          <h4>Entries on {shown}</h4>
+          {dayEntries.length === 0 && <p>{emptyDashboardMessage('day')}</p>}
+          <ul>
+            {dayEntries.map((e) => (
+              <li key={e.id}>
+                {e.kind} {formatMoney(e.amount_minor, e.currency)} {e.category}
+                {e.description && ` ${e.description}`}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h3>Habits</h3>
       {habits && habits.habits.length === 0 && <p>{emptyDashboardMessage('habits')}</p>}
       {habits && habits.habits.length > 0 && (
@@ -102,20 +118,6 @@ export function DashboardPage() {
             {money.daily.map((d) => (
               <li key={d.day}>
                 {d.day}: {totalsText(d.totals)} <button onClick={() => openDay(d.day)}>Show entries {d.day}</button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {shown && (
-        <>
-          <h4>Entries on {shown}</h4>
-          {dayEntries.length === 0 && <p>{emptyDashboardMessage('day')}</p>}
-          <ul>
-            {dayEntries.map((e) => (
-              <li key={e.id}>
-                {e.kind} {formatMoney(e.amount_minor, e.currency)} {e.category}
-                {e.description && ` ${e.description}`}
               </li>
             ))}
           </ul>

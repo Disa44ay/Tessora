@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryMessage, emptyDashboardMessage, emptyNotesMessage, habitMessage, moneyMessage, noteMessage, percentText, reminderMessage, settingsMessage, taskMessage, tickMessage } from '../../src/lib/messages.js'
+import { barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, taskMessage, tickMessage } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -183,5 +183,27 @@ describe('emptyDashboardMessage', () => {
   it('gives each empty list its own message', () => {
     const texts = ['habits', 'month', 'day'].map(emptyDashboardMessage)
     expect(texts).toEqual(['No habits yet.', 'No money entries this month.', 'No entries on that day.'])
+  })
+})
+
+// Charts (user, 2026-12-13). The wording is proposed and waits for the user's approval (D42).
+describe('chart tap text', () => {
+  it('shows a habit bar as its label and percentage, or no data', () => {
+    expect(barTapText({ label: '03', percent: 50 })).toBe('03: 50%')
+    expect(barTapText({ label: '2026', percent: null })).toBe('2026: no data')
+  })
+  it('shows a money bar with its income and expense in the currency', () => {
+    expect(moneyBarTapText({ label: '07-13', income: 30000, expense: 10050 }, 'BDT')).toBe('07-13: Income: BDT 300. Expense: BDT 100.50.')
+    expect(moneyBarTapText({ label: '01', income: 0, expense: 0 }, 'USD')).toBe('01: Income: USD 0. Expense: USD 0.')
+  })
+  it('shows a pie slice as its category and amount', () => {
+    expect(sliceTapText({ category: 'food', expense: 10050 }, 'BDT')).toBe('food: BDT 100.50')
+  })
+})
+
+describe('chartEmptyMessage', () => {
+  it('gives each empty chart its own message', () => {
+    const texts = ['bars', 'money', 'pie'].map(chartEmptyMessage)
+    expect(texts).toEqual(['No data to chart yet.', 'No money entries to chart in this range.', 'No spending in this range.'])
   })
 })

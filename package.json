@@ -13,6 +13,7 @@
     "size": "node scripts/size.js"
   },
   "dependencies": {
+    "chart.js": "^4.6.3",
     "dexie": "4.4.7",
     "preact": "11.3.0",
     "workbox-window": "7.4.1"

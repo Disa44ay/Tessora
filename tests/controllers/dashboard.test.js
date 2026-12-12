@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addEntry } from '../../src/controllers/money.js'
-import { loadDay, loadHabitDashboard, loadMoneyDashboard } from '../../src/controllers/dashboard.js'
+import { addEntry, deleteEntry } from '../../src/controllers/money.js'
+import { loadCharts, loadDay, loadHabitDashboard, loadMoneyDashboard } from '../../src/controllers/dashboard.js'
 import { addHabit, deleteHabit, setTick } from '../../src/controllers/habits.js'
 import { localDate } from '../../src/lib/date.js'
 import { setMeta } from '../../src/models/meta.js'
@@ -122,5 +122,53 @@ describe('loadDay', () => {
     await addEntry({ kind: 'expense', amount: '30', day: '2026-12-06' })
     expect((await loadDay('2026-12-05')).map((e) => e.amount_minor).sort()).toEqual([1000, 2000])
     expect(await loadDay('2026-12-04')).toEqual([])
+  })
+})
+
+// Charts (user, 2026-12-13): the controller reads the stored rows and hands them to the pure chart data.
+describe('loadCharts', () => {
+  it('is empty for the yearly view when nothing is saved', async () => {
+    expect(await loadCharts('yearly', 2026, 12, TODAY)).toMatchObject({ buckets: [], habits: [], money: [], pies: [] })
+  })
+
+  it('builds the daily view from real habits, ticks and money rows', async () => {
+    const a = (await addHabit({ name: 'Gym', start_date: '2026-12-01', ...none })).habit
+    await setTick(a.id, '2026-12-01', true, TODAY)
+    await addEntry({ kind: 'expense', amount: '100', day: '2026-12-02' })
+    await addEntry({ kind: 'income', amount: '300', day: '2026-12-02', category: 'salary' })
+    const out = await loadCharts('daily', 2026, 12, TODAY)
+    expect(out.buckets).toHaveLength(31)
+    expect(out.habits.slice(0, 5).map((d) => d.percent)).toEqual([100, 0, 0, 0, null])
+    expect(out.money).toEqual([{ currency: 'BDT', bars: expect.any(Array) }])
+    expect(out.money[0].bars[1]).toMatchObject({ income: 30000, expense: 10000 })
+    expect(out.pies).toEqual([{ currency: 'BDT', slices: [{ category: 'others', expense: 10000 }] }])
+  })
+
+  it('leaves a deleted habit and a deleted entry out', async () => {
+    const a = (await addHabit({ name: 'Gym', start_date: '2026-12-01', ...none })).habit
+    await setTick(a.id, '2026-12-01', true, TODAY)
+    await deleteHabit(a.id)
+    const e = await addEntry({ kind: 'expense', amount: '5', day: '2026-12-02' })
+    await deleteEntry(e.entry.id)
+    const out = await loadCharts('daily', 2026, 12, TODAY)
+    expect(out.habits.every((d) => d.percent === null)).toBe(true)
+    expect(out.money).toEqual([])
+  })
+
+  it('counts a habit with no start date from the earlier of its creation day and first tick, and keeps the newest of two rows for one day (D39)', async () => {
+    const today = localDate(new Date())
+    const a = (await addHabit({ name: 'Gym', start_date: null, end_date: null })).habit
+    await setTick(a.id, today, true, today)
+    const row = await db.habit_logs.where('habit_id').equals(a.id).first()
+    await db.habit_logs.add({ ...row, id: 'older', done: false, updated_at: '2000-01-01T00:00:00.000Z', created_at: '2000-01-01T00:00:00.000Z' })
+    const [y, m] = today.split('-').map(Number)
+    const out = await loadCharts('daily', y, m, today)
+    expect(out.habits.find((d) => d.key === today)).toMatchObject({ countable: 1, ticked: 1, percent: 100 })
+  })
+
+  it('shows the years from the first saved entry to this year in the yearly view', async () => {
+    await addEntry({ kind: 'expense', amount: '10', day: '2024-03-01' })
+    const out = await loadCharts('yearly', 2026, 12, TODAY)
+    expect(out.buckets.map((x) => x.label)).toEqual(['2024', '2025', '2026'])
   })
 })
