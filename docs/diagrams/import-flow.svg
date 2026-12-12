@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="960" height="424" viewBox="0 0 960 424" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tessora-import-flow-title tessora-import-flow-desc" id="tessora-import-flow-root">
+        <title id="tessora-import-flow-title">Importing a backup file</title>
+        <desc id="tessora-import-flow-desc">Flowchart of importing a backup: a file is checked, then a snapshot is taken, rows are merged with the newest edit winning, the result is saved and written to the backup folder, and a message tells the user what happened.</desc>
+        <defs>
+      <style>#tessora-import-flow-root { --color-paper:   #f5f5f5;   
+      --color-ink:     #2d3142;   
+      --color-muted:   #4f5d75;   
+      --color-accent:  #bf4520;   
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace; }
+      #tessora-import-flow-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #tessora-import-flow-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#tessora-import-flow-root .diagram-container { overflow-x: visible; }
+}</style>
+          <marker id="tessora-import-flow-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="tessora-import-flow-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="tessora-import-flow-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+          <marker id="tessora-import-flow-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <g transform="translate(0,-96)">
+        <line x1="152" y1="168" x2="192" y2="168" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#tessora-import-flow-arrow)"/>
+        <line x1="304" y1="168" x2="344" y2="168" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#tessora-import-flow-arrow)"/>
+        <line x1="456" y1="168" x2="496" y2="168" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#tessora-import-flow-arrow)"/>
+        <line x1="608" y1="168" x2="648" y2="168" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#tessora-import-flow-arrow)"/>
+        <line x1="760" y1="168" x2="800" y2="168" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#tessora-import-flow-arrow)"/>
+        <rect x="158.2" y="148" width="27.6" height="12" rx="2" fill="#f5f5f5"/><text x="172" y="157" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">YES</text>
+        <line x1="248" y1="200" x2="248" y2="288" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#tessora-import-flow-arrow)"/>
+        <rect x="256.0" y="238" width="22.4" height="12" rx="2" fill="#f5f5f5"/><text x="262" y="247" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">NO</text>
+        <line x1="304" y1="312" x2="800" y2="312" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#tessora-import-flow-arrow)"/>
+        <line x1="856" y1="192" x2="856" y2="288" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#tessora-import-flow-arrow)"/>
+        <rect x="40" y="144" width="112" height="48" rx="24" fill="#f5f5f5"/><rect x="40" y="144" width="112" height="48" rx="24" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="96.0" y="172" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif" text-anchor="middle" font-weight="600">Choose a file</text>
+        <polygon points="248.0,136 304,168 248.0,200 192,168" fill="#f5f5f5"/>
+        <polygon points="248.0,136 304,168 248.0,200 192,168" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="248.0" y="172" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif" text-anchor="middle" font-weight="600">Valid file?</text>
+        <rect x="344" y="144" width="112" height="48" rx="6" fill="#f5f5f5"/><rect x="344" y="144" width="112" height="48" rx="6" fill="#2d3142" stroke="#4f5d75" stroke-width="1" fill-opacity="0.05"/><text x="400.0" y="166" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif" text-anchor="middle" font-weight="600">Take snapshot</text><text x="400.0" y="180" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">one copy a day</text>
+        <rect x="496" y="144" width="112" height="48" rx="6" fill="#f5f5f5"/><rect x="496" y="144" width="112" height="48" rx="6" fill="#bf4520" stroke="#bf4520" stroke-width="1" fill-opacity="0.08"/><text x="552.0" y="166" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif" text-anchor="middle" font-weight="600">Merge rows</text><text x="552.0" y="180" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">newest edit wins</text>
+        <rect x="648" y="144" width="112" height="48" rx="6" fill="#f5f5f5"/><rect x="648" y="144" width="112" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="704.0" y="166" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif" text-anchor="middle" font-weight="600">Save to browser</text><text x="704.0" y="180" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">IndexedDB</text>
+        <rect x="800" y="144" width="112" height="48" rx="6" fill="#f5f5f5"/><rect x="800" y="144" width="112" height="48" rx="6" fill="#2d3142" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3" fill-opacity="0.02" stroke-opacity="0.20"/><text x="856.0" y="166" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif" text-anchor="middle" font-weight="600">Write folder</text><text x="856.0" y="180" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">if one is picked</text>
+        <rect x="192" y="288" width="112" height="48" rx="6" fill="#f5f5f5"/><rect x="192" y="288" width="112" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="248.0" y="310" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif" text-anchor="middle" font-weight="600">Refuse the file</text><text x="248.0" y="324" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">nothing changes</text>
+        <rect x="800" y="288" width="112" height="48" rx="24" fill="#f5f5f5"/><rect x="800" y="288" width="112" height="48" rx="24" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="856.0" y="316" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif" text-anchor="middle" font-weight="600">Show a message</text>
+        <text x="40" y="408" fill="#4f5d75" font-size="14" font-family="'Instrument Serif', 'Noto Serif', serif" text-anchor="start" font-style="italic">A valid file has the right app name, a schema_version this app knows, and rows that pass the same rules as saving.</text>
+        <text x="40" y="432" fill="#4f5d75" font-size="14" font-family="'Instrument Serif', 'Noto Serif', serif" text-anchor="start" font-style="italic">Rows match by created_at. The newest updated_at wins, edit or delete, and the older copy is dropped.</text>
+        <line x1="30" y1="480" x2="930" y2="480" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.10"/><text x="30" y="496" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.14em">LEGEND</text><rect x="110" y="486" width="24" height="12" rx="3" fill="#ffffff" stroke="#2d3142" stroke-width="1"/><text x="142" y="496" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.04em">Step</text><rect x="200" y="486" width="24" height="12" rx="3" fill="#2d3142" stroke="#4f5d75" stroke-width="1" fill-opacity="0.05"/><text x="232" y="496" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.04em">Safety copy</text><rect x="340" y="486" width="24" height="12" rx="3" fill="#bf4520" stroke="#bf4520" stroke-width="1" fill-opacity="0.08"/><text x="372" y="496" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.04em">Merge rule</text><rect x="470" y="486" width="24" height="12" rx="3" fill="#2d3142" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3" fill-opacity="0.02" stroke-opacity="0.20"/><text x="502" y="496" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.04em">Only where supported</text>
+        </g>
+      </svg>
