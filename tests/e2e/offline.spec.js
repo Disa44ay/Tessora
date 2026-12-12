@@ -248,4 +248,21 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await expect(page.getByRole('listitem').filter({ hasText: 'food: BDT 100.50' })).toBeVisible()
   await page.getByRole('button', { name: `Show entries ${today}` }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'expense BDT 100.50 food lunch' })).toBeVisible()
+
+  // Charts (user, 2026-12-13): a tap on a slice says its amount, the view buttons switch, an empty range says so.
+  const pie = page.getByRole('img', { name: 'Spending by category in BDT' })
+  await expect(pie).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Habit percentage per bar' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Income and expense in BDT per bar' })).toBeVisible()
+  await pie.click()
+  await expect(page.locator('p').filter({ hasText: /^food: BDT 100\.50$/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Yearly', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Yearly', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Daily', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(pie).toBeVisible()
+  await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+  await page.getByRole('button', { name: 'Previous', exact: true }).click() // last year: nothing saved
+  await expect(page.getByText('No data to chart yet.')).toBeVisible()
+  await expect(page.getByText('No money entries to chart in this range.')).toBeVisible()
+  await expect(page.getByText('No spending in this range.')).toBeVisible()
 })

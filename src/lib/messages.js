@@ -1,4 +1,5 @@
 import { minorDigits } from './currencies.js'
+import { formatMoney } from './money.js'
 
 // What the user reads for each habit and settings case (D42). Wording proposed, waiting for the user's approval.
 const HABIT_REJECTED = {
@@ -121,3 +122,16 @@ const EMPTY_DASHBOARD = {
   day: 'No entries on that day.',
 }
 export const emptyDashboardMessage = (kind) => EMPTY_DASHBOARD[kind]
+
+// Charts (user, 2026-12-13). What a tap on a bar or slice says, and what an empty chart says. kind is 'bars', 'money' or 'pie'.
+export const barTapText = (bar) => `${bar.label}: ${percentText(bar.percent)}`
+export const moneyBarTapText = (bar, currency) =>
+  `${bar.label}: Income: ${formatMoney(bar.income, currency)}. Expense: ${formatMoney(bar.expense, currency)}.`
+export const sliceTapText = (slice, currency) => `${slice.category}: ${formatMoney(slice.expense, currency)}`
+
+const EMPTY_CHART = {
+  bars: 'No data to chart yet.',
+  money: 'No money entries to chart in this range.',
+  pie: 'No spending in this range.',
+}
+export const chartEmptyMessage = (kind) => EMPTY_CHART[kind]
