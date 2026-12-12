@@ -211,3 +211,41 @@ test('notes: a blank body is refused, search finds the title or the body, delete
   await expect(page.getByRole('status')).toHaveText('Note deleted.')
   await expect(page.getByRole('listitem')).toHaveCount(1)
 })
+
+test('dashboard: empty lists say so, then percentages, month totals, categories and a day list show, all offline (ROADMAP Task 8)', async ({ page, context }) => {
+  await page.goto('./')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await startAsNewUser(page)
+  await context.setOffline(true)
+  const nav = (name) => page.getByRole('navigation').getByRole('button', { name }).click()
+  const today = await page.evaluate(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+
+  await nav('Dashboard')
+  await expect(page.getByText('No habits yet.')).toBeVisible()
+  await expect(page.getByText('No money entries this month.')).toBeVisible()
+
+  await nav('Habits')
+  await page.getByLabel('Habit').fill('Gym')
+  await page.getByRole('button', { name: 'Add habit' }).click()
+  await page.getByLabel(`Gym ${today}`).check()
+  await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
+
+  await nav('Money')
+  await page.getByLabel('Amount (BDT)').fill('100.50')
+  await page.getByLabel('Description').fill('lunch')
+  await page.getByLabel('Category', { exact: true }).selectOption('food')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Expense saved.')
+
+  await nav('Dashboard')
+  await expect(page.getByText('Overall: 100%')).toBeVisible()
+  await expect(page.getByText('Daily average: 100%')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Gym: 100%' })).toBeVisible()
+  await expect(page.getByText('Month: Income: BDT 0. Expense: BDT 100.50.')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'food: BDT 100.50' })).toBeVisible()
+  await page.getByRole('button', { name: `Show entries ${today}` }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'expense BDT 100.50 food lunch' })).toBeVisible()
+})

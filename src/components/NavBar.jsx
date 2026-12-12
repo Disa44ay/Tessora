@@ -3,6 +3,7 @@ const PAGES = [
   ['habits', 'Habits'],
   ['tasks', 'To-dos'],
   ['money', 'Money'],
+  ['dashboard', 'Dashboard'],
   ['notes', 'Notes'],
   ['backup', 'Backup'],
   ['settings', 'Settings'],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryMessage, emptyNotesMessage, habitMessage, moneyMessage, noteMessage, reminderMessage, settingsMessage, taskMessage, tickMessage } from '../../src/lib/messages.js'
+import { categoryMessage, emptyDashboardMessage, emptyNotesMessage, habitMessage, moneyMessage, noteMessage, percentText, reminderMessage, settingsMessage, taskMessage, tickMessage } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -163,5 +163,25 @@ describe('emptyNotesMessage', () => {
   })
   it('says nothing matched when a search finds no note', () => {
     expect(emptyNotesMessage(0, 'zzz')).toBe('No notes match your search.')
+  })
+})
+
+describe('percentText', () => {
+  it('rounds to a whole number', () => {
+    expect(percentText(50)).toBe('50%')
+    expect(percentText(33.333)).toBe('33%')
+    expect(percentText(66.67)).toBe('67%')
+    expect(percentText(0)).toBe('0%')
+    expect(percentText(100)).toBe('100%')
+  })
+  it('says no data when there is nothing to count, which is not 0%', () => {
+    expect(percentText(null)).toBe('no data')
+  })
+})
+
+describe('emptyDashboardMessage', () => {
+  it('gives each empty list its own message', () => {
+    const texts = ['habits', 'month', 'day'].map(emptyDashboardMessage)
+    expect(texts).toEqual(['No habits yet.', 'No money entries this month.', 'No entries on that day.'])
   })
 })
