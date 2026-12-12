@@ -16,7 +16,7 @@ The five sections and the dashboard work. The screens are plain on purpose: the 
 - [x] To-dos (Task 6)
 - [x] Notes with search (Task 7)
 - [x] Dashboard with charts (Task 8)
-- [ ] Safety rails: backup and storage controls in Settings, usage stats (Task 9)
+- [x] Safety rails: backup and storage controls in Settings, usage stats (Task 9)
 - [ ] Design (Task 10)
 - [ ] 2-week daily-use gate
 
@@ -28,6 +28,7 @@ The five sections and the dashboard work. The screens are plain on purpose: the 
 - **Dashboard:** habit percentages per habit, overall and as a daily average, plus every past week, month and year. For money it shows one month: income and expense, weekly totals, days with entries and spending by category. Charts sit above the lists, with Daily, Weekly, Monthly and Yearly views. A tap on a bar or slice shows its numbers, and in the Daily view it lists that day's entries. Weeks run Monday to Sunday.
 - **Country and currency:** the first run asks where you are from and sets your currency. Amounts show as the currency code, then the number, with digits grouped by currency: `USD 2,200`, `BDT 1,00,000`.
 - **Backups:** export and import, a daily snapshot inside the app (the last 7 are kept), and a reminder when you have not exported for more than 7 days.
+- **Settings:** holds the country, all the backup buttons (export, import, choose a backup folder, restore one of the last 7 in-app copies), a line saying whether the browser keeps your data, and a line counting the days you used the app out of the last 14.
 
 Not planned for version 1: accounts, a server, automatic parsing or AI.
 
