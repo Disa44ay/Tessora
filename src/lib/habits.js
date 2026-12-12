@@ -1,3 +1,5 @@
+import { nameKey } from './names.js'
+
 // Pure habit rules (ROADMAP Task 4, PRD F9). Days are "YYYY-MM-DD" strings, so plain string comparison orders them.
 
 // month is 1 to 12.
@@ -20,7 +22,8 @@ export function datesProblem(start, end) {
   return start && end && end < start ? 'end_before_start' : null
 }
 
-// Exact match: "Gym" and "gym" are different names (user, 2026-12-10). A deleted habit does not block its name.
+// D67: "Gym", "gym" and " GYM " are the same name; "Gym2" is not. A deleted habit does not block its name.
 export function hasHabitName(habits, name, exceptId) {
-  return habits.some((h) => !h.deleted_at && h.id !== exceptId && h.name === name)
+  const key = nameKey(name)
+  return habits.some((h) => !h.deleted_at && h.id !== exceptId && nameKey(h.name) === key)
 }

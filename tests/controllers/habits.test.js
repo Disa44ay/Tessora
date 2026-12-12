@@ -25,10 +25,15 @@ describe('addHabit', () => {
     expect(await addHabit({ name, ...none })).toEqual({ status: 'rejected', reason: 'blank_name' })
     expect(await db.habits.count()).toBe(0)
   })
-  it('rejects a second habit with the same name, but not a different case', async () => {
+  // D67: a case or space variant is the same name; a different name such as Gym2 is allowed.
+  it.each([['Gym'], ['gym'], ['GYm'], [' Gym ']])('rejects a second habit named %j', async (name) => {
     await addHabit({ name: 'Gym', ...none })
-    expect(await addHabit({ name: 'Gym', ...none })).toEqual({ status: 'rejected', reason: 'name_taken' })
-    expect((await addHabit({ name: 'gym', ...none })).status).toBe('saved')
+    expect(await addHabit({ name, ...none })).toEqual({ status: 'rejected', reason: 'name_taken' })
+    expect(await db.habits.count()).toBe(1)
+  })
+  it('allows Gym2 beside Gym', async () => {
+    await addHabit({ name: 'Gym', ...none })
+    expect((await addHabit({ name: 'Gym2', ...none })).status).toBe('saved')
   })
   it('lets a deleted habit name be used again', async () => {
     const { habit } = await addHabit({ name: 'Gym', ...none })
@@ -53,6 +58,15 @@ describe('editHabit', () => {
     const { habit } = await addHabit({ name: 'Gym', ...none })
     expect((await editHabit(habit.id, { end_date: '2026-12-31' })).status).toBe('saved')
     expect((await editHabit(habit.id, { name: 'Gym' })).status).toBe('saved')
+  })
+  it('lets a habit change only the case of its own name (D67)', async () => {
+    const { habit } = await addHabit({ name: 'Gym', ...none })
+    expect((await editHabit(habit.id, { name: 'GYM' })).status).toBe('saved')
+  })
+  it('rejects renaming a habit to a case variant of another habit (D67)', async () => {
+    await addHabit({ name: 'Gym', ...none })
+    const { habit } = await addHabit({ name: 'Gym2', ...none })
+    expect(await editHabit(habit.id, { name: 'gym' })).toEqual({ status: 'rejected', reason: 'name_taken' })
   })
   it('rejects a blank name, a taken name and an end before the start', async () => {
     const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-05', end_date: null })

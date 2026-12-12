@@ -68,7 +68,8 @@ describe('datesProblem', () => {
   })
 })
 
-// The user decided on 2026-12-10: two habits cannot share a name, and "Gym" and "gym" are different names.
+// D67 (user, 2026-12-13, replacing the exact-match part of D58): two live habits cannot share a name, ignoring capitals and
+// spaces at the ends, so "Gym", "gym" and "GYM " are the same name while "Gym2" is different.
 describe('hasHabitName', () => {
   const habits = [
     { id: 'a', name: 'Gym', deleted_at: null },
@@ -77,9 +78,14 @@ describe('hasHabitName', () => {
   it('finds an exact match', () => {
     expect(hasHabitName(habits, 'Gym')).toBe(true)
   })
-  it('treats a different case or spacing as a different name', () => {
-    expect(hasHabitName(habits, 'gym')).toBe(false)
-    expect(hasHabitName(habits, 'Gym ')).toBe(false)
+  it('treats a different case or spaces at the ends as the same name (D67)', () => {
+    expect(hasHabitName(habits, 'gym')).toBe(true)
+    expect(hasHabitName(habits, 'GYM')).toBe(true)
+    expect(hasHabitName(habits, ' Gym ')).toBe(true)
+  })
+  it('treats a name with an extra character as a different name', () => {
+    expect(hasHabitName(habits, 'Gym2')).toBe(false)
+    expect(hasHabitName(habits, 'Gy m')).toBe(false)
   })
   it('ignores a deleted habit, so its name can be used again', () => {
     expect(hasHabitName(habits, 'Read')).toBe(false)
