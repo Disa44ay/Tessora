@@ -18,6 +18,7 @@ import { shouldShowHomeScreenHint } from './lib/platform.js'
 import { getMeta, setMeta } from './models/meta.js'
 import { BackupPage } from './pages/BackupPage.jsx'
 import { FirstRunPage } from './pages/FirstRunPage.jsx'
+import { NotesPage } from './pages/NotesPage.jsx'
 import { TasksPage } from './pages/TasksPage.jsx'
 import { MoneyPage } from './pages/MoneyPage.jsx'
 import { HabitsPage } from './pages/HabitsPage.jsx'
@@ -123,6 +124,7 @@ export function App() {
           <p>{lastExportedLine(lastExportAt)}</p>
           {needsReconnect && page === 'habits' && <ReconnectButton onResult={onFolderResult} />}
           {page === 'habits' && <HabitsPage show={setMessage} />}
+          {page === 'notes' && <NotesPage show={setMessage} />}
           {page === 'tasks' && <TasksPage show={setMessage} />}
           {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} />}
           {page === 'backup' && (

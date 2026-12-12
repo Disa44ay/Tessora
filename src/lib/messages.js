@@ -94,3 +94,19 @@ export function reminderMessage(count) {
   if (count === 0) return null
   return count === 1 ? '1 to-do is due.' : `${count} to-dos are due.`
 }
+
+const NOTE_REJECTED = { blank_body: 'Enter text for the note.', no_note: 'That note no longer exists.' }
+const NOTE_SAVED = { add: 'Note saved.', edit: 'Note updated.' }
+
+// verb is 'add', 'edit' or 'delete'.
+export function noteMessage(result, verb) {
+  if (result.status === 'deleted') return 'Note deleted.'
+  if (result.status === 'saved') return NOTE_SAVED[verb]
+  return NOTE_REJECTED[result.reason]
+}
+
+// Shown in place of the list when it has no notes. count is how many the list shows, query is the search text.
+export function emptyNotesMessage(count, query) {
+  if (count > 0) return null
+  return query.trim() ? 'No notes match your search.' : 'No notes yet.'
+}

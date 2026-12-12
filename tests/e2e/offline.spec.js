@@ -164,3 +164,50 @@ test('to-dos: each missing field gets its own message, a due to-do is reminded o
   await expect(page.getByRole('status')).toHaveText('To-do deleted.')
   await expect(page.getByLabel('Done: Pay rent')).toHaveCount(0)
 })
+
+test('notes: a blank body is refused, search finds the title or the body, delete asks first, all offline (F7)', async ({ page, context }) => {
+  await page.goto('./')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await startAsNewUser(page)
+  await context.setOffline(true)
+  const nav = () => page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await nav()
+  await expect(page.getByText('No notes yet.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Add note' }).click()
+  await expect(page.getByRole('status')).toHaveText('Enter text for the note.')
+  await page.getByLabel('Title').fill('Shopping')
+  await page.getByLabel('Note', { exact: true }).fill('milk and eggs')
+  await page.getByRole('button', { name: 'Add note' }).click()
+  await expect(page.getByRole('status')).toHaveText('Note saved.')
+  await page.getByLabel('Note', { exact: true }).fill('call the bank')
+  await page.getByRole('button', { name: 'Add note' }).click()
+  await expect(page.getByRole('listitem')).toHaveCount(2) // the second add has finished before the search starts
+
+  // Wait for the expected note first, then check nothing else is listed: an old list is still on screen until the search result arrives.
+  const items = page.getByRole('listitem')
+  await page.getByLabel('Search').fill('SHOPPING')
+  await expect(items.filter({ hasText: 'Shopping' })).toHaveCount(1)
+  await expect(items).toHaveCount(1)
+  await page.getByLabel('Search').fill('bank')
+  await expect(items.filter({ hasText: 'call the bank' })).toHaveCount(1)
+  await expect(items).toHaveCount(1)
+  await page.getByLabel('Search').fill('zzz')
+  await expect(page.getByText('No notes match your search.')).toBeVisible()
+  await page.getByLabel('Search').fill('')
+
+  await page.reload()
+  await nav()
+  await expect(page.getByRole('listitem')).toHaveCount(2)
+
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toBe('Confirm delete?')
+    dialog.dismiss()
+  })
+  await page.getByRole('listitem').filter({ hasText: 'bank' }).getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('listitem')).toHaveCount(2)
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('listitem').filter({ hasText: 'bank' }).getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('status')).toHaveText('Note deleted.')
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryMessage, habitMessage, moneyMessage, reminderMessage, settingsMessage, taskMessage, tickMessage } from '../../src/lib/messages.js'
+import { categoryMessage, emptyNotesMessage, habitMessage, moneyMessage, noteMessage, reminderMessage, settingsMessage, taskMessage, tickMessage } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -131,5 +131,37 @@ describe('reminderMessage', () => {
   it('says one or many', () => {
     expect(reminderMessage(1)).toBe('1 to-do is due.')
     expect(reminderMessage(3)).toBe('3 to-dos are due.')
+  })
+})
+
+// Note wording, proposed and waiting for the user's approval (D42).
+describe('noteMessage', () => {
+  const cases = [
+    [{ status: 'saved' }, 'add', 'Note saved.'],
+    [{ status: 'saved' }, 'edit', 'Note updated.'],
+    [{ status: 'deleted' }, 'delete', 'Note deleted.'],
+    [{ status: 'rejected', reason: 'blank_body' }, 'add', 'Enter text for the note.'],
+    [{ status: 'rejected', reason: 'no_note' }, 'edit', 'That note no longer exists.'],
+  ]
+  it.each(cases)('%j (%s) says %j', (result, verb, text) => {
+    expect(noteMessage(result, verb)).toBe(text)
+  })
+  it('gives every case a different message', () => {
+    const texts = cases.map(([result, verb]) => noteMessage(result, verb))
+    expect(new Set(texts).size).toBe(texts.length)
+  })
+})
+
+describe('emptyNotesMessage', () => {
+  it('says nothing when there are notes', () => {
+    expect(emptyNotesMessage(2, '')).toBeNull()
+    expect(emptyNotesMessage(1, 'milk')).toBeNull()
+  })
+  it('says there are no notes yet when nothing is saved', () => {
+    expect(emptyNotesMessage(0, '')).toBe('No notes yet.')
+    expect(emptyNotesMessage(0, '   ')).toBe('No notes yet.')
+  })
+  it('says nothing matched when a search finds no note', () => {
+    expect(emptyNotesMessage(0, 'zzz')).toBe('No notes match your search.')
   })
 })
