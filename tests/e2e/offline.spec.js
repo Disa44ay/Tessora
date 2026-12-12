@@ -182,6 +182,7 @@ test('notes: a blank body is refused, search finds the title or the body, delete
   await expect(page.getByRole('status')).toHaveText('Note saved.')
   await page.getByLabel('Note', { exact: true }).fill('call the bank')
   await page.getByRole('button', { name: 'Add note' }).click()
+  await expect(page.getByRole('listitem')).toHaveCount(2) // the second add has finished before the search starts
 
   // Wait for the expected note first, then check nothing else is listed: an old list is still on screen until the search result arrives.
   const items = page.getByRole('listitem')

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { addNote, deleteNote, editNote, loadNotes } from '../controllers/notes.js'
 import { emptyNotesMessage, noteMessage } from '../lib/messages.js'
 
@@ -39,16 +39,20 @@ export function NotesPage({ show }) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null)
 
-  const refresh = () => loadNotes(query).then(setNotes)
-  // A slow read for an older search must not replace the list for a newer one.
-  useEffect(() => {
-    let stale = false
-    loadNotes(query).then((found) => {
-      if (!stale) setNotes(found)
+  // Every read goes through here, and only the newest one may set the list. refresh() runs after an add, edit or delete that may finish
+  // late, so it reads the search text as it is now, not as it was when the button was clicked.
+  const latest = useRef(0)
+  const current = useRef(query)
+  current.current = query
+  const load = () => {
+    const mine = ++latest.current
+    return loadNotes(current.current).then((found) => {
+      if (mine === latest.current) setNotes(found)
     })
-    return () => {
-      stale = true
-    }
+  }
+  const refresh = load
+  useEffect(() => {
+    load()
   }, [query])
 
   async function add(fields) {
