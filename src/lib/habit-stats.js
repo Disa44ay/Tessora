@@ -49,7 +49,7 @@ const addDays = (day, n) => {
   d.setDate(d.getDate() + n)
   return localDate(d)
 }
-const spanOf = (start, end) => {
+export const spanOf = (start, end) => {
   const out = []
   for (let d = start; d <= end; d = addDays(d, 1)) out.push(d)
   return out
