@@ -5,7 +5,6 @@ const PAGES = [
   ['money', 'Money'],
   ['dashboard', 'Dashboard'],
   ['notes', 'Notes'],
-  ['backup', 'Backup'],
   ['settings', 'Settings'],
 ]
 

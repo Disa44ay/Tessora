@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, taskMessage, tickMessage } from '../../src/lib/messages.js'
+import { barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -205,5 +205,25 @@ describe('chartEmptyMessage', () => {
   it('gives each empty chart its own message', () => {
     const texts = ['bars', 'money', 'pie'].map(chartEmptyMessage)
     expect(texts).toEqual(['No data to chart yet.', 'No money entries to chart in this range.', 'No spending in this range.'])
+  })
+})
+
+// Settings (Task 9). The wording is proposed and waits for the user's approval (D42).
+describe('storageLine', () => {
+  it('says the browser keeps the data when it agreed', () => {
+    expect(storageLine(true)).toBe('Storage: kept by the browser.')
+  })
+  it('warns when the browser did not agree', () => {
+    expect(storageLine(false)).toBe('Storage: not guaranteed. Export a backup regularly.')
+  })
+  it('says nothing was checked yet when no answer is saved', () => {
+    expect(storageLine(undefined)).toBe('Storage: not checked yet.')
+  })
+})
+
+describe('usageLine', () => {
+  it('shows the days used, the window and the goal', () => {
+    expect(usageLine({ used: 9, window: 14 }, 12)).toBe('Used on 9 of the last 14 days. Goal: 12.')
+    expect(usageLine({ used: 0, window: 14 }, 12)).toBe('Used on 0 of the last 14 days. Goal: 12.')
   })
 })
