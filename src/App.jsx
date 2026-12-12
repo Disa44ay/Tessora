@@ -20,6 +20,7 @@ import { BackupPage } from './pages/BackupPage.jsx'
 import { FirstRunPage } from './pages/FirstRunPage.jsx'
 import { NotesPage } from './pages/NotesPage.jsx'
 import { TasksPage } from './pages/TasksPage.jsx'
+import { DashboardPage } from './pages/DashboardPage.jsx'
 import { MoneyPage } from './pages/MoneyPage.jsx'
 import { HabitsPage } from './pages/HabitsPage.jsx'
 import { SettingsPage } from './pages/SettingsPage.jsx'
@@ -126,6 +127,7 @@ export function App() {
           {page === 'habits' && <HabitsPage show={setMessage} />}
           {page === 'notes' && <NotesPage show={setMessage} />}
           {page === 'tasks' && <TasksPage show={setMessage} />}
+          {page === 'dashboard' && <DashboardPage />}
           {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} />}
           {page === 'backup' && (
             <BackupPage needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} onBack={() => setPage('habits')} show={setMessage} />

@@ -110,3 +110,14 @@ export function emptyNotesMessage(count, query) {
   if (count > 0) return null
   return query.trim() ? 'No notes match your search.' : 'No notes yet.'
 }
+
+// Dashboard (Task 8). A percentage is shown as a whole number; a period with nothing to count says "no data".
+export const percentText = (percent) => (percent === null ? 'no data' : `${Math.round(percent)}%`)
+
+// Shown in place of a dashboard list that has nothing in it. kind is 'habits', 'month' or 'day'.
+const EMPTY_DASHBOARD = {
+  habits: 'No habits yet.',
+  month: 'No money entries this month.',
+  day: 'No entries on that day.',
+}
+export const emptyDashboardMessage = (kind) => EMPTY_DASHBOARD[kind]

@@ -51,7 +51,7 @@ export async function deleteHabit(id) {
 }
 
 // D39 can leave two rows for one habit and day. The newest update wins.
-function newest(a, b) {
+export function newest(a, b) {
   return a.updated_at !== b.updated_at ? (a.updated_at > b.updated_at ? a : b) : a.created_at > b.created_at ? a : b
 }
 
