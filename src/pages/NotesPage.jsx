@@ -79,7 +79,7 @@ export function NotesPage({ show }) {
   return (
     <section>
       <h2>Notes</h2>
-      <NoteForm submitLabel="Add note" onSubmit={add} />
+      <NoteForm submitLabel="Add Note" onSubmit={add} />
       <label>
         Search <input type="search" value={query} onInput={(e) => setQuery(e.target.value)} />
       </label>

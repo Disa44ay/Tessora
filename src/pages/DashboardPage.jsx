@@ -117,7 +117,7 @@ export function DashboardPage() {
           <ul>
             {money.daily.map((d) => (
               <li key={d.day}>
-                {d.day}: {totalsText(d.totals)} <button onClick={() => openDay(d.day)}>Show entries {d.day}</button>
+                {d.day}: {totalsText(d.totals)} <button onClick={() => openDay(d.day)}>Show Entries {d.day}</button>
               </li>
             ))}
           </ul>

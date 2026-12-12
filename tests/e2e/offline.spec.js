@@ -177,14 +177,14 @@ test('notes: a blank body is refused, search finds the title or the body, delete
   await nav()
   await expect(page.getByText('No notes yet.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Add note' }).click()
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter text for the note.')
   await page.getByLabel('Title').fill('Shopping')
   await page.getByLabel('Note', { exact: true }).fill('milk and eggs')
-  await page.getByRole('button', { name: 'Add note' }).click()
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Note saved.')
   await page.getByLabel('Note', { exact: true }).fill('call the bank')
-  await page.getByRole('button', { name: 'Add note' }).click()
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
   await expect(page.getByRole('listitem')).toHaveCount(2) // the second add has finished before the search starts
 
   // Wait for the expected note first, then check nothing else is listed: an old list is still on screen until the search result arrives.
@@ -249,7 +249,7 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await expect(page.getByRole('listitem').filter({ hasText: 'Gym: 100%' })).toBeVisible()
   await expect(page.getByText('Month: Income: BDT 0. Expense: BDT 100.50.')).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'food: BDT 100.50' })).toBeVisible()
-  await page.getByRole('button', { name: `Show entries ${today}` }).click()
+  await page.getByRole('button', { name: `Show Entries ${today}`, exact: true }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'expense BDT 100.50 food lunch' })).toBeVisible()
 
   // Charts (user, 2026-12-13): a tap on a slice says its amount, the view buttons switch, an empty range says so.

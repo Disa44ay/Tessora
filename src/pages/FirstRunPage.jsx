@@ -1,6 +1,6 @@
 import { startFromFile, startFromFolder } from '../controllers/actions.js'
 
-// D36: two buttons. Where the browser can pick a folder, "Existing user" reads it; otherwise it asks for a backup file.
+// D36: two buttons. Where the browser can pick a folder, "Existing User" reads it; otherwise it asks for a backup file.
 export function FirstRunPage({ onDone, show }) {
   const canPickFolder = Boolean(globalThis.showDirectoryPicker)
 
@@ -26,7 +26,7 @@ export function FirstRunPage({ onDone, show }) {
         <button onClick={fromFolder}>Existing User</button>
       ) : (
         <label>
-          Existing user: choose your backup file <input type="file" accept=".json,application/json" onChange={fromFile} />
+          Existing User: Choose Your Backup File <input type="file" accept=".json,application/json" onChange={fromFile} />
         </label>
       )}
     </section>

@@ -31,7 +31,7 @@ async function isEmpty() {
   return true
 }
 
-// "Existing user" where the browser can pick a folder: the folder is read, merged, and becomes the backup target.
+// "Existing User" where the browser can pick a folder: the folder is read, merged, and becomes the backup target.
 export const startFromFolder = safely(async () => {
   const picked = await chooseFolder()
   if (picked.status === 'cancelled') return { status: 'cancelled', message: 'No folder chosen.' }
@@ -53,7 +53,7 @@ export const restoreFromSnapshot = safely(async (id) => {
   }
 })
 
-// A tap on "Reconnect folder". With nothing waiting to be written the folder module says nothing, so say it here.
+// A tap on "Reconnect Folder". With nothing waiting to be written the folder module says nothing, so say it here.
 export const reconnect = safely(async () => {
   const result = await reconnectFolder()
   return result.status === 'nothing' ? { status: 'reconnected', message: 'Folder reconnected.' } : result
