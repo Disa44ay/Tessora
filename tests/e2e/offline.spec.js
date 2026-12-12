@@ -46,8 +46,11 @@ test('export downloads a Tessora backup and importing it again works offline', a
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await startAsNewUser(page)
-  await page.getByRole('navigation').getByRole('button', { name: 'Backup' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
   await context.setOffline(true)
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Backup' })).toHaveCount(0) // backup lives in Settings now
+  await expect(page.getByText(/^Storage: /)).toBeVisible()
+  await expect(page.getByText('Used on 0 of the last 14 days. Goal: 12.')).toBeVisible()
 
   const download = page.waitForEvent('download')
   await page.locator('section').getByRole('button', { name: 'Export', exact: true }).click()

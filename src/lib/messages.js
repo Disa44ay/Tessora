@@ -135,3 +135,12 @@ const EMPTY_CHART = {
   pie: 'No spending in this range.',
 }
 export const chartEmptyMessage = (kind) => EMPTY_CHART[kind]
+
+// Settings (Task 9). granted is the saved persist_granted value: true, false, or undefined before the first check.
+export function storageLine(granted) {
+  if (granted === true) return 'Storage: kept by the browser.'
+  if (granted === false) return 'Storage: not guaranteed. Export a backup regularly.'
+  return 'Storage: not checked yet.'
+}
+
+export const usageLine = ({ used, window }, goal) => `Used on ${used} of the last ${window} days. Goal: ${goal}.`

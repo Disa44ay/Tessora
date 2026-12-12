@@ -16,7 +16,6 @@ import { currencyFor } from './lib/currencies.js'
 import { checkPersistence, markWarningShown } from './lib/persist.js'
 import { shouldShowHomeScreenHint } from './lib/platform.js'
 import { getMeta, setMeta } from './models/meta.js'
-import { BackupPage } from './pages/BackupPage.jsx'
 import { FirstRunPage } from './pages/FirstRunPage.jsx'
 import { NotesPage } from './pages/NotesPage.jsx'
 import { TasksPage } from './pages/TasksPage.jsx'
@@ -129,10 +128,9 @@ export function App() {
           {page === 'tasks' && <TasksPage show={setMessage} />}
           {page === 'dashboard' && <DashboardPage />}
           {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} />}
-          {page === 'backup' && (
-            <BackupPage needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} onBack={() => setPage('habits')} show={setMessage} />
+          {page === 'settings' && (
+            <SettingsPage country={country} onSaved={(r) => setCountry(r.country)} needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} show={setMessage} />
           )}
-          {page === 'settings' && <SettingsPage country={country} onSaved={(r) => setCountry(r.country)} show={setMessage} />}
           <NavBar page={page} onPage={setPage} />
         </>
       )}
