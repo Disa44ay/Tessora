@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 // F21: after "New user" the app asks for the country once.
 async function startAsNewUser(page, country = 'Bangladesh') {
-  await page.getByRole('button', { name: 'New user' }).click()
+  await page.getByRole('button', { name: 'New User', exact: true }).click()
   await page.getByLabel('Where are you from?').selectOption({ label: `${country} (${{ Bangladesh: 'BDT' }[country]})` })
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
@@ -39,7 +39,7 @@ test('first run: New user reaches the app and the backup reminder asks for a fir
   await expect(page.getByText('Last exported: never')).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: 'No backup yet. Export now.' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'New user' })).toHaveCount(0) // asked once
+  await expect(page.getByRole('button', { name: 'New User', exact: true })).toHaveCount(0) // asked once
 })
 
 test('export downloads a Tessora backup and importing it again works offline', async ({ page, context }) => {
@@ -70,9 +70,9 @@ test('habits: add, tick today offline, it survives a reload, then delete asks fi
   await context.setOffline(true)
 
   await page.getByLabel('Habit').fill('Gym')
-  await page.getByRole('button', { name: 'Add habit' }).click()
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Habit saved.')
-  await page.getByRole('button', { name: 'Add habit' }).click()
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter a name for the habit.')
 
   const today = await page.evaluate(() => {
@@ -136,20 +136,20 @@ test('to-dos: each missing field gets its own message, a due to-do is reminded o
   const nav = () => page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
   await nav()
 
-  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter text for the to-do.')
   await page.getByLabel('To-do', { exact: true }).fill('Pay rent')
-  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Choose a date.')
   const today = await page.evaluate(() => {
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   })
   await page.getByLabel('Date').fill(today)
-  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Choose a time.')
   await page.getByLabel('Time').fill('00:00')
-  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('To-do saved.')
 
   await page.reload()
@@ -232,7 +232,7 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
 
   await nav('Habits')
   await page.getByLabel('Habit').fill('Gym')
-  await page.getByRole('button', { name: 'Add habit' }).click()
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
   await page.getByLabel(`Gym ${today}`).check()
   await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
 

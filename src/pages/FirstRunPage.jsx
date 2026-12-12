@@ -21,9 +21,9 @@ export function FirstRunPage({ onDone, show }) {
   return (
     <section>
       <h2>Welcome</h2>
-      <button onClick={onDone}>New user</button>
+      <button onClick={onDone}>New User</button>
       {canPickFolder ? (
-        <button onClick={fromFolder}>Existing user</button>
+        <button onClick={fromFolder}>Existing User</button>
       ) : (
         <label>
           Existing user: choose your backup file <input type="file" accept=".json,application/json" onChange={fromFile} />

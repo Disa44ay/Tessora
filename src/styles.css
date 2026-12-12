@@ -37,6 +37,8 @@
   --placeholder: rgba(60, 60, 67, 0.76);
   --separator: rgba(60, 60, 67, 0.29);
   --fill-2: rgba(120, 120, 128, 0.12);
+  --segment-selected: #ffffff;
+  --segment-track: rgba(118, 118, 128, 0.12);
   --accent: #007aff;
   --accent-fill: #0071ec;
   --accent-text: #0062ce;
@@ -63,6 +65,8 @@
     --placeholder: rgba(235, 235, 245, 0.6);
     --separator: rgba(84, 84, 88, 0.6);
     --fill-2: rgba(120, 120, 128, 0.24);
+    --segment-selected: #636366;
+    --segment-track: rgba(118, 118, 128, 0.24);
     --accent: #0a84ff;
     --accent-fill: #0974df;
     --accent-text: #3f9eff;
@@ -208,7 +212,13 @@ nav svg { width: 24px; height: 24px; flex-shrink: 0; }
 
 /* Charts sit in cards. */
 canvas { max-width: 100%; }
-section > div:has(> canvas) { margin: 0 0 16px; padding: 12px; background: var(--bg-cell); border-radius: var(--radius-lg); }
+.chart { margin: 0 0 16px; padding: 12px; background: var(--bg-cell); border-radius: var(--radius-lg); }
+
+/* View switcher: a segmented control. The pressed segment is raised (aria-pressed stays for screen readers). */
+p.segmented { display: flex; justify-content: flex-start; padding: 2px; gap: 2px; border-radius: 9px; background: var(--segment-track); }
+.segmented button { position: relative; flex: 1; min-height: 36px; padding: 0 12px; border-radius: 7px; background: none; color: var(--label); font-weight: 500; font-size: 0.9375rem; }
+.segmented button::before { content: ""; position: absolute; inset: -4px -2px; }
+.segmented button[aria-pressed="true"] { background: var(--segment-selected); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.06); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

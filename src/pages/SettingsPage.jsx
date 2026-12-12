@@ -47,9 +47,9 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
       <h3>Backup</h3>
       <button onClick={exportNow}>Export</button>
       <label>
-        Import file <input type="file" accept=".json,application/json" onChange={importFromPicker} />
+        Import File <input type="file" accept=".json,application/json" onChange={importFromPicker} />
       </label>
-      {globalThis.showDirectoryPicker && <button onClick={async () => show((await startFromFolder()).message)}>Choose folder</button>}
+      {globalThis.showDirectoryPicker && <button onClick={async () => show((await startFromFolder()).message)}>Choose Folder</button>}
       {needsReconnect && <ReconnectButton onResult={onReconnect} />}
       <h4>Copies from the last 7 days</h4>
       <ul>

@@ -37,7 +37,7 @@ function EditForm({ entry, custom, onSave, onCancel }) {
       <label>
         Date <input type="date" value={day} onInput={(e) => setDay(e.target.value)} />
       </label>
-      <button type="submit">Save changes</button> <button type="button" onClick={onCancel}>Cancel</button>
+      <button type="submit">Save Changes</button> <button type="button" onClick={onCancel}>Cancel</button>
     </form>
   )
 }
@@ -120,10 +120,10 @@ export function MoneyPage({ currency, show }) {
         <label>
           Date <input type="date" value={day} onInput={(e) => setDay(e.target.value)} />
         </label>
-        <button type="button" onClick={() => save('income')}>
+        <button type="button" className="prominent" onClick={() => save('income')}>
           Income
         </button>
-        <button type="button" onClick={() => save('expense')}>
+        <button type="button" className="prominent" onClick={() => save('expense')}>
           Expense
         </button>
       </form>
@@ -135,11 +135,11 @@ export function MoneyPage({ currency, show }) {
           <option value="expense">Expense</option>
           <option value="income">Income</option>
         </select>
-        <button type="submit">Add category</button>
+        <button type="submit">Add Category</button>
       </form>
       <p>
-        <button onClick={() => moveMonth(-1)}>Previous month</button> {year}-{String(month).padStart(2, '0')}{' '}
-        <button onClick={() => moveMonth(1)}>Next month</button>
+        <button onClick={() => moveMonth(-1)}>Previous Month</button> {year}-{String(month).padStart(2, '0')}{' '}
+        <button onClick={() => moveMonth(1)}>Next Month</button>
       </p>
       {data.totals.map((t) => (
         <p key={t.currency}>
@@ -151,7 +151,7 @@ export function MoneyPage({ currency, show }) {
           <li key={entry.id}>
             {localDate(new Date(entry.occurred_at))} {entry.kind} {formatMoney(entry.amount_minor, entry.currency)} {entry.category}
             {entry.description && ` ${entry.description}`} <button onClick={() => setEditing(entry)}>Edit</button>{' '}
-            <button onClick={() => remove(entry)}>Delete</button>
+            <button className="danger" onClick={() => remove(entry)}>Delete</button>
           </li>
         ))}
       </ul>

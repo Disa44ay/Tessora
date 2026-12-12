@@ -60,6 +60,7 @@ const PAIRS = (t) => [
   ['accent-text', ['bg', 'glass-bg']], ['accent-text', ['bg-grouped', 'glass-bg']],
   ['red-text', ['bg-cell']], ['red-text', ['bg-grouped']], ['red-text', ['bg-cell', 'fill-2']],
   ['on-accent', ['accent-fill']], ['on-accent', ['red-fill']],
+  ['label', ['segment-selected']], ['label', ['bg-grouped', 'segment-track']], ['label', ['bg-cell', 'segment-track']],
 ]
 
 for (const [scheme, t] of [['light', light], ['dark', dark]]) {

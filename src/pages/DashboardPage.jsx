@@ -90,8 +90,8 @@ export function DashboardPage() {
       )}
       <h3>Money</h3>
       <p>
-        <button onClick={() => moveMonth(-1)}>Previous month</button> {year}-{String(month).padStart(2, '0')}{' '}
-        <button onClick={() => moveMonth(1)}>Next month</button>
+        <button onClick={() => moveMonth(-1)}>Previous Month</button> {year}-{String(month).padStart(2, '0')}{' '}
+        <button onClick={() => moveMonth(1)}>Next Month</button>
       </p>
       {money && money.daily.length === 0 && <p>{emptyDashboardMessage('month')}</p>}
       {money && money.daily.length > 0 && (

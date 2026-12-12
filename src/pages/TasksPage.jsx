@@ -79,19 +79,19 @@ export function TasksPage({ show }) {
   return (
     <section>
       <h2>To-dos</h2>
-      <TaskForm submitLabel="Add to-do" onSubmit={add} />
+      <TaskForm submitLabel="Add To-Do" onSubmit={add} />
       <ul>
         {tasks.map((task) => {
           const { day, time } = localParts(task.due)
           return (
             <li key={task.id}>
               <input type="checkbox" aria-label={`Done: ${task.title}`} checked={task.done} onChange={(e) => tick(task, e.target.checked)} /> {task.title} {day} {time}
-              {task.status === 'not_done' && ' (not done)'} <button onClick={() => setEditing(task)}>Edit</button> <button onClick={() => remove(task)}>Delete</button>
+              {task.status === 'not_done' && ' (not done)'} <button onClick={() => setEditing(task)}>Edit</button> <button className="danger" onClick={() => remove(task)}>Delete</button>
             </li>
           )
         })}
       </ul>
-      {editing && <TaskForm key={editing.id} task={editing} submitLabel="Save changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />}
+      {editing && <TaskForm key={editing.id} task={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />}
     </section>
   )
 }

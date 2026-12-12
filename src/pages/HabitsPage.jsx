@@ -88,11 +88,12 @@ export function HabitsPage({ show }) {
   return (
     <section>
       <h2>Habits</h2>
-      <HabitForm submitLabel="Add habit" onSubmit={add} />
+      <HabitForm submitLabel="Add Habit" onSubmit={add} />
       <p>
-        <button onClick={() => moveMonth(-1)}>Previous month</button> {year}-{String(month).padStart(2, '0')}{' '}
-        <button onClick={() => moveMonth(1)}>Next month</button>
+        <button onClick={() => moveMonth(-1)}>Previous Month</button> {year}-{String(month).padStart(2, '0')}{' '}
+        <button onClick={() => moveMonth(1)}>Next Month</button>
       </p>
+      <div className="grid">
       <table>
         <thead>
           <tr>
@@ -118,14 +119,15 @@ export function HabitsPage({ show }) {
                 </td>
               ))}
               <td>
-                <button onClick={() => setEditing(habit)}>Edit</button> <button onClick={() => remove(habit)}>Delete</button>
+                <button onClick={() => setEditing(habit)}>Edit</button> <button className="danger" onClick={() => remove(habit)}>Delete</button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
       {editing && (
-        <HabitForm key={editing.id} habit={editing} submitLabel="Save changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />
+        <HabitForm key={editing.id} habit={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />
       )}
     </section>
   )

@@ -89,11 +89,11 @@ export function NotesPage({ show }) {
           <li key={note.id}>
             {note.title && <strong>{note.title}</strong>}
             <div style="white-space: pre-wrap">{note.body}</div>
-            <button onClick={() => setEditing(note)}>Edit</button> <button onClick={() => remove(note)}>Delete</button>
+            <button onClick={() => setEditing(note)}>Edit</button> <button className="danger" onClick={() => remove(note)}>Delete</button>
           </li>
         ))}
       </ul>
-      {editing && <NoteForm key={editing.id} note={editing} submitLabel="Save changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />}
+      {editing && <NoteForm key={editing.id} note={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />}
     </section>
   )
 }

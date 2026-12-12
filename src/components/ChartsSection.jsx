@@ -48,7 +48,7 @@ export function ChartsSection({ today, onDay }) {
   return (
     <div>
       <h3>Charts</h3>
-      <p>
+      <p className="segmented">
         {VIEWS.map(([id, name]) => (
           <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>
             {name}
