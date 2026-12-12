@@ -1,3 +1,4 @@
+import { buildCharts } from '../lib/chart-data.js'
 import { dailyAverage, firstCountedDay, periodsOf, spanOf, statsFor } from '../lib/habit-stats.js'
 import { daysOfMonth } from '../lib/habits.js'
 import { categoryTotals, dailyTotals, entriesOn, periodTotals, weeklyTotals } from '../lib/money-stats.js'
@@ -8,8 +9,8 @@ import { loadMoney } from './money.js'
 // Dashboard data (ROADMAP Task 8). Everything is computed from the stored rows, never stored (schema-change rule).
 const withPercent = ({ countable, ticked, percent }) => ({ countable, ticked, percent })
 
-// Habit percentages for every habit, overall, and every calendar week, month and year back to the first counted day. `today` is "YYYY-MM-DD".
-export async function loadHabitDashboard(today) {
+// Live habits in creation order, each with its start day set (a habit with no start date counts from its first day), and the Map of habit id -> Set of ticked days.
+async function loadHabitData() {
   const habits = (await list('habits')).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
   const byId = new Map(habits.map((h) => [h.id, h]))
   const latest = new Map()
@@ -25,6 +26,12 @@ export async function loadHabitDashboard(today) {
   }
   // A habit with no start date counts from its first day (user, 2026-12-12).
   const effective = habits.map((h) => ({ ...h, start_date: firstCountedDay(h, ticks.get(h.id) ?? []) }))
+  return { effective, ticks }
+}
+
+// Habit percentages for every habit, overall, and every calendar week, month and year back to the first counted day. `today` is "YYYY-MM-DD".
+export async function loadHabitDashboard(today) {
+  const { effective, ticks } = await loadHabitData()
   if (effective.length === 0) {
     return { habits: [], overall: { countable: 0, ticked: 0, percent: null }, dailyAverage: null, weeks: [], months: [], years: [] }
   }
@@ -62,4 +69,10 @@ export async function loadMoneyDashboard(year, month) {
 // One day's money entries, newest first, for the read-only list under a tapped day.
 export async function loadDay(day) {
   return entriesOn(await list('money'), day)
+}
+
+// Chart data for one view: 'daily', 'weekly', 'monthly' or 'yearly' (see src/lib/chart-data.js).
+export async function loadCharts(view, year, month, today) {
+  const { effective, ticks } = await loadHabitData()
+  return buildCharts({ view, year, month, today, habits: effective, ticks, entries: await list('money') })
 }
