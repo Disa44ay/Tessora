@@ -55,13 +55,20 @@ describe('canTick', () => {
   })
 })
 
+// User, 2026-12-13: a habit needs both a start date and an end date. This replaces the optional dates of F9 and D58.
 describe('datesProblem', () => {
-  it('accepts no dates, one date, equal dates and a normal range', () => {
-    expect(datesProblem(null, null)).toBeNull()
-    expect(datesProblem('2026-12-01', null)).toBeNull()
-    expect(datesProblem(null, '2026-12-01')).toBeNull()
+  it('accepts equal dates and a normal range', () => {
     expect(datesProblem('2026-12-01', '2026-12-01')).toBeNull()
     expect(datesProblem('2026-12-01', '2026-12-31')).toBeNull()
+  })
+  it.each([[null], [undefined], ['']])('names a missing start date %j', (start) => {
+    expect(datesProblem(start, '2026-12-31')).toBe('no_start_date')
+  })
+  it.each([[null], [undefined], ['']])('names a missing end date %j', (end) => {
+    expect(datesProblem('2026-12-01', end)).toBe('no_end_date')
+  })
+  it('names the start first when both are missing', () => {
+    expect(datesProblem(null, null)).toBe('no_start_date')
   })
   it('names the problem when the end is before the start', () => {
     expect(datesProblem('2026-12-05', '2026-12-04')).toBe('end_before_start')

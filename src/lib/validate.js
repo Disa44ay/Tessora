@@ -56,7 +56,7 @@ export const TABLE_FIELDS = {
     occurred_at: iso,
   },
   categories: { name: text, kind },
-  habits: { name: text, start_date: day(orNull(isDay)), end_date: day(orNull(isDay)) },
+  habits: { name: text, start_date: day(isDay), end_date: day(isDay) }, // both dates are required (user, 2026-12-13)
   habit_logs: { habit_id: text, date: day(isDay), done: bool },
 }
 // Text that may not be left blank. A money description may be empty.

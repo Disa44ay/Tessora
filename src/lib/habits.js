@@ -18,8 +18,11 @@ export function canTick(habit, day, today) {
   return day <= today && inHabitDates(habit, day)
 }
 
+// User, 2026-12-13: both dates are required. The start is named first when both are missing.
 export function datesProblem(start, end) {
-  return start && end && end < start ? 'end_before_start' : null
+  if (!start) return 'no_start_date'
+  if (!end) return 'no_end_date'
+  return end < start ? 'end_before_start' : null
 }
 
 // D67: "Gym", "gym" and " GYM " are the same name; "Gym2" is not. A deleted habit does not block its name.

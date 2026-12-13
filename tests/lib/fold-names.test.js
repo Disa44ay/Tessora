@@ -5,7 +5,7 @@ import { foldSameNames } from '../../src/lib/fold-names.js'
 // ignoring capitals and end spaces become one. The oldest is kept; the others are soft-deleted; ticks and money rows follow.
 const NOW = '2026-12-20T10:00:00.000Z'
 const T = (d, h = 8) => `2026-12-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00.000Z`
-const habit = (id, name, created, extra = {}) => ({ id, name, start_date: null, end_date: null, created_at: T(created), updated_at: T(created), deleted_at: null, ...extra })
+const habit = (id, name, created, extra = {}) => ({ id, name, start_date: '2026-01-01', end_date: '2027-12-31', created_at: T(created), updated_at: T(created), deleted_at: null, ...extra })
 const tick = (id, habitId, date, created, extra = {}) => ({ id, habit_id: habitId, date, done: true, created_at: T(created), updated_at: T(created), deleted_at: null, ...extra })
 const cat = (id, name, kind, created, extra = {}) => ({ id, name, kind, created_at: T(created), updated_at: T(created), deleted_at: null, ...extra })
 const money = (id, category, kind, created) => ({ id, category, kind, amount_minor: 100, currency: 'BDT', description: '', occurred_at: T(created), created_at: T(created), updated_at: T(created), deleted_at: null })

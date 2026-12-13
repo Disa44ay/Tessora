@@ -9,7 +9,7 @@ import { db } from '../../src/models/schema.js'
 // Two devices each made "Walk" and "Coffee" on their own; after the merge each name is one item and nothing is lost.
 const T = (d, h = 8) => `2026-12-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00.000Z`
 const base = (id, created, extra = {}) => ({ id, created_at: T(created), updated_at: T(created), deleted_at: null, ...extra })
-const habit = (id, name, created) => base(id, created, { name, start_date: null, end_date: null })
+const habit = (id, name, created) => base(id, created, { name, start_date: '2026-01-01', end_date: '2027-12-31' })
 const tick = (id, habitId, date, created, done = true) => base(id, created, { habit_id: habitId, date, done })
 const cat = (id, name, kind, created) => base(id, created, { name, kind })
 const spend = (id, category, created) => base(id, created, { kind: 'expense', amount_minor: 500, currency: 'BDT', description: id, category, occurred_at: T(created) })

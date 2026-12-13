@@ -184,7 +184,7 @@ describe('round trips', () => {
     const n = await add('notes', { body: label })
     await add('money', { kind: 'expense', amount_minor: 100, currency: 'BDT', description: '', category: 'others', occurred_at: '2026-12-06T10:00:00Z' })
     await add('categories', { name: label, kind: 'expense' })
-    const h = await add('habits', { name: label, start_date: null, end_date: null })
+    const h = await add('habits', { name: label, start_date: '2026-01-01', end_date: '2027-12-31' })
     await add('habit_logs', { habit_id: h.id, date: '2026-12-06', done: true })
     return n
   }

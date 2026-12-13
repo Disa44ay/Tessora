@@ -41,7 +41,7 @@ describe('restoreSnapshot', () => {
     await takeSnapshot(day(7))
     await update('notes', note.id, { body: 'after' })
     await add('notes', { body: 'added later' })
-    await add('habits', { name: 'gym', start_date: null, end_date: null })
+    await add('habits', { name: 'gym', start_date: '2026-01-01', end_date: '2027-12-31' })
     await restoreSnapshot('2026-12-07', day(8))
     expect(await list('notes')).toEqual([note])
     expect(await db.habits.count()).toBe(0)

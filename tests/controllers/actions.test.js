@@ -53,8 +53,8 @@ describe('startFromFile (Existing user, no folder access)', () => {
     [2, 'Imported: 3 added, 0 updated, 0 removed, 0 unchanged. Joined 2 items with the same name.'],
   ])('adds how many items it joined (%i)', async (extra, message) => {
     await wipe()
-    await add('habits', { name: 'Walk', start_date: null, end_date: null })
-    for (let i = 0; i < extra; i++) await add('habits', { name: i ? 'WALK' : 'walk', start_date: null, end_date: null })
+    await add('habits', { name: 'Walk', start_date: '2026-01-01', end_date: '2027-12-31' })
+    for (let i = 0; i < extra; i++) await add('habits', { name: i ? 'WALK' : 'walk', start_date: '2026-01-01', end_date: '2027-12-31' })
     const text = JSON.stringify(await exportAll())
     await wipe()
     expect(await startFromFile(text)).toEqual({ status: 'imported', message })

@@ -71,6 +71,9 @@ test('habits: add, tick today offline, it survives a reload, then delete asks fi
 
   await page.getByLabel('Habit').fill('Gym')
   await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Choose an end date for the habit.') // both dates are required (user, 2026-12-13)
+  await page.getByLabel('End', { exact: true }).fill('2027-12-31')
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Habit saved.')
   await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter a name for the habit.')
@@ -232,6 +235,7 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
 
   await nav('Habits')
   await page.getByLabel('Habit').fill('Gym')
+  await page.getByLabel('End', { exact: true }).fill('2027-12-31')
   await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
   await page.getByLabel(`Gym ${today}`).check()
   await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
@@ -306,7 +310,7 @@ test('two habits that differ only in capitals are joined when the app opens, wit
         open.onsuccess = () => {
           const idb = open.result
           const tx = idb.transaction('habits', 'readwrite')
-          const row = (id, name, day) => ({ id, name, start_date: null, end_date: null, created_at: `${day}T10:00:00.000Z`, updated_at: `${day}T10:00:00.000Z`, deleted_at: null })
+          const row = (id, name, day) => ({ id, name, start_date: '2026-01-01', end_date: '2027-12-31', created_at: `${day}T10:00:00.000Z`, updated_at: `${day}T10:00:00.000Z`, deleted_at: null })
           tx.objectStore('habits').put(row('a-first', 'Walk', '2026-12-01'))
           tx.objectStore('habits').put(row('b-second', 'walk', '2026-12-02'))
           tx.oncomplete = () => { idb.close(); resolve() }
@@ -319,4 +323,30 @@ test('two habits that differ only in capitals are joined when the app opens, wit
   // One habit row is left: its first-day box exists once, under the older spelling "Walk".
   await expect(page.getByLabel(/^Walk \d{4}-\d{2}-01$/)).toHaveCount(1)
   await expect(page.getByLabel(/^walk \d{4}-\d{2}-01$/)).toHaveCount(0)
+})
+
+// User, 2026-12-13: an edit that clears the start or end date is not saved, shows a message, and the dates stay as they were.
+// Written after the behaviour existed (the controller already refused it), so it was not red first.
+test('habits: clearing a date in Edit is refused with a message and the dates stay as they were', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByLabel('Habit').fill('Gym')
+  await page.getByLabel('End', { exact: true }).fill('2027-12-31')
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+
+  const editForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Save Changes' }) })
+  for (const [label, message] of [['End', 'Choose an end date for the habit.'], ['Start', 'Choose a start date for the habit.']]) {
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    const field = editForm.getByLabel(label, { exact: true })
+    const before = await field.inputValue()
+    expect(before).not.toBe('')
+    await field.fill('')
+    await editForm.getByRole('button', { name: 'Save Changes' }).click()
+    await expect(page.getByRole('status')).toHaveText(message)
+    await editForm.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(editForm.getByLabel(label, { exact: true })).toHaveValue(before) // unchanged
+    await editForm.getByRole('button', { name: 'Cancel' }).click()
+  }
 })

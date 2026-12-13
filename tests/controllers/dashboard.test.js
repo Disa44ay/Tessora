@@ -8,7 +8,15 @@ import { setMeta } from '../../src/models/meta.js'
 import { db } from '../../src/models/schema.js'
 
 const TODAY = '2026-12-04' // a Friday; its calendar week is Mon 2026-11-30 to Sun 2026-12-06
-const none = { end_date: null }
+const none = { end_date: '2027-12-31' }
+
+// A habit saved before 2026-12-13 may have no dates. Saving now refuses that (user, 2026-12-13), so the old row is written straight to the table.
+async function legacyHabit(name) {
+  const now = new Date().toISOString()
+  const row = { id: `legacy-${name}`, name, start_date: null, end_date: null, created_at: now, updated_at: now, deleted_at: null }
+  await db.habits.add(row)
+  return row
+}
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()))
@@ -72,7 +80,7 @@ describe('loadHabitDashboard', () => {
 
   it('counts a habit with no start date from the earlier of its creation day and first tick', async () => {
     const today = localDate(new Date())
-    const a = (await addHabit({ name: 'Gym', start_date: null, end_date: null })).habit
+    const a = await legacyHabit('Gym')
     await setTick(a.id, today, true, today)
     const out = await loadHabitDashboard(today)
     expect(out.habits[0]).toMatchObject({ countable: 1, ticked: 1, percent: 100 })
@@ -157,7 +165,7 @@ describe('loadCharts', () => {
 
   it('counts a habit with no start date from the earlier of its creation day and first tick, and keeps the newest of two rows for one day (D39)', async () => {
     const today = localDate(new Date())
-    const a = (await addHabit({ name: 'Gym', start_date: null, end_date: null })).habit
+    const a = await legacyHabit('Gym')
     await setTick(a.id, today, true, today)
     const row = await db.habit_logs.where('habit_id').equals(a.id).first()
     await db.habit_logs.add({ ...row, id: 'older', done: false, updated_at: '2000-01-01T00:00:00.000Z', created_at: '2000-01-01T00:00:00.000Z' })

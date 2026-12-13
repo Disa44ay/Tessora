@@ -8,7 +8,7 @@ const SAMPLES = {
   notes: { title: 'Idea', body: 'text' },
   money: { kind: 'expense', amount_minor: 10050, currency: 'BDT', description: 'lunch', category: 'food', occurred_at: '2026-12-06T10:00:00Z' },
   categories: { name: 'pets', kind: 'expense' },
-  habits: { name: 'gym', start_date: null, end_date: null },
+  habits: { name: 'gym', start_date: '2026-01-01', end_date: '2027-12-31' },
   habit_logs: { habit_id: 'h1', date: '2026-12-06', done: true },
 }
 const PATCHES = {

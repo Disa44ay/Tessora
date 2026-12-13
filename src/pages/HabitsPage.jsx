@@ -3,19 +3,19 @@ import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../control
 import { localDate } from '../lib/date.js'
 import { habitMessage, tickMessage } from '../lib/messages.js'
 
-// Name and optional dates. Used to add a habit and to edit one.
+// Name and both dates (user, 2026-12-13). A new habit starts today and asks only for the end date; Edit shows both dates.
 function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
   const [name, setName] = useState(habit?.name ?? '')
-  const [start, setStart] = useState(habit?.start_date ?? '')
+  const [start, setStart] = useState(habit?.start_date ?? localDate(new Date()))
   const [end, setEnd] = useState(habit?.end_date ?? '')
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        onSubmit({ name, start_date: start || null, end_date: end || null }).then((saved) => {
+        onSubmit({ name, start_date: start, end_date: end }).then((saved) => {
           if (saved && !habit) {
             setName('')
-            setStart('')
+            setStart(localDate(new Date()))
             setEnd('')
           }
         })
@@ -24,9 +24,11 @@ function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
       <label>
         Habit <input value={name} onInput={(e) => setName(e.target.value)} />
       </label>
-      <label>
-        Start <input type="date" value={start} onInput={(e) => setStart(e.target.value)} />
-      </label>
+      {habit && (
+        <label>
+          Start <input type="date" value={start} onInput={(e) => setStart(e.target.value)} />
+        </label>
+      )}
       <label>
         End <input type="date" value={end} onInput={(e) => setEnd(e.target.value)} />
       </label>

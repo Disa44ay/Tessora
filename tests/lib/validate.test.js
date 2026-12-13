@@ -188,6 +188,9 @@ describe('validateFile (row checks, after migrate)', () => {
       ['habits', { start_date: '2026-12-5' }],
       ['habits', { end_date: 'later' }],
       ['habits', { start_date: undefined }],
+      ['habits', { start_date: null }], // User, 2026-12-13: both dates are required
+      ['habits', { end_date: null }],
+      ['habits', { end_date: undefined }],
       ['habit_logs', { habit_id: undefined }],
       ['habit_logs', { habit_id: 5 }],
       ['habit_logs', { date: '2026-12-06T08:00:00Z' }],
@@ -203,7 +206,6 @@ describe('validateFile (row checks, after migrate)', () => {
     it('accepts optional and nullable values', () => {
       const file = fresh()
       file.data.notes[0].title = null
-      file.data.habits[0].start_date = null
       file.data.habits[0].end_date = '2026-12-31'
       file.data.money[0].kind = 'income'
       expect(() => validateFile(file)).not.toThrow()

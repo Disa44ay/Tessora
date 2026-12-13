@@ -6,6 +6,8 @@ const HABIT_REJECTED = {
   blank_name: 'Enter a name for the habit.',
   name_taken: 'You already have a habit with that name.',
   end_before_start: 'The end date is before the start date.',
+  no_start_date: 'Choose a start date for the habit.',
+  no_end_date: 'Choose an end date for the habit.',
   no_habit: 'That habit no longer exists.',
 }
 
