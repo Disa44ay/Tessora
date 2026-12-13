@@ -260,6 +260,22 @@ describe('a current file that cannot be used', () => {
     return JSON.stringify(file)
   }
 
+  // User, 2026-12-13: when there was no earlier copy to use, the message must not claim one was used.
+  it('says the app data was saved to the folder when the current file is damaged and no earlier copy exists', async () => {
+    await add('notes', { body: 'only in the app' })
+    folder.put('tessora-backup.json', '{half a file')
+    expect(await connect()).toEqual({ status: 'saved', message: 'The backup file is damaged. Your data in the app was saved to the folder.' })
+    expect(bodies(folder.json().data.notes)).toEqual(['only in the app'])
+    expect(folder.files.get(DAMAGED_FILE).text).toBe('{half a file')
+  })
+
+  it('says the app data was saved to the folder when every earlier copy is damaged too', async () => {
+    await add('notes', { body: 'only in the app' })
+    folder.put(PREVIOUS, '{also half')
+    folder.put('tessora-backup.json', '{half a file')
+    expect(await connect()).toEqual({ status: 'saved', message: 'The backup file is damaged. Your data in the app was saved to the folder.' })
+  })
+
   it('keeps an unreadable file whole and writes a report with no entries', async () => {
     folder.put(PREVIOUS, await backupWith('daily'))
     folder.put('tessora-backup.json', '{half a file')

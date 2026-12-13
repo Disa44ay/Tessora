@@ -11,6 +11,10 @@ const CURRENT = 'tessora-backup.json'
 const PREVIOUS = 'tessora-backup-previous.json'
 const ANY_BACKUP = /^tessora-(backup(-previous)?|export[-\d]*)\.json$/
 const DAMAGED_COPY = 'tessora-backup-damaged.json'
+const DAMAGED_MESSAGE = {
+  copy: 'The backup file is damaged, so the last daily copy was used.',
+  no_copy: 'The backup file is damaged. Your data in the app was saved to the folder.',
+}
 const PROBLEMS = 'tessora-backup-problems.json'
 // A file that cannot be used as it is: kept aside, then replaced. newer_version and not_backup are never overwritten.
 const DAMAGED = ['empty', 'unreadable', 'invalid_entry']
@@ -51,7 +55,7 @@ async function writeFile(folder, name, text) {
   return handle
 }
 
-// Merges the newest readable Tessora file other than the current one.
+// Merges the newest readable Tessora file other than the current one. Returns true when one was used.
 async function mergeNewestOther(folder) {
   const files = []
   for await (const { kind, name } of folder.values()) {
@@ -60,11 +64,12 @@ async function mergeNewestOther(folder) {
   for (const file of files.sort((a, b) => b.lastModified - a.lastModified)) {
     try {
       await importFile(await file.text())
-      return
+      return true
     } catch (e) {
       if (!DAMAGED.includes(e.reason)) throw e
     }
   }
+  return false
 }
 
 // The report is for the user to read or send to the developer. The newer one replaces the older.
@@ -72,7 +77,7 @@ async function writeReport(folder, error, fileName, now) {
   await writeFile(folder, PROBLEMS, JSON.stringify(buildProblemsReport(error, fileName, now), null, 2))
 }
 
-// Reads the folder if it changed outside the app. Returns true when a damaged file was replaced by an earlier copy.
+// Reads the folder if it changed outside the app. Returns false, or when the current file was damaged, whether an earlier copy was used ('copy' or 'no_copy').
 async function mergeOutsideChanges(folder, now) {
   const written = await getMeta('backup_written_at')
   const file = await readFile(folder, CURRENT)
@@ -89,8 +94,7 @@ async function mergeOutsideChanges(folder, now) {
     if (!DAMAGED.includes(e.reason)) throw e
     await writeFile(folder, DAMAGED_COPY, text)
     await writeReport(folder, e, CURRENT, now)
-    await mergeNewestOther(folder)
-    return true
+    return (await mergeNewestOther(folder)) ? 'copy' : 'no_copy'
   }
 }
 
@@ -123,7 +127,7 @@ async function sync(now) {
     await db.transaction('rw', db.meta, async () => {
       if ((await getMeta('backup_pending')) === pending) await setMeta('backup_pending', null)
     })
-    return result('saved', damaged ? 'The backup file is damaged, so the last daily copy was used.' : 'Backup saved.')
+    return result('saved', DAMAGED_MESSAGE[damaged] ?? 'Backup saved.')
   } catch (e) {
     if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
     const known = spaceError(e)
