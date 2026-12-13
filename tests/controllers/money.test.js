@@ -122,6 +122,7 @@ describe('addCategory', () => {
     expect(await addCategory({ name: ' ', kind: 'expense' })).toEqual({ status: 'rejected', reason: 'blank_name' })
     expect(await addCategory({ name: 'pets', kind: 'expense' })).toEqual({ status: 'rejected', reason: 'name_taken' })
     expect(await addCategory({ name: 'food', kind: 'expense' })).toEqual({ status: 'rejected', reason: 'name_taken' })
+    expect(await addCategory({ name: 'Pets', kind: 'expense' })).toEqual({ status: 'rejected', reason: 'name_taken' }) // D67
     expect(await addCategory({ name: 'x', kind: 'transfer' })).toEqual({ status: 'rejected', reason: 'bad_kind' })
     expect(await db.categories.count()).toBe(1)
   })

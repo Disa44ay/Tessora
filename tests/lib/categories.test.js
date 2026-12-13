@@ -39,12 +39,18 @@ describe('categoryProblem', () => {
     expect(categoryProblem('food', 'expense', custom)).toBe('name_taken')
     expect(categoryProblem('pets', 'expense', custom)).toBe('name_taken')
   })
+  // D67 (user, 2026-12-13, replacing the exact-match part of D61): capitals and spaces at the ends do not make a new name.
+  it('rejects a case or end-space variant of a built-in or custom name of the same kind (D67)', () => {
+    expect(categoryProblem('Food', 'expense', custom)).toBe('name_taken')
+    expect(categoryProblem(' PETS ', 'expense', custom)).toBe('name_taken')
+    expect(categoryProblem('Tuition Fee', 'expense', custom)).toBe('name_taken')
+  })
+  it('allows a different name such as pets2', () => {
+    expect(categoryProblem('pets2', 'expense', custom)).toBeNull()
+  })
   it('allows the same name on the other kind', () => {
     expect(categoryProblem('pets', 'income', custom)).toBeNull()
     expect(categoryProblem('food', 'income', custom)).toBeNull()
-  })
-  it('treats a different case as a different name, as for habits', () => {
-    expect(categoryProblem('Food', 'expense', custom)).toBeNull()
   })
   it('rejects an unknown kind', () => {
     expect(categoryProblem('x', 'transfer', custom)).toBe('bad_kind')
