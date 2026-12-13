@@ -24,12 +24,6 @@ export function statsFor(habits, ticks, days, today) {
   return { overall: { countable, ticked, percent: percentOf(ticked, countable) }, perHabit }
 }
 
-// A habit with no start date counts from its first day: the earlier of the day it was created and its first tick.
-export function firstCountedDay(habit, tickDays) {
-  if (habit.start_date) return habit.start_date
-  return [localDate(new Date(habit.created_at)), ...tickDays].sort()[0]
-}
-
 // The average over days of (habits ticked / habits that count that day). Days where no habit counts are skipped.
 export function dailyAverage(habits, ticks, days, today) {
   let sum = 0

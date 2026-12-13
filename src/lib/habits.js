@@ -10,7 +10,7 @@ export function daysOfMonth(year, month) {
 }
 
 export function inHabitDates(habit, day) {
-  return (!habit.start_date || day >= habit.start_date) && (!habit.end_date || day <= habit.end_date)
+  return day >= habit.start_date && day <= habit.end_date // both dates are required (user, 2026-12-13)
 }
 
 // Today and past days inside the habit's dates only.

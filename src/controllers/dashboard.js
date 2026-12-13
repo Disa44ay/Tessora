@@ -1,5 +1,5 @@
 import { buildCharts } from '../lib/chart-data.js'
-import { dailyAverage, firstCountedDay, periodsOf, spanOf, statsFor } from '../lib/habit-stats.js'
+import { dailyAverage, periodsOf, spanOf, statsFor } from '../lib/habit-stats.js'
 import { daysOfMonth } from '../lib/habits.js'
 import { categoryTotals, dailyTotals, entriesOn, periodTotals, weeklyTotals } from '../lib/money-stats.js'
 import { list } from '../models/repo.js'
@@ -24,9 +24,7 @@ async function loadHabitData() {
     if (!ticks.has(r.habit_id)) ticks.set(r.habit_id, new Set())
     ticks.get(r.habit_id).add(r.date)
   }
-  // A habit with no start date counts from its first day (user, 2026-12-12).
-  const effective = habits.map((h) => ({ ...h, start_date: firstCountedDay(h, ticks.get(h.id) ?? []) }))
-  return { effective, ticks }
+  return { effective: habits, ticks }
 }
 
 // Habit percentages for every habit, overall, and every calendar week, month and year back to the first counted day. `today` is "YYYY-MM-DD".

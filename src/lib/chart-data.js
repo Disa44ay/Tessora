@@ -42,7 +42,7 @@ function bucketsFor(view, year, month, years) {
   throw new Error(`Unknown view: ${view}`)
 }
 
-// habits: live habits whose start_date is already set (see firstCountedDay); ticks: Map habit id -> Set of ticked days;
+// habits: live habits; ticks: Map habit id -> Set of ticked days;
 // entries: live money rows.
 export function buildCharts({ view, year, month, today, habits, ticks, entries }) {
   const dataDays = [...habits.map((h) => h.start_date), ...entries.map(entryDay)].filter(Boolean).sort()

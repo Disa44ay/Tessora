@@ -22,21 +22,12 @@ describe('daysOfMonth', () => {
 })
 
 describe('inHabitDates', () => {
-  it('counts every day when there are no dates', () => {
-    expect(inHabitDates({ start_date: null, end_date: null }, '2026-12-05')).toBe(true)
-  })
   it('includes the start and end days themselves', () => {
     const habit = { start_date: '2026-12-03', end_date: '2026-12-07' }
     expect(inHabitDates(habit, '2026-12-02')).toBe(false)
     expect(inHabitDates(habit, '2026-12-03')).toBe(true)
     expect(inHabitDates(habit, '2026-12-07')).toBe(true)
     expect(inHabitDates(habit, '2026-12-08')).toBe(false)
-  })
-  it('works with only a start or only an end', () => {
-    expect(inHabitDates({ start_date: '2026-12-03', end_date: null }, '2026-12-02')).toBe(false)
-    expect(inHabitDates({ start_date: '2026-12-03', end_date: null }, '2027-01-01')).toBe(true)
-    expect(inHabitDates({ start_date: null, end_date: '2026-12-03' }, '2026-12-04')).toBe(false)
-    expect(inHabitDates({ start_date: null, end_date: '2026-12-03' }, '2026-01-01')).toBe(true)
   })
 })
 
