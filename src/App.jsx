@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { useRegisterSW } from 'virtual:pwa-register/preact'
 import { exportBackup } from './controllers/actions.js'
 import { startAutoBackup, syncFolder } from './controllers/folder.js'
+import { joinExisting } from './controllers/import.js'
 import { snapshotOnOpen } from './controllers/snapshot.js'
 import { BackupBanner } from './components/BackupBanner.jsx'
 import { CountryPicker } from './components/CountryPicker.jsx'
@@ -25,7 +26,7 @@ import { HabitsPage } from './pages/HabitsPage.jsx'
 import { SettingsPage } from './pages/SettingsPage.jsx'
 import { loadSettings } from './controllers/settings.js'
 import { loadTasks } from './controllers/tasks.js'
-import { reminderMessage } from './lib/messages.js'
+import { joinedText, reminderMessage } from './lib/messages.js'
 
 const store = { get: getMeta, set: setMeta }
 
@@ -63,6 +64,8 @@ export function App() {
   // Daily snapshot, then read and write the backup folder, then keep writing after changes (D46, D50).
   useEffect(() => {
     snapshotOnOpen()
+      .then(joinExisting) // D67: duplicates already on the device, after today's copy is taken
+      .then((joined) => joined && setMessage(joinedText(joined)))
       .then(() => syncFolder())
       .then(onFolderResult)
       .catch(() => {}) // a blocked database is already explained by the storage warning

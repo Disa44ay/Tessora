@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { FOLDER_PROMPT_HINT, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -226,4 +226,22 @@ describe('usageLine', () => {
     expect(usageLine({ used: 9, window: 14 }, 12)).toBe('Used on 9 of the last 14 days. Goal: 12.')
     expect(usageLine({ used: 0, window: 14 }, 12)).toBe('Used on 0 of the last 14 days. Goal: 12.')
   })
+})
+
+// D67 (user, 2026-12-13): approved wording for same-name items that were joined.
+describe('joinedText', () => {
+  it('says nothing when nothing was joined', () => {
+    expect(joinedText(0)).toBe('')
+  })
+  it.each([
+    [1, 'Joined 1 item with the same name.'],
+    [2, 'Joined 2 items with the same name.'],
+  ])('says how many were joined (%i)', (n, text) => {
+    expect(joinedText(n)).toBe(text)
+  })
+})
+
+// D67 (user, 2026-12-13): approved wording, shown near Choose Folder on Android.
+it('words the Android folder hint as approved', () => {
+  expect(FOLDER_PROMPT_HINT).toBe('Android asks twice. Tap Allow both times.')
 })

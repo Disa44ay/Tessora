@@ -9,3 +9,8 @@ export function shouldShowHomeScreenHint(env) {
   if (!isIosDevice && !isIpadAsMac) return false
   return !/CriOS|FxiOS|EdgiOS|OPiOS/.test(userAgent)
 }
+
+// D67: Android shows two permission questions after a folder is picked, so a line says to tap Allow both times.
+export function shouldShowFolderPromptHint(env) {
+  return Boolean(env?.hasDirectoryPicker) && /Android/.test(env.userAgent ?? '')
+}

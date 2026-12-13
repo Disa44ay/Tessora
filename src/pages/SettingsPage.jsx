@@ -3,6 +3,7 @@ import { exportBackup, restoreFromSnapshot, startFromFile, startFromFolder } fro
 import { listSnapshots } from '../controllers/snapshot.js'
 import { loadUsage } from '../controllers/usage.js'
 import { CountryPicker } from '../components/CountryPicker.jsx'
+import { FolderPromptHint } from '../components/FolderPromptHint.jsx'
 import { ReconnectButton } from '../components/ReconnectButton.jsx'
 import { localDate } from '../lib/date.js'
 import { storageLine, usageLine } from '../lib/messages.js'
@@ -50,6 +51,7 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
         Import File <input type="file" accept=".json,application/json" onChange={importFromPicker} />
       </label>
       {globalThis.showDirectoryPicker && <button onClick={async () => show((await startFromFolder()).message)}>Choose Folder</button>}
+      <FolderPromptHint />
       {needsReconnect && <ReconnectButton onResult={onReconnect} />}
       <h4>Copies from the last 7 days</h4>
       <ul>

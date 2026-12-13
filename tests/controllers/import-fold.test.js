@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { exportAll } from '../../src/controllers/export.js'
-import { importFile } from '../../src/controllers/import.js'
+import { importFile, joinExisting } from '../../src/controllers/import.js'
 import { getMeta, setMeta } from '../../src/models/meta.js'
 import { db } from '../../src/models/schema.js'
 
@@ -30,6 +30,33 @@ const phoneB = fileOf({
 const live = async (table) => (await db[table].toArray()).filter((r) => r.deleted_at === null)
 const wipe = () => Promise.all(db.tables.map((t) => t.clear()))
 beforeEach(wipe)
+
+describe('joinExisting (D67, run when the app opens)', () => {
+  const dupes = async () => {
+    await db.habits.bulkAdd([habit('h-a', 'Walk', 1), habit('h-b', 'walk', 4)])
+    await db.habit_logs.add(tick('t-b', 'h-b', '2026-12-07', 6))
+  }
+  it('joins same-name items already on the device and returns how many', async () => {
+    await dupes()
+    expect(await joinExisting()).toBe(1)
+    expect((await live('habits')).map((h) => h.id)).toEqual(['h-a'])
+    expect((await live('habit_logs')).map((l) => l.habit_id)).toEqual(['h-a'])
+    expect(await getMeta('backup_pending')).toBeTruthy()
+  })
+  it('does nothing, and does not mark the backup pending, when no names match', async () => {
+    await db.habits.add(habit('h-a', 'Walk', 1))
+    await setMeta('backup_pending', null)
+    expect(await joinExisting()).toBe(0)
+    expect(await getMeta('backup_pending')).toBeNull()
+  })
+  it('changes nothing the second time', async () => {
+    await dupes()
+    await joinExisting()
+    await setMeta('backup_pending', null)
+    expect(await joinExisting()).toBe(0)
+    expect(await getMeta('backup_pending')).toBeNull()
+  })
+})
 
 describe('import joins same-name items (D67)', () => {
   it('leaves one Walk and one Coffee, moves the ticks and renames the money rows', async () => {

@@ -269,3 +269,54 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await expect(page.getByText('No money entries to chart in this range.')).toBeVisible()
   await expect(page.getByText('No spending in this range.')).toBeVisible()
 })
+
+const HINT = 'Android asks twice. Tap Allow both times.'
+
+test('desktop: the Android folder hint is not shown (user, 2026-12-13: Android only)', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.getByRole('button', { name: 'New User', exact: true })).toBeVisible()
+  await expect(page.getByText(HINT)).toHaveCount(0)
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByText(HINT)).toHaveCount(0)
+})
+
+test.describe('on Android', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 12; Infinix X663) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36' })
+
+  test('the hint shows on the Existing User step and in Settings', async ({ page }) => {
+    await page.goto('./')
+    await expect(page.getByText(HINT)).toBeVisible()
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+    await expect(page.getByText(HINT)).toBeVisible()
+  })
+})
+
+// D67: duplicates already on the device (for example from an older backup) are joined when the app opens.
+test('two habits that differ only in capitals are joined when the app opens, with a message (D67)', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('tessora')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const idb = open.result
+          const tx = idb.transaction('habits', 'readwrite')
+          const row = (id, name, day) => ({ id, name, start_date: null, end_date: null, created_at: `${day}T10:00:00.000Z`, updated_at: `${day}T10:00:00.000Z`, deleted_at: null })
+          tx.objectStore('habits').put(row('a-first', 'Walk', '2026-12-01'))
+          tx.objectStore('habits').put(row('b-second', 'walk', '2026-12-02'))
+          tx.oncomplete = () => { idb.close(); resolve() }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+  )
+  await page.reload()
+  await expect(page.getByText('Joined 1 item with the same name.')).toBeVisible()
+  // One habit row is left: its first-day box exists once, under the older spelling "Walk".
+  await expect(page.getByLabel(/^Walk \d{4}-\d{2}-01$/)).toHaveCount(1)
+  await expect(page.getByLabel(/^walk \d{4}-\d{2}-01$/)).toHaveCount(0)
+})

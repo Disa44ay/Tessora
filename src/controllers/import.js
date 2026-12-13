@@ -46,6 +46,16 @@ async function joinSameNames() {
   return out.joined
 }
 
+// D67: the same join, run when the app opens, for duplicates already on the device. Returns how many items it removed.
+export async function joinExisting() {
+  const tables = ['habits', 'habit_logs', 'categories', 'money'].map((n) => db[n])
+  return db.transaction('rw', [...tables, db.meta], async () => {
+    const joined = await joinSameNames()
+    if (joined) await markBackupPending()
+    return joined
+  })
+}
+
 // Settings come from the file only when this device has none. Returns true when the device's differ and were kept.
 async function mergeSettings(settings) {
   let kept = false

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shouldShowHomeScreenHint } from '../../src/lib/platform.js'
+import { shouldShowFolderPromptHint, shouldShowHomeScreenHint } from '../../src/lib/platform.js'
 
 const UA = {
   iphoneSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
@@ -30,5 +30,18 @@ describe('shouldShowHomeScreenHint', () => {
     ['nothing known', undefined, false],
   ])('%s', (_name, input, expected) => {
     expect(shouldShowHomeScreenHint(input)).toBe(expected)
+  })
+})
+
+// D67 (user, 2026-12-13): Android asks twice when a folder is chosen, so a line says so, on Android only.
+describe('shouldShowFolderPromptHint', () => {
+  it.each([
+    ['Android Chrome with a folder picker', { userAgent: UA.androidChrome, hasDirectoryPicker: true }, true],
+    ['Android without a folder picker', { userAgent: UA.androidChrome, hasDirectoryPicker: false }, false],
+    ['Windows Chrome with a folder picker', { userAgent: UA.windowsChrome, hasDirectoryPicker: true }, false],
+    ['iPhone Safari', { userAgent: UA.iphoneSafari, hasDirectoryPicker: false }, false],
+    ['nothing known', undefined, false],
+  ])('%s', (_name, input, expected) => {
+    expect(shouldShowFolderPromptHint(input)).toBe(expected)
   })
 })

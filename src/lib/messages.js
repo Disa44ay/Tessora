@@ -144,3 +144,9 @@ export function storageLine(granted) {
 }
 
 export const usageLine = ({ used, window }, goal) => `Used on ${used} of the last ${window} days. Goal: ${goal}.`
+
+// D67 (user, 2026-12-13): shown after an import or at app start when same-name items were joined. Nothing when none were.
+export const joinedText = (n) => (n ? `Joined ${n} ${n === 1 ? 'item' : 'items'} with the same name.` : '')
+
+// D67 (user, 2026-12-13): approved wording, shown near Choose Folder on Android.
+export const FOLDER_PROMPT_HINT = 'Android asks twice. Tap Allow both times.'
