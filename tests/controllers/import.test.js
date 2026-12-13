@@ -41,7 +41,7 @@ describe('merge', () => {
     const rows = [note(1), note(2, { deleted: 3, updated: 3 })]
     const out = await importFile(fileOf(rows))
     expect(await db.notes.toArray()).toEqual(rows)
-    expect(out).toEqual({ added: 1, updated: 0, removed: 0, unchanged: 1, settingsKept: false })
+    expect(out).toEqual({ added: 1, updated: 0, removed: 0, unchanged: 1, joined: 0, settingsKept: false })
   })
 
   it('keeps the newer local copy over an older file copy', async () => {

@@ -18,8 +18,9 @@ const safely = (action) => async (...args) => {
 
 export const startFromFile = safely(async (text) => {
   try {
-    const { added, updated, removed, unchanged } = await importFile(text)
-    return { status: 'imported', message: `Imported: ${added} added, ${updated} updated, ${removed} removed, ${unchanged} unchanged.` }
+    const { added, updated, removed, unchanged, joined } = await importFile(text)
+    const joinedText = joined ? ` Joined ${joined} ${joined === 1 ? 'item' : 'items'} with the same name.` : ''
+    return { status: 'imported', message: `Imported: ${added} added, ${updated} updated, ${removed} removed, ${unchanged} unchanged.${joinedText}` }
   } catch (e) {
     if (!e.reason) throw e
     return { status: 'rejected', message: e.message }

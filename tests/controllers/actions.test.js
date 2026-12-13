@@ -47,6 +47,18 @@ describe('startFromFile (Existing user, no folder access)', () => {
     expect(await startFromFile(text)).toEqual({ status: 'imported', message: 'Imported: 1 added, 0 updated, 0 removed, 0 unchanged.' })
     expect(bodies(await list('notes'))).toEqual(['hello'])
   })
+  // D67 (user, 2026-12-13): the message says how many same-name items were joined; the approved text is "Joined N item(s) with the same name."
+  it.each([
+    [1, 'Imported: 2 added, 0 updated, 0 removed, 0 unchanged. Joined 1 item with the same name.'],
+    [2, 'Imported: 3 added, 0 updated, 0 removed, 0 unchanged. Joined 2 items with the same name.'],
+  ])('adds how many items it joined (%i)', async (extra, message) => {
+    await wipe()
+    await add('habits', { name: 'Walk', start_date: null, end_date: null })
+    for (let i = 0; i < extra; i++) await add('habits', { name: i ? 'WALK' : 'walk', start_date: null, end_date: null })
+    const text = JSON.stringify(await exportAll())
+    await wipe()
+    expect(await startFromFile(text)).toEqual({ status: 'imported', message })
+  })
   it('says why a file was refused and changes nothing', async () => {
     expect(await startFromFile('{half')).toEqual({ status: 'rejected', message: 'This file could not be read.' })
     expect(await startFromFile('')).toEqual({ status: 'rejected', message: 'This file is empty.' })

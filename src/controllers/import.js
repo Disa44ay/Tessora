@@ -1,5 +1,6 @@
 import { ImportError, parseBackup, spaceError, validateFile } from '../lib/validate.js'
 import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
+import { foldSameNames } from '../lib/fold-names.js'
 import { migrate } from '../models/migrate.js'
 import { db, USER_TABLES } from '../models/schema.js'
 import { takeSnapshot } from './snapshot.js'
@@ -37,6 +38,14 @@ async function mergeTable(name, incoming, counts) {
   await db[name].bulkPut([...puts.values()])
 }
 
+// D67: joins live habits and custom categories whose names match, after the rows are merged. Returns how many items it removed.
+async function joinSameNames() {
+  const [habits, habit_logs, categories, money] = await Promise.all(['habits', 'habit_logs', 'categories', 'money'].map((n) => db[n].toArray()))
+  const out = foldSameNames({ habits, habit_logs, categories, money }, new Date().toISOString())
+  for (const name of ['habits', 'habit_logs', 'categories', 'money']) await db[name].bulkPut(out[name])
+  return out.joined
+}
+
 // Settings come from the file only when this device has none. Returns true when the device's differ and were kept.
 async function mergeSettings(settings) {
   let kept = false
@@ -60,8 +69,9 @@ export async function importFile(text) {
     return await db.transaction('rw', [...tables, db.meta], async () => {
       const counts = { added: 0, updated: 0, removed: 0, unchanged: 0 }
       for (const name of USER_TABLES) await mergeTable(name, file.data[name], counts)
+      const joined = await joinSameNames()
       await markBackupPending()
-      return { ...counts, settingsKept: await mergeSettings(file.settings) }
+      return { ...counts, joined, settingsKept: await mergeSettings(file.settings) }
     })
   } catch (e) {
     throw spaceError(e)
