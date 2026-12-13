@@ -40,7 +40,7 @@ export const startFromFolder = safely(async () => {
   if (picked.status !== 'chosen') return picked
   const synced = await syncFolder()
   if (['blocked', 'failed', 'needs_permission', 'no_space'].includes(synced.status)) return synced
-  if (await isEmpty()) return { status: 'empty', message: 'No backup was found there.' }
+  if (synced.status !== 'damaged' && (await isEmpty())) return { status: 'empty', message: 'No backup was found there.' } // a damaged file is not "no backup" (D52)
   return synced
 })
 

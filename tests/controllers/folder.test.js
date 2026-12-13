@@ -253,6 +253,7 @@ describe('startAutoBackup', () => {
 
 describe('a current file that cannot be used', () => {
   const DAMAGED_FILE = 'tessora-backup-damaged.json'
+  const NO_COPY = 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.' // user, 2026-12-13: D52 extended, no earlier copy to use
   const REPORT = 'tessora-backup-problems.json'
   const badEntry = async (body) => {
     const file = JSON.parse(await backupWith(body))
@@ -261,19 +262,36 @@ describe('a current file that cannot be used', () => {
   }
 
   // User, 2026-12-13: when there was no earlier copy to use, the message must not claim one was used.
-  it('says the app data was saved to the folder when the current file is damaged and no earlier copy exists', async () => {
+  it('says how to restore when the current file is damaged and no earlier copy exists (D52)', async () => {
     await add('notes', { body: 'only in the app' })
     folder.put('tessora-backup.json', '{half a file')
-    expect(await connect()).toEqual({ status: 'saved', message: 'The backup file is damaged. Your data in the app was saved to the folder.' })
+    expect(await connect()).toEqual({ status: 'damaged', message: NO_COPY })
     expect(bodies(folder.json().data.notes)).toEqual(['only in the app'])
     expect(folder.files.get(DAMAGED_FILE).text).toBe('{half a file')
   })
 
-  it('says the app data was saved to the folder when every earlier copy is damaged too', async () => {
+  it('says how to restore when every earlier copy is damaged too (D52)', async () => {
     await add('notes', { body: 'only in the app' })
     folder.put(PREVIOUS, '{also half')
     folder.put('tessora-backup.json', '{half a file')
-    expect(await connect()).toEqual({ status: 'saved', message: 'The backup file is damaged. Your data in the app was saved to the folder.' })
+    expect(await connect()).toEqual({ status: 'damaged', message: NO_COPY })
+  })
+
+  // D52: a damaged current file is kept and a good backup is written, even when the app has nothing new to save.
+  it('replaces a file that is damaged later, when nothing is waiting to save, and then stays quiet (D52)', async () => {
+    await add('notes', { body: 'in the app' })
+    await connect() // writes the first backup
+    folder.put('tessora-backup.json', '{half a file') // damaged from outside; the app has nothing pending
+    expect(await syncFolder(day(8))).toEqual({ status: 'damaged', message: NO_COPY })
+    expect(bodies(folder.json().data.notes)).toEqual(['in the app']) // the app's data is never cleared
+    expect(folder.files.get(DAMAGED_FILE).text).toBe('{half a file')
+    const damagedAt = folder.files.get(DAMAGED_FILE).lastModified
+    const reportAt = folder.files.get(REPORT).lastModified
+    const currentAt = folder.files.get('tessora-backup.json').lastModified
+    expect(await syncFolder(day(8))).toEqual({ status: 'nothing' }) // no write loop
+    expect(folder.files.get(DAMAGED_FILE).lastModified).toBe(damagedAt)
+    expect(folder.files.get(REPORT).lastModified).toBe(reportAt)
+    expect(folder.files.get('tessora-backup.json').lastModified).toBe(currentAt)
   })
 
   it('keeps an unreadable file whole and writes a report with no entries', async () => {

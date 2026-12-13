@@ -8,7 +8,7 @@ export function FirstRunPage({ onDone, show }) {
   async function fromFolder() {
     const result = await startFromFolder()
     show(result.message)
-    if (['saved', 'nothing'].includes(result.status)) onDone()
+    if (['saved', 'nothing', 'damaged'].includes(result.status)) onDone()
   }
 
   async function fromFile(event) {

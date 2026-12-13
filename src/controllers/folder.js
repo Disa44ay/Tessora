@@ -13,7 +13,7 @@ const ANY_BACKUP = /^tessora-(backup(-previous)?|export[-\d]*)\.json$/
 const DAMAGED_COPY = 'tessora-backup-damaged.json'
 const DAMAGED_MESSAGE = {
   copy: 'The backup file is damaged, so the last daily copy was used.',
-  no_copy: 'The backup file is damaged. Your data in the app was saved to the folder.',
+  no_copy: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.',
 }
 const PROBLEMS = 'tessora-backup-problems.json'
 // A file that cannot be used as it is: kept aside, then replaced. newer_version and not_backup are never overwritten.
@@ -105,7 +105,7 @@ async function sync(now) {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
     const damaged = await mergeOutsideChanges(folder, now)
     const pending = await getMeta('backup_pending')
-    if (!pending) return result('nothing')
+    if (!pending && !damaged) return result('nothing') // D52: a damaged current file always gets a good backup written
 
     const data = await exportAll(now)
     try {
@@ -127,7 +127,7 @@ async function sync(now) {
     await db.transaction('rw', db.meta, async () => {
       if ((await getMeta('backup_pending')) === pending) await setMeta('backup_pending', null)
     })
-    return result('saved', DAMAGED_MESSAGE[damaged] ?? 'Backup saved.')
+    return result(damaged === 'no_copy' ? 'damaged' : 'saved', DAMAGED_MESSAGE[damaged] ?? 'Backup saved.')
   } catch (e) {
     if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
     const known = spaceError(e)

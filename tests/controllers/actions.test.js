@@ -95,6 +95,16 @@ describe('startFromFolder (Existing user on Chromium)', () => {
     vi.stubGlobal('showDirectoryPicker', async () => fakeFolder())
     expect(await startFromFolder()).toEqual({ status: 'empty', message: 'No backup was found there.' })
   })
+  // User, 2026-12-13 (D52): a damaged file is not "no backup". The app stays empty and the message says how to restore.
+  it('says the file is damaged and how to restore, not "no backup", when the only file is damaged', async () => {
+    const folder = fakeFolder()
+    folder.put('tessora-backup.json', '{half a file')
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    const result = await startFromFolder()
+    expect(result).toEqual({ status: 'damaged', message: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.' })
+    expect(await db.notes.count()).toBe(0) // the app stays empty
+    expect(folder.files.get('tessora-backup-damaged.json').text).toBe('{half a file')
+  })
   it('shows the file’s own message for a file that must not be overwritten, not "no backup"', async () => {
     const folder = fakeFolder()
     folder.put('tessora-backup.json', '{"app":"tessora","schema_version":9,"data":{}}')
