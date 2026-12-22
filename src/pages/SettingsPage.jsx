@@ -36,6 +36,7 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
     let result = await startFromFile(text)
     if (result.recoverable && confirm(RECOVER_CONFIRM)) result = await recoverFromFile(text) // D72: only when the user agrees
     show(result.message)
+    getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
     event.target.value = '' // so choosing the same file again still triggers
     refresh()
   }

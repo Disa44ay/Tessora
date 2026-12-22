@@ -42,23 +42,33 @@ export function splitReadable(file, deviceHabits = []) {
       skippedTables.push(table)
       continue
     }
+    if (table === 'habits') {
+      // A file habit whose id is a different habit on the device would take that habit's place; it is skipped like any bad row.
+      rows.forEach((row, i) => {
+        if (!bad.has(i) && deviceHabits.some((h) => h.id === row.id && h.created_at !== undefined && h.created_at !== row.created_at)) bad.add(i)
+      })
+    }
     split[table] = { bad, rows }
     data[table] = rows.filter((_, i) => !bad.has(i))
     skipped += bad.size
   }
 
   // A skipped habit with a readable name: its ticks may move to the live device habit of that name.
+  // The live device habits come first, then the live habits kept from the file.
   const live = new Map()
-  for (const h of deviceHabits) if (h.deleted_at === null && !live.has(nameKey(h.name))) live.set(nameKey(h.name), h.id)
+  for (const h of [...deviceHabits, ...data.habits]) if (h.deleted_at === null && !live.has(nameKey(h.name))) live.set(nameKey(h.name), h.id)
   const moves = new Map()
+  const clashed = new Set()
   const { bad: badHabits = new Set(), rows: habitRows = [] } = split.habits ?? {}
   habitRows.forEach((h, i) => {
-    if (badHabits.has(i) && readableName(h) && live.has(nameKey(h.name))) moves.set(h.id, live.get(nameKey(h.name)))
+    if (!badHabits.has(i)) return
+    if (readableName(h) && live.has(nameKey(h.name))) moves.set(h.id, live.get(nameKey(h.name)))
+    if (deviceHabits.some((d) => d.id === h.id && d.created_at !== undefined && d.created_at !== h.created_at)) clashed.add(h.id)
   })
   const known = new Set([...data.habits.map((h) => h.id), ...deviceHabits.map((h) => h.id)])
   data.habit_logs = data.habit_logs.flatMap((log) => {
-    if (known.has(log.habit_id)) return [log]
     if (moves.has(log.habit_id)) return [{ ...log, habit_id: moves.get(log.habit_id) }]
+    if (known.has(log.habit_id) && !clashed.has(log.habit_id)) return [log]
     skipped++
     return []
   })

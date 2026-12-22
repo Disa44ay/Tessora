@@ -17,27 +17,41 @@ function groups(rows, keyOf) {
   return [...map.values()].filter((g) => g.length > 1).map((g) => g.sort(older))
 }
 
-const removed = (row, now) => ({ ...row, updated_at: now, deleted_at: now })
+// A row changed by a join is stamped later than the edit time it already had, so a device clock that is behind cannot undo the join (as `bumped` in import.js).
+const stamp = (row, now) => (now > row.updated_at ? now : new Date(Date.parse(row.updated_at) + 1).toISOString())
+const removed = (row, now) => {
+  const at = stamp(row, now)
+  return { ...row, updated_at: at, deleted_at: at }
+}
 
 function foldHabits({ habits, habit_logs }, now) {
   const habitsOut = []
   const logsOut = []
   let joined = 0
+  // The live ticks of each habit by day, built once.
+  const ticks = new Map()
+  for (const log of habit_logs) {
+    if (log.deleted_at !== null) continue
+    if (!ticks.has(log.habit_id)) ticks.set(log.habit_id, new Map())
+    const days = ticks.get(log.habit_id)
+    days.set(log.date, [...(days.get(log.date) ?? []), log])
+  }
+  const latest = (rows) => rows.reduce((best, r) => (best && !newer(r, best) ? best : r), null)
   for (const [kept, ...losers] of groups(habits, (h) => nameKey(h.name))) {
     // D70: the kept habit covers the dates of every habit joined into it.
     const dates = losers.reduce((acc, l) => combineDates(acc, l), kept)
-    if (dates.start_date !== kept.start_date || dates.end_date !== kept.end_date) habitsOut.push({ ...kept, ...dates, updated_at: now })
-    for (const loser of losers) {
-      joined++
-      habitsOut.push(removed(loser, now))
-      const live = (id) => habit_logs.filter((l) => l.habit_id === id && l.deleted_at === null)
-      const latest = (rows) => rows.reduce((best, r) => (best && !newer(r, best) ? best : r), null)
-      for (const day of new Set(live(loser.id).map((l) => l.date))) {
-        const theirs = latest(live(loser.id).filter((l) => l.date === day))
-        const mine = latest(live(kept.id).filter((l) => l.date === day))
-        if (!mine) logsOut.push({ ...theirs, habit_id: kept.id, updated_at: now })
-        else if (newer(theirs, mine)) logsOut.push({ ...mine, done: theirs.done, updated_at: now })
-      }
+    if (dates.start_date !== kept.start_date || dates.end_date !== kept.end_date) habitsOut.push({ ...kept, ...dates, updated_at: stamp(kept, now) })
+    joined += losers.length
+    for (const loser of losers) habitsOut.push(removed(loser, now))
+    // D39, D67: for each day the newest tick among the kept habit and every removed habit stays, as one row on the kept habit.
+    const days = new Set([kept, ...losers].flatMap((h) => [...(ticks.get(h.id)?.keys() ?? [])]))
+    for (const day of days) {
+      const mine = ticks.get(kept.id)?.get(day) ?? []
+      const winner = latest([kept, ...losers].flatMap((h) => ticks.get(h.id)?.get(day) ?? []))
+      if (mine.includes(winner)) continue
+      const own = latest(mine)
+      if (!own) logsOut.push({ ...winner, habit_id: kept.id, updated_at: stamp(winner, now) })
+      else logsOut.push({ ...own, done: winner.done, updated_at: stamp(own, now) })
     }
   }
   return { habits: habitsOut, habit_logs: logsOut, joined }
@@ -51,7 +65,7 @@ function foldCategories({ categories, money }, now) {
       categoriesOut.push(removed(loser, now))
       if (loser.name === kept.name) continue
       for (const row of money) {
-        if (row.deleted_at === null && row.kind === loser.kind && row.category === loser.name) moneyOut.push({ ...row, category: kept.name, updated_at: now })
+        if (row.deleted_at === null && row.kind === loser.kind && row.category === loser.name) moneyOut.push({ ...row, category: kept.name, updated_at: stamp(row, now) })
       }
     }
   }

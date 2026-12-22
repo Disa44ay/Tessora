@@ -7,6 +7,7 @@ export function fakeFolder() {
     files,
     permission: 'granted',
     fail: null,
+    ghosts: [], // names that are listed but gone when read, like a file removed by a sync tool
     put(name, text) {
       files.set(name, { text, lastModified: ++clock })
     },
@@ -28,7 +29,7 @@ export function fakeFolder() {
       files.delete(name)
     },
     async *values() {
-      for (const name of [...files.keys()]) yield { kind: 'file', name }
+      for (const name of [...files.keys(), ...folder.ghosts]) yield { kind: 'file', name }
     },
   }
   return folder

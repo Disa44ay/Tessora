@@ -36,6 +36,7 @@ export async function chooseFolder() {
   await setMeta('storage_folder', handle)
   await setMeta('backup_written_at', null) // so whatever is already there is read before anything is written
   await setMeta('backup_day', null)
+  await setMeta('damaged_recoverable', null) // the offer belonged to the old folder (D72)
   await markBackupPending()
   return result('chosen')
 }
@@ -63,7 +64,7 @@ async function mergeNewestOther(folder) {
   for await (const { kind, name } of folder.values()) {
     if (kind === 'file' && name !== CURRENT && ANY_BACKUP.test(name)) files.push(await readFile(folder, name))
   }
-  for (const file of files.sort((a, b) => b.lastModified - a.lastModified)) {
+  for (const file of files.filter(Boolean).sort((a, b) => b.lastModified - a.lastModified)) {
     try {
       return await importFile(await file.text())
     } catch (e) {
@@ -95,8 +96,8 @@ async function mergeOutsideChanges(folder, now) {
     if (!DAMAGED.includes(e.reason)) throw e
     await writeFile(folder, DAMAGED_COPY, text)
     await writeReport(folder, e, CURRENT, now)
-    const recoverable = e.reason === 'invalid_entry' && (await readableCount(text)) > 0
     const imported = await mergeNewestOther(folder)
+    const recoverable = e.reason === 'invalid_entry' && (await readableCount(text)) > 0 // after the earlier copy is merged, so its habits count (D72)
     return { damaged: imported ? 'copy' : 'no_copy', imported, recoverable }
   }
 }
@@ -145,7 +146,8 @@ async function sync(now) {
 }
 
 // D72 (user, 2026-12-23): restores the readable entries of the damaged file kept in the folder, then writes a good backup.
-export async function recoverFromFolder(now = new Date()) {
+// It holds the backup lock, so it cannot run beside a sync; inside it the sync is called directly, because a lock cannot be taken twice.
+async function recover(now) {
   const folder = await getMeta('storage_folder')
   if (!folder) return result('no_folder', 'No folder is chosen.')
   try {
@@ -157,8 +159,9 @@ export async function recoverFromFolder(now = new Date()) {
     }
     const { message } = await recoverFile(await file.text(), { kept: true })
     await setMeta('damaged_recoverable', null)
-    await syncFolder(now)
-    return result('recovered', message)
+    const synced = await sync(now)
+    if (synced.status === 'needs_permission') return result('needs_permission', `${message} ${NEEDS_PERMISSION.message}`)
+    return result('recovered', ['failed', 'no_space', 'blocked'].includes(synced.status) ? `${message} ${synced.message}` : message)
   } catch (e) {
     if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
     const known = spaceError(e)
@@ -171,10 +174,16 @@ export async function recoverFromFolder(now = new Date()) {
   }
 }
 
+const underLock = (action) => {
+  const locks = globalThis.navigator?.locks
+  return locks ? locks.request('tessora-backup', action) : action()
+}
+
+export const recoverFromFolder = (now = new Date()) => underLock(() => recover(now))
+
 // Called at app start and after changes. One tab at a time.
 export function syncFolder(now = new Date()) {
-  const locks = globalThis.navigator?.locks
-  return locks ? locks.request('tessora-backup', () => sync(now)) : sync(now)
+  return underLock(() => sync(now))
 }
 
 // Needs a tap: the browser only asks for permission in answer to one.

@@ -112,3 +112,46 @@ describe('foldSameNames, running it again', () => {
     expect(second.habit_logs).toEqual([])
   })
 })
+
+// Goldfish review, 2026-12-23: with two or more removed habits the tick of a day follows the newest edit among all of them (D39, D67),
+// and a removed row never gets an edit time that is not later than the one it had.
+describe('foldSameNames, ticks of several joined habits', () => {
+  it('takes the newest tick of the day across the kept habit and every removed habit', () => {
+    const out = run({
+      habits: [habit('k', 'Walk', 1), habit('l1', 'walk', 2), habit('l2', 'WALK', 3)],
+      habit_logs: [
+        tick('tk', 'k', '2026-12-05', 4, { done: false, updated_at: T(4) }),
+        tick('t1', 'l1', '2026-12-05', 5, { done: true, updated_at: T(9) }), // the newest
+        tick('t2', 'l2', '2026-12-05', 6, { done: false, updated_at: T(7) }),
+      ],
+    })
+    const rows = out.habit_logs.filter((l) => l.habit_id === 'k' && l.date === '2026-12-05')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].id).toBe('tk')
+    expect(rows[0].done).toBe(true)
+  })
+  it('moves only the newest of two removed habits when the kept habit has no tick that day', () => {
+    const out = run({
+      habits: [habit('k', 'Walk', 1), habit('l1', 'walk', 2), habit('l2', 'WALK', 3)],
+      habit_logs: [
+        tick('t1', 'l1', '2026-12-05', 5, { done: true, updated_at: T(9) }),
+        tick('t2', 'l2', '2026-12-05', 6, { done: false, updated_at: T(7) }),
+      ],
+    })
+    const moved = out.habit_logs.filter((l) => l.habit_id === 'k')
+    expect(moved.map((l) => [l.id, l.done])).toEqual([['t1', true]])
+  })
+  it('stamps a removed row later than the edit time it already had, when the device clock is behind', () => {
+    const future = '2027-01-01T00:00:00.000Z'
+    const out = run({ habits: [habit('a', 'Walk', 1), habit('b', 'walk', 2, { updated_at: future })] })
+    expect(out.habits[0].deleted_at > future).toBe(true)
+    expect(out.habits[0].updated_at > future).toBe(true)
+  })
+  it('stamps a widened kept habit later than the edit time it had', () => {
+    const future = '2027-01-01T00:00:00.000Z'
+    const out = run({ habits: [habit('a', 'Walk', 1, { updated_at: future, end_date: '2027-01-31' }), habit('b', 'walk', 2, { end_date: '2027-12-31' })] })
+    const kept = out.habits.find((h) => h.id === 'a')
+    expect(kept.end_date).toBe('2027-12-31')
+    expect(kept.updated_at > future).toBe(true)
+  })
+})

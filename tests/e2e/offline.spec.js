@@ -444,3 +444,25 @@ test('Choose Folder in Settings: a damaged file there gets the same confirm (D72
   await page.getByRole('button', { name: 'Choose Folder' }).click()
   await expect(page.getByRole('status')).toContainText('Restored 1 entry. Skipped 1 damaged entry.')
 })
+
+// Phone finding, 2026-12-23: after the folder permission lapses (D57) Restore showed only a message with no way to act on it.
+test('Settings: restoring when the folder permission has lapsed shows Reconnect Folder (D57, D72)', async ({ page }) => {
+  await page.goto('./')
+  await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
+  page.once('dialog', (d) => d.dismiss())
+  await page.getByRole('button', { name: 'Existing User' }).click()
+  await page.getByLabel('Where are you from?').selectOption({ label: 'Bangladesh (BDT)' })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('button', { name: 'Restore Readable Entries' })).toBeVisible()
+  // Let the automatic backup finish first (it runs 2 seconds after a change), or it would notice the lapse by itself.
+  await expect.poll(() => page.evaluate(() => new Promise((resolve) => {
+    const o = indexedDB.open('tessora'); o.onsuccess = () => { const q = o.result.transaction('meta').objectStore('meta').get('backup_pending'); q.onsuccess = () => resolve(q.result?.value ?? null) }
+  })), { timeout: 10000 }).toBeNull()
+  await page.evaluate(() => { FileSystemDirectoryHandle.prototype.queryPermission = async () => 'prompt' })
+  await expect(page.getByRole('button', { name: 'Reconnect Folder' })).toHaveCount(0) // nothing has noticed the lapse yet
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Restore Readable Entries' }).click()
+  await expect(page.getByRole('status')).toHaveText('Reconnect the folder to keep saving backups.')
+  await expect(page.getByRole('button', { name: 'Reconnect Folder' })).toBeVisible()
+})

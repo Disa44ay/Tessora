@@ -435,3 +435,62 @@ describe('recovering a damaged current file', () => {
     expect(await getMeta('damaged_recoverable')).toBeFalsy()
   })
 })
+
+// Goldfish review, 2026-12-23.
+describe('goldfish review findings (D72)', () => {
+  const COPY_MESSAGE = 'The backup file is damaged, so the last daily copy was used.'
+  const oneGoodOneBad = async () => {
+    const file = JSON.parse(await backupWith('one'))
+    file.data.notes.push({ ...file.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })
+    return JSON.stringify(file)
+  }
+  const habitRow = (id, name, n, extra = {}) => ({ id, created_at: `2026-12-0${n}T08:00:00.000Z`, updated_at: `2026-12-0${n}T08:00:00.000Z`, deleted_at: null, name, start_date: '2026-12-01', end_date: '2026-12-31', ...extra })
+  const bareFile = (data) => JSON.stringify({ app: 'tessora', schema_version: 1, exported_at: '2026-12-10T08:00:00.000Z', settings: { country: null, currency: null }, data: { tasks: [], notes: [], money: [], categories: [], habits: [], habit_logs: [], ...data } })
+
+  it('choosing a folder clears the offer of the old one', async () => {
+    folder.put('tessora-backup.json', await oneGoodOneBad())
+    await connect()
+    expect(await getMeta('damaged_recoverable')).toBe(true)
+    folder = fakeFolder()
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    expect(await getMeta('damaged_recoverable')).toBeFalsy()
+  })
+
+  it('tells the user when the backup written after a restore failed', async () => {
+    folder.put('tessora-backup.json', await oneGoodOneBad())
+    await connect()
+    folder.fail = new Error('disk')
+    const result = await recoverFromFolder(day(9))
+    expect(result.status).toBe('recovered')
+    expect(result.message).toBe('Restored 1 entry. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json. The backup could not be saved. Your data in the app is safe.')
+  })
+
+  it('asks to reconnect when the backup after a restore finds the permission gone', async () => {
+    folder.put('tessora-backup.json', await oneGoodOneBad())
+    await connect()
+    const original = folder.queryPermission
+    let calls = 0
+    folder.queryPermission = async () => (++calls > 1 ? 'prompt' : 'granted') // granted for the restore, gone for the backup that follows
+    const result = await recoverFromFolder(day(9))
+    folder.queryPermission = original
+    expect(result.status).toBe('needs_permission')
+    expect(result.message).toContain('Restored 1 entry.')
+    expect(result.message).toContain('Reconnect the folder to keep saving backups.')
+  })
+
+  it('decides whether to offer recovery after the earlier copy is merged, so its habits count', async () => {
+    folder.put(PREVIOUS, bareFile({ habits: [habitRow('walk-id', 'walk', 3)] }))
+    // the damaged file holds only a habit with a broken date and one tick of it: readable only through the earlier copy's habit
+    folder.put('tessora-backup.json', bareFile({
+      habits: [habitRow('h9', 'Walk', 4, { end_date: 'nope' })],
+      habit_logs: [{ id: 'l1', created_at: '2026-12-05T08:00:00.000Z', updated_at: '2026-12-05T08:00:00.000Z', deleted_at: null, habit_id: 'h9', date: '2026-12-06', done: true }],
+    }))
+    expect(await connect()).toEqual({ status: 'saved', message: COPY_MESSAGE, recoverable: true })
+  })
+
+  it('does not crash when a file disappears while the folder is being read', async () => {
+    folder.ghosts = ['tessora-export-1.json']
+    expect((await connect()).status).not.toBe('failed')
+  })
+})

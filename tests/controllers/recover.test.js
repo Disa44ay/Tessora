@@ -122,3 +122,20 @@ describe('recoverFromFile', () => {
     expect((await list('habit_logs')).map((l) => l.habit_id)).toEqual(['dev'])
   })
 })
+
+// Goldfish review, 2026-12-23: an id that belongs to a different habit on the device must not take the file's ticks.
+describe('recoverFromFile, a habit whose id is another habit on the device', () => {
+  const habit = (id, name, n, extra = {}) => ({ id, created_at: T(n), updated_at: T(n), deleted_at: null, name, start_date: '2026-12-01', end_date: '2026-12-31', ...extra })
+  const tick = { id: 'tk', created_at: T(8), updated_at: T(8), deleted_at: null, habit_id: 'h1', date: '2026-12-05', done: true }
+  it('does not put the tick on the device habit that owns the id', async () => {
+    await db.habits.add(habit('h1', 'Swim', 5))
+    const result = await recoverFromFile(fileOf([note(9, { body: 7 })], { habits: [habit('h1', 'Run', 1)], habit_logs: [tick] }))
+    expect(await db.habit_logs.count()).toBe(0)
+    expect(result.message).toBe('Restored 0 entries. Skipped 3 damaged entries.')
+  })
+  it('moves the tick to the device habit with the same name instead', async () => {
+    await db.habits.bulkAdd([habit('h1', 'Swim', 5), habit('r', 'run', 2)])
+    await recoverFromFile(fileOf([note(9, { body: 7 })], { habits: [habit('h1', 'Run', 1)], habit_logs: [tick] }))
+    expect((await db.habit_logs.toArray()).map((l) => l.habit_id)).toEqual(['r'])
+  })
+})

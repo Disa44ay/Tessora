@@ -216,3 +216,41 @@ describe('splitReadable', () => {
     expect(out.skipped).toBe(1)
   })
 })
+
+// Goldfish review, 2026-12-23.
+describe('splitReadable, habits and ticks (D72)', () => {
+  const deviceRow = (id, name, created) => ({ id, name, created_at: created, deleted_at: null })
+  it('skips a file habit whose id is a different habit on the device, and its ticks do not follow the id', () => {
+    const file = fresh()
+    const clash = habit(1, { id: 'h1', created_at: '2026-12-01T09:00:00.000Z', name: 'Run' })
+    file.data.habits.push(clash)
+    file.data.habit_logs.push(tick(1, 'h1'))
+    const out = splitReadable(file, [deviceRow('h1', 'Swim', '2026-12-05T09:00:00.000Z')])
+    expect(out.file.data.habits.map((h) => h.id)).not.toContain('h1')
+    expect(out.file.data.habit_logs.map((l) => l.habit_id)).not.toContain('h1')
+    expect(out.skipped).toBe(2)
+  })
+  it('skips the ticks of a clashing habit whose name is blank, they do not land on the device habit that owns the id', () => {
+    const file = fresh()
+    file.data.habits.push(habit(1, { id: 'h1', created_at: '2026-12-01T09:00:00.000Z', name: '' }))
+    file.data.habit_logs.push(tick(1, 'h1'))
+    const out = splitReadable(file, [deviceRow('h1', 'Swim', '2026-12-05T09:00:00.000Z')])
+    expect(out.file.data.habit_logs.map((l) => l.habit_id)).not.toContain('h1')
+    expect(out.skipped).toBe(2)
+  })
+  it('moves the ticks of such a habit to a live device habit with the same name', () => {
+    const file = fresh()
+    file.data.habits.push(habit(1, { id: 'h1', created_at: '2026-12-01T09:00:00.000Z', name: 'Run' }))
+    file.data.habit_logs.push(tick(1, 'h1'))
+    const out = splitReadable(file, [deviceRow('h1', 'Swim', '2026-12-05T09:00:00.000Z'), deviceRow('r', 'run', '2026-12-02T09:00:00.000Z')])
+    expect(out.file.data.habit_logs.find((l) => l.id === tick(1, 'h1').id).habit_id).toBe('r')
+  })
+  it('moves the ticks of a skipped habit to a kept live habit of the same name in the same file', () => {
+    const file = fresh()
+    file.data.habits.push(habit(1, { name: 'Walk', end_date: 'nope' }), habit(2, { name: 'walk' }))
+    file.data.habit_logs.push(tick(1, habit(1).id))
+    const out = splitReadable(file, [])
+    expect(out.file.data.habit_logs.find((l) => l.id === tick(1, 'x').id).habit_id).toBe(habit(2).id)
+    expect(out.skipped).toBe(1) // the habit only
+  })
+})
