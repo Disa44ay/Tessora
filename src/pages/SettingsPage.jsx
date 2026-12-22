@@ -44,13 +44,13 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
   async function chooseFolder() {
     let result = await startFromFolder()
     if (result.recoverable && confirm(RECOVER_CONFIRM)) result = await recoverFromFolder()
-    show(result.message)
+    onReconnect(result) // shows the message, and the Reconnect button when the folder permission has lapsed
     getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
   }
 
   async function recoverNow() {
     if (!confirm(RECOVER_CONFIRM)) return
-    show((await recoverFromFolder()).message)
+    onReconnect(await recoverFromFolder()) // a lapsed folder permission (D57) now offers Reconnect Folder instead of a bare message
     getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
   }
 
