@@ -26,7 +26,7 @@ import { HabitsPage } from './pages/HabitsPage.jsx'
 import { SettingsPage } from './pages/SettingsPage.jsx'
 import { loadSettings } from './controllers/settings.js'
 import { loadTasks } from './controllers/tasks.js'
-import { joinedText, reminderMessage } from './lib/messages.js'
+import { datesText, joinedText, reminderMessage } from './lib/messages.js'
 
 const store = { get: getMeta, set: setMeta }
 
@@ -65,7 +65,10 @@ export function App() {
   useEffect(() => {
     snapshotOnOpen()
       .then(joinExisting) // D67: duplicates already on the device, after today's copy is taken
-      .then((joined) => joined && setMessage(joinedText(joined)))
+      .then(({ joined, datesChanged }) => {
+        const text = [joinedText(joined), datesText(datesChanged)].filter(Boolean).join(' ')
+        if (text) setMessage(text)
+      })
       .then(() => syncFolder())
       .then(onFolderResult)
       .catch(() => {}) // a blocked database is already explained by the storage warning

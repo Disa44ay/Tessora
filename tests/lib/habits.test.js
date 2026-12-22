@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canTick, datesProblem, daysOfMonth, hasHabitName, inHabitDates } from '../../src/lib/habits.js'
+import { canTick, combineDates, datesProblem, daysOfMonth, hasHabitName, inHabitDates } from '../../src/lib/habits.js'
 
 // ROADMAP Task 4, PRD F9: today and past days can be ticked, future days cannot;
 // days outside a habit's dates are greyed and not counted.
@@ -43,6 +43,22 @@ describe('canTick', () => {
   it('refuses a day outside the dates', () => {
     expect(canTick(habit, '2026-12-02', '2026-12-10')).toBe(false)
     expect(canTick({ ...habit, end_date: '2026-12-08' }, '2026-12-09', '2026-12-10')).toBe(false)
+  })
+})
+
+// D70 (user, 2026-12-13): two copies of a habit keep the earliest start date and the latest end date.
+describe('combineDates', () => {
+  const a = { start_date: '2026-12-05', end_date: '2026-12-15' }
+  const b = { start_date: '2026-12-10', end_date: '2026-12-25' }
+  it('keeps the earliest start and the latest end', () => {
+    expect(combineDates(a, b)).toEqual({ start_date: '2026-12-05', end_date: '2026-12-25' })
+  })
+  it('gives the same result in either order and when run again', () => {
+    expect(combineDates(b, a)).toEqual(combineDates(a, b))
+    expect(combineDates(combineDates(a, b), a)).toEqual(combineDates(a, b))
+  })
+  it('keeps the dates when one range holds the other', () => {
+    expect(combineDates(a, { start_date: '2026-12-07', end_date: '2026-12-09' })).toEqual({ start_date: '2026-12-05', end_date: '2026-12-15' })
   })
 })
 

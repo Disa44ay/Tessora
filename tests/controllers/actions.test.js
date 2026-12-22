@@ -74,6 +74,17 @@ describe('startFromFile (Existing user, no folder access)', () => {
   })
 })
 
+// D70 (user, 2026-12-13): the import message also says when a habit's dates changed.
+describe('startFromFile dates', () => {
+  it('adds the new dates after the counts', async () => {
+    await add('habits', { name: 'Walk', start_date: '2026-12-10', end_date: '2026-12-25' })
+    const file = JSON.parse(JSON.stringify(await exportAll()))
+    file.data.habits[0].start_date = '2026-12-05'
+    file.data.habits[0].updated_at = '2999-01-01T00:00:00.000Z'
+    expect(await startFromFile(JSON.stringify(file))).toEqual({ status: 'imported', message: 'Imported: 0 added, 1 updated, 0 removed, 0 unchanged. Walk now runs 2026-12-05 to 2026-12-25. You can edit its dates.' })
+  })
+})
+
 describe('startFromFolder (Existing user on Chromium)', () => {
   it('says so when the browser has no folder picker', async () => {
     expect(await startFromFolder()).toEqual({ status: 'no_picker', message: 'This browser cannot save to a folder. Use Export.' })

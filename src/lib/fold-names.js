@@ -1,3 +1,4 @@
+import { combineDates } from './habits.js'
 import { nameKey } from './names.js'
 
 // D67 (user, 2026-12-13): after a merge, live habits (and live custom categories of one kind) with the same name,
@@ -21,8 +22,13 @@ const removed = (row, now) => ({ ...row, updated_at: now, deleted_at: now })
 function foldHabits({ habits, habit_logs }, now) {
   const habitsOut = []
   const logsOut = []
+  let joined = 0
   for (const [kept, ...losers] of groups(habits, (h) => nameKey(h.name))) {
+    // D70: the kept habit covers the dates of every habit joined into it.
+    const dates = losers.reduce((acc, l) => combineDates(acc, l), kept)
+    if (dates.start_date !== kept.start_date || dates.end_date !== kept.end_date) habitsOut.push({ ...kept, ...dates, updated_at: now })
     for (const loser of losers) {
+      joined++
       habitsOut.push(removed(loser, now))
       const live = (id) => habit_logs.filter((l) => l.habit_id === id && l.deleted_at === null)
       const latest = (rows) => rows.reduce((best, r) => (best && !newer(r, best) ? best : r), null)
@@ -34,7 +40,7 @@ function foldHabits({ habits, habit_logs }, now) {
       }
     }
   }
-  return { habits: habitsOut, habit_logs: logsOut, joined: habitsOut.length }
+  return { habits: habitsOut, habit_logs: logsOut, joined }
 }
 
 function foldCategories({ categories, money }, now) {

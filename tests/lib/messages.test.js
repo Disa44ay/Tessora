@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOLDER_PROMPT_HINT, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { FOLDER_PROMPT_HINT, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -246,4 +246,19 @@ describe('joinedText', () => {
 // D67 (user, 2026-12-13): approved wording, shown near Choose Folder on Android.
 it('words the Android folder hint as approved', () => {
   expect(FOLDER_PROMPT_HINT).toBe('Android asks twice. Tap Allow both times.')
+})
+
+// D70 (user, 2026-12-13): shown after a merge changed a habit's dates. Nothing when none changed.
+describe('datesText', () => {
+  it('is empty when no dates changed', () => {
+    expect(datesText([])).toBe('')
+    expect(datesText(undefined)).toBe('')
+  })
+  it('names the habit and its new dates when one changed', () => {
+    expect(datesText([{ name: 'Walk', start_date: '2026-12-05', end_date: '2026-12-25' }])).toBe('Walk now runs 2026-12-05 to 2026-12-25. You can edit its dates.')
+  })
+  it('counts the habits when several changed', () => {
+    const one = { name: 'Walk', start_date: '2026-12-05', end_date: '2026-12-25' }
+    expect(datesText([one, { ...one, name: 'Read' }])).toBe('Dates changed for 2 habits. You can edit them on the Habits screen.')
+  })
 })

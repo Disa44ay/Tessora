@@ -251,6 +251,19 @@ describe('startAutoBackup', () => {
   })
 })
 
+// D70 (user, 2026-12-13): when the folder file changes a habit's dates, the saved message says so.
+describe('dates changed by the folder file', () => {
+  it('adds the new dates to the saved message', async () => {
+    await add('habits', { name: 'Walk', start_date: '2026-12-10', end_date: '2026-12-25' })
+    const { exportAll } = await import('../../src/controllers/export.js')
+    const file = JSON.parse(JSON.stringify(await exportAll()))
+    file.data.habits[0].start_date = '2026-12-05'
+    file.data.habits[0].updated_at = '2999-01-01T00:00:00.000Z' // a later edit on the other device
+    folder.put('tessora-backup.json', JSON.stringify(file))
+    expect(await connect()).toEqual({ status: 'saved', message: 'Backup saved. Walk now runs 2026-12-05 to 2026-12-25. You can edit its dates.' })
+  })
+})
+
 describe('a current file that cannot be used', () => {
   const DAMAGED_FILE = 'tessora-backup-damaged.json'
   const NO_COPY = 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.' // user, 2026-12-13: D52 extended, no earlier copy to use

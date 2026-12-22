@@ -310,16 +310,17 @@ test('two habits that differ only in capitals are joined when the app opens, wit
         open.onsuccess = () => {
           const idb = open.result
           const tx = idb.transaction('habits', 'readwrite')
-          const row = (id, name, day) => ({ id, name, start_date: '2026-01-01', end_date: '2027-12-31', created_at: `${day}T10:00:00.000Z`, updated_at: `${day}T10:00:00.000Z`, deleted_at: null })
-          tx.objectStore('habits').put(row('a-first', 'Walk', '2026-12-01'))
-          tx.objectStore('habits').put(row('b-second', 'walk', '2026-12-02'))
+          const row = (id, name, day, end) => ({ id, name, start_date: '2026-01-01', end_date: end, created_at: `${day}T10:00:00.000Z`, updated_at: `${day}T10:00:00.000Z`, deleted_at: null })
+          tx.objectStore('habits').put(row('a-first', 'Walk', '2026-12-01', '2027-12-31'))
+          tx.objectStore('habits').put(row('b-second', 'walk', '2026-12-02', '2028-06-30'))
           tx.oncomplete = () => { idb.close(); resolve() }
           tx.onerror = () => reject(tx.error)
         }
       }),
   )
   await page.reload()
-  await expect(page.getByText('Joined 1 item with the same name.')).toBeVisible()
+  // D70: the kept habit also takes the later end date, and the message says so (one message, joined text first).
+  await expect(page.getByText('Joined 1 item with the same name. Walk now runs 2026-01-01 to 2028-06-30. You can edit its dates.')).toBeVisible()
   // One habit row is left: its first-day box exists once, under the older spelling "Walk".
   await expect(page.getByLabel(/^Walk \d{4}-\d{2}-01$/)).toHaveCount(1)
   await expect(page.getByLabel(/^walk \d{4}-\d{2}-01$/)).toHaveCount(0)

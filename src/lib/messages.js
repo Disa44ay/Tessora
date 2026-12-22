@@ -150,5 +150,13 @@ export const usageLine = ({ used, window }, goal) => `Used on ${used} of the las
 // D67 (user, 2026-12-13): shown after an import or at app start when same-name items were joined. Nothing when none were.
 export const joinedText = (n) => (n ? `Joined ${n} ${n === 1 ? 'item' : 'items'} with the same name.` : '')
 
+// D70 (user, 2026-12-13): shown after a merge changed the dates of habits that were already here. Nothing when none changed.
+// changed is a list of { name, start_date, end_date }, the habit as it is now.
+export function datesText(changed) {
+  if (!changed?.length) return ''
+  if (changed.length === 1) return `${changed[0].name} now runs ${changed[0].start_date} to ${changed[0].end_date}. You can edit its dates.`
+  return `Dates changed for ${changed.length} habits. You can edit them on the Habits screen.`
+}
+
 // D67 (user, 2026-12-13): approved wording, shown near Choose Folder on Android.
 export const FOLDER_PROMPT_HINT = 'Android asks twice. Tap Allow both times.'

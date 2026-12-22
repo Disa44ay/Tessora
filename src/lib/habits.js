@@ -18,6 +18,14 @@ export function canTick(habit, day, today) {
   return day <= today && inHabitDates(habit, day)
 }
 
+// D70 (user, 2026-12-13): two copies of a habit keep the earliest start date and the latest end date.
+export function combineDates(a, b) {
+  return {
+    start_date: a.start_date < b.start_date ? a.start_date : b.start_date,
+    end_date: a.end_date > b.end_date ? a.end_date : b.end_date,
+  }
+}
+
 // User, 2026-12-13: both dates are required. The start is named first when both are missing.
 export function datesProblem(start, end) {
   if (!start) return 'no_start_date'

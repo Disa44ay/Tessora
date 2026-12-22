@@ -1,5 +1,6 @@
 import { liveQuery } from 'dexie'
 import { localDate } from '../lib/date.js'
+import { datesText } from '../lib/messages.js'
 import { buildProblemsReport, spaceError, validateFile } from '../lib/validate.js'
 import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
 import { db } from '../models/schema.js'
@@ -55,7 +56,7 @@ async function writeFile(folder, name, text) {
   return handle
 }
 
-// Merges the newest readable Tessora file other than the current one. Returns true when one was used.
+// Merges the newest readable Tessora file other than the current one. Returns the import result, or null when none was used.
 async function mergeNewestOther(folder) {
   const files = []
   for await (const { kind, name } of folder.values()) {
@@ -63,13 +64,12 @@ async function mergeNewestOther(folder) {
   }
   for (const file of files.sort((a, b) => b.lastModified - a.lastModified)) {
     try {
-      await importFile(await file.text())
-      return true
+      return await importFile(await file.text())
     } catch (e) {
       if (!DAMAGED.includes(e.reason)) throw e
     }
   }
-  return false
+  return null
 }
 
 // The report is for the user to read or send to the developer. The newer one replaces the older.
@@ -77,24 +77,24 @@ async function writeReport(folder, error, fileName, now) {
   await writeFile(folder, PROBLEMS, JSON.stringify(buildProblemsReport(error, fileName, now), null, 2))
 }
 
-// Reads the folder if it changed outside the app. Returns false, or when the current file was damaged, whether an earlier copy was used ('copy' or 'no_copy').
+// Reads the folder if it changed outside the app. Returns { damaged, imported }: damaged is false, or when the current file was damaged,
+// whether an earlier copy was used ('copy' or 'no_copy'); imported is the result of the import that was run, or null.
 async function mergeOutsideChanges(folder, now) {
   const written = await getMeta('backup_written_at')
   const file = await readFile(folder, CURRENT)
   if (!file) {
-    if (written == null) await mergeNewestOther(folder)
-    return false
+    return { damaged: false, imported: written == null ? await mergeNewestOther(folder) : null }
   }
-  if (file.lastModified === written) return false
+  if (file.lastModified === written) return { damaged: false, imported: null }
   const text = await file.text()
   try {
-    await importFile(text)
-    return false
+    return { damaged: false, imported: await importFile(text) }
   } catch (e) {
     if (!DAMAGED.includes(e.reason)) throw e
     await writeFile(folder, DAMAGED_COPY, text)
     await writeReport(folder, e, CURRENT, now)
-    return (await mergeNewestOther(folder)) ? 'copy' : 'no_copy'
+    const imported = await mergeNewestOther(folder)
+    return { damaged: imported ? 'copy' : 'no_copy', imported }
   }
 }
 
@@ -103,7 +103,7 @@ async function sync(now) {
   if (!folder) return result('no_folder')
   try {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
-    const damaged = await mergeOutsideChanges(folder, now)
+    const { damaged, imported } = await mergeOutsideChanges(folder, now)
     const pending = await getMeta('backup_pending')
     if (!pending && !damaged) return result('nothing') // D52: a damaged current file always gets a good backup written
 
@@ -127,7 +127,9 @@ async function sync(now) {
     await db.transaction('rw', db.meta, async () => {
       if ((await getMeta('backup_pending')) === pending) await setMeta('backup_pending', null)
     })
-    return result(damaged === 'no_copy' ? 'damaged' : 'saved', DAMAGED_MESSAGE[damaged] ?? 'Backup saved.')
+    // D70: when the file that was read changed a habit's dates, the message says so after the usual text.
+    const message = [DAMAGED_MESSAGE[damaged] ?? 'Backup saved.', datesText(imported?.datesChanged)].filter(Boolean).join(' ')
+    return result(damaged === 'no_copy' ? 'damaged' : 'saved', message)
   } catch (e) {
     if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
     const known = spaceError(e)

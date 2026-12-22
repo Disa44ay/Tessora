@@ -38,7 +38,7 @@ describe('joinExisting (D67, run when the app opens)', () => {
   }
   it('joins same-name items already on the device and returns how many', async () => {
     await dupes()
-    expect(await joinExisting()).toBe(1)
+    expect(await joinExisting()).toEqual({ joined: 1, datesChanged: [] })
     expect((await live('habits')).map((h) => h.id)).toEqual(['h-a'])
     expect((await live('habit_logs')).map((l) => l.habit_id)).toEqual(['h-a'])
     expect(await getMeta('backup_pending')).toBeTruthy()
@@ -46,14 +46,14 @@ describe('joinExisting (D67, run when the app opens)', () => {
   it('does nothing, and does not mark the backup pending, when no names match', async () => {
     await db.habits.add(habit('h-a', 'Walk', 1))
     await setMeta('backup_pending', null)
-    expect(await joinExisting()).toBe(0)
+    expect(await joinExisting()).toEqual({ joined: 0, datesChanged: [] })
     expect(await getMeta('backup_pending')).toBeNull()
   })
   it('changes nothing the second time', async () => {
     await dupes()
     await joinExisting()
     await setMeta('backup_pending', null)
-    expect(await joinExisting()).toBe(0)
+    expect(await joinExisting()).toEqual({ joined: 0, datesChanged: [] })
     expect(await getMeta('backup_pending')).toBeNull()
   })
 })

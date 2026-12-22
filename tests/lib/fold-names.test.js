@@ -52,6 +52,27 @@ describe('foldSameNames, habits', () => {
   })
 })
 
+// D70 (user, 2026-12-13): the kept habit covers the dates of every habit joined into it.
+describe('foldSameNames, habit dates', () => {
+  const dated = (id, name, created, start, end) => habit(id, name, created, { start_date: start, end_date: end })
+  it('widens the kept habit to the earliest start and the latest end and counts only the removed habit as joined', () => {
+    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-05', '2026-12-15'), dated('b', 'walk', 2, '2026-12-10', '2026-12-25')] })
+    const kept = out.habits.find((h) => h.id === 'a')
+    expect(kept).toMatchObject({ start_date: '2026-12-05', end_date: '2026-12-25', updated_at: NOW, deleted_at: null })
+    expect(out.habits.find((h) => h.id === 'b').deleted_at).toBe(NOW)
+    expect(out.joined).toBe(1)
+  })
+  it('leaves the kept habit alone when it already covers the other one', () => {
+    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-01', '2026-12-30'), dated('b', 'walk', 2, '2026-12-10', '2026-12-25')] })
+    expect(out.habits.map((h) => h.id)).toEqual(['b'])
+  })
+  it('covers three habits', () => {
+    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-10', '2026-12-15'), dated('b', 'walk', 2, '2026-12-05', '2026-12-12'), dated('c', 'WALK', 3, '2026-12-08', '2026-12-30')] })
+    expect(out.habits.find((h) => h.id === 'a')).toMatchObject({ start_date: '2026-12-05', end_date: '2026-12-30' })
+    expect(out.joined).toBe(2)
+  })
+})
+
 describe('foldSameNames, categories', () => {
   it('joins custom categories of one kind and renames their money rows to the kept spelling', () => {
     const out = run({
