@@ -400,3 +400,42 @@ describe('checkFields (what a save may pass in)', () => {
     expect(() => checkFields('notes', { titel: 'a' })).toThrow('Unknown field: titel')
   })
 })
+
+// Goldfish review, 2026-12-23.
+describe('the problems report stays small', () => {
+  it('cuts an object value and an object id to a short text', () => {
+    const file = fresh()
+    file.data.tasks[0].title = { big: 'x'.repeat(200000) }
+    file.data.tasks[0].id = { big: 'y'.repeat(200000) }
+    let error
+    try {
+      validateFile(file)
+    } catch (e) {
+      error = e
+    }
+    expect(JSON.stringify(buildProblemsReport(error, 'x')).length).toBeLessThan(20000)
+  })
+})
+
+describe('import refuses what saving refuses', () => {
+  const refused = (change) => {
+    const file = fresh()
+    change(file)
+    return reasonOf(() => validateFile(file))[0]
+  }
+  it.each([
+    ['a day that does not exist in a due time', (f) => (f.data.tasks[0].due = '2026-02-30T00:00:00Z')],
+    ['hour 24 in a due time', (f) => (f.data.tasks[0].due = '2026-12-01T24:00:00Z')],
+    ['a habit that ends before it starts', (f) => Object.assign(f.data.habits[0], { start_date: '2026-12-01', end_date: '2026-01-01' })],
+    ['a data key that only exists on every object', (f) => (f.data.constructor = [])],
+    ['a toString data key', (f) => (f.data.toString = 5)],
+  ])('refuses %s', (_name, change) => {
+    expect(refused(change)).toBe('invalid_entry')
+  })
+  it('still accepts a habit that starts and ends on the same day and a normal due time', () => {
+    const file = fresh()
+    Object.assign(file.data.habits[0], { start_date: '2026-12-01', end_date: '2026-12-01' })
+    file.data.tasks[0].due = '2026-12-31T23:59:59Z'
+    expect(() => validateFile(file)).not.toThrow()
+  })
+})

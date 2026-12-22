@@ -22,7 +22,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 const isString = (v) => typeof v === 'string'
 const isBool = (v) => typeof v === 'boolean'
-const isIso = (v) => isString(v) && ISO_ANY.test(v) && !Number.isNaN(Date.parse(v))
+const isIso = (v) => isString(v) && ISO_ANY.test(v) && Number(v.slice(11, 13)) <= 23 && isDay(v.slice(0, 10)) && !Number.isNaN(Date.parse(v))
 // The exact toISOString() form. Rows match on created_at and compare updated_at as text (D39), so a looser time would not match.
 const isStamp = (v) => isString(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v
 export const isDay = (v) => isString(v) && DAY.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
@@ -159,6 +159,10 @@ export function tableProblems(table, rows, out) {
         out.push(problem(table, row, field, 'must not be blank', value, `${at}.${field}`))
       }
     }
+    // The same rule as saving a habit: it cannot end before it starts (D71).
+    if (table === 'habits' && isDay(row.start_date) && isDay(row.end_date) && row.end_date < row.start_date) {
+      out.push(problem(table, row, 'end_date', 'must not be before the start date', row.end_date, `${at}.end_date`))
+    }
     // Two entries sharing an id overwrite each other; sharing a creation time they are merged as one (D39).
     for (const [field, seen] of [['id', ids], ['created_at', times]]) {
       if (seen.has(row[field])) out.push(problem(table, row, field, 'must differ from every other entry in this table', row[field], `${at}.${field}`))
@@ -184,13 +188,15 @@ export function validateFile(file) {
   const out = []
   if (settings !== undefined && settings !== null) settingsProblems(settings, out)
   for (const name of Object.keys(data)) {
-    if (!(name in TABLE_FIELDS)) out.push(problem(name, null, null, 'is not a table of this app', undefined, name))
+    if (!Object.hasOwn(TABLE_FIELDS, name)) out.push(problem(name, null, null, 'is not a table of this app', undefined, name))
   }
   for (const table of Object.keys(TABLE_FIELDS)) tableProblems(table, data[table], out)
   if (out.length) throw new ImportError('invalid_entry', INVALID, out[0].where, out.slice(0, MAX_PROBLEMS), out.length)
 }
 
-const clip = (v) => (typeof v === 'string' && v.length > 80 ? `${v.slice(0, 80)}…` : (v ?? null))
+const cut = (s) => (s.length > 80 ? `${s.slice(0, 80)}…` : s)
+// Text is cut at 80 characters; an object or list becomes its JSON text, cut the same way, so the report cannot grow with the file.
+const clip = (v) => (typeof v === 'string' ? cut(v) : v !== null && typeof v === 'object' ? cut(JSON.stringify(v)) : (v ?? null))
 
 // The file written next to a refused backup (tessora-backup-problems.json).
 export function buildProblemsReport(error, file, now = new Date()) {
@@ -202,6 +208,6 @@ export function buildProblemsReport(error, file, now = new Date()) {
     reason: error.reason,
     message: error.message,
     problem_count: error.problemCount,
-    problems: error.problems.map(({ where, value, ...rest }) => ({ ...rest, value: clip(value), at: where })),
+    problems: error.problems.map(({ where, value, ...rest }) => ({ ...rest, id: clip(rest.id), value: clip(value), at: where })),
   }
 }
