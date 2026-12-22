@@ -143,7 +143,7 @@ function problem(table, row, field, rule, value, where) {
   return { table, id: row?.id ?? null, created_at: row?.created_at ?? null, field, rule, value, where }
 }
 
-function tableProblems(table, rows, out) {
+export function tableProblems(table, rows, out) {
   if (!Array.isArray(rows)) return out.push(problem(table, null, null, 'must be a list of entries', undefined, table))
   const ids = new Set()
   const times = new Set()
@@ -167,7 +167,7 @@ function tableProblems(table, rows, out) {
   })
 }
 
-function settingsProblems(settings, out) {
+export function settingsProblems(settings, out) {
   const bad = (field, rule, value) => out.push(problem('settings', null, field, rule, value, field ? `settings.${field}` : 'settings'))
   if (typeof settings !== 'object' || Array.isArray(settings)) return bad(null, 'must be an object', settings)
   for (const field of ['country', 'currency']) {
