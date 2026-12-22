@@ -17,7 +17,7 @@ First user: the builder, in Bangladesh, on a phone daily. The product is open so
 | F6 | To-dos | Text, date and time, all required. Mark done, edit, delete. Unticked 24 h after its time, it shows "not done", stays listed and can still be ticked. Reminder when the app opens |
 | F7 | Notes | Optional title and body. Search, edit, delete |
 | F8 | Money | Amount and description, then tap Income or Expense to save. Category defaults to others; custom categories allowed (D20). Date defaults to today and is editable. List with edit and delete |
-| F9 | Habits & goals | A row is a name with optional start and end dates. Grid of habit rows × day columns, ticked by hand. Today and past days only. Days outside a row's dates are greyed and not counted |
+| F9 | Habits & goals | A row is a name with a start and an end date (D71). Grid of habit rows × day columns, ticked by hand. Today and past days only. Days outside a row's dates are greyed and not counted |
 | F24 | Dashboard | Habit %: overall, per habit, daily average, weekly, monthly and yearly trend. Money: income vs expense by day, week and month, spending by category, tap a day to see its entries |
 | F10 | Export | One-tap JSON backup via share sheet / download |
 | F11 | Import | Choose a file, or on Chromium a folder. Validate → snapshot → atomic merge: the newest `updated_at` wins and the older copy is dropped (D39) |

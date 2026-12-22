@@ -107,7 +107,7 @@ Do tasks 1 to 3 first.
 ### Task 4: Habit grid (F9)
 - First run (F21): "Where are you from?" picker from `currencies.js`, saved to `meta.country` and `meta.currency`. Shown once.
 - App frame with a bottom bar on phones. Plain skeleton, no styling (D29).
-- Add, edit, delete a habit with optional start and end dates. Grid of habit rows × day columns, with month navigation.
+- Add, edit, delete a habit with a start and an end date (D71). Grid of habit rows × day columns, with month navigation.
 
 **Tests:** today and past days can be ticked, future days cannot; days outside the dates are greyed and not counted; a tick survives reload.
 
