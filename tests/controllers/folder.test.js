@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chooseFolder, reconnectFolder, startAutoBackup, syncFolder } from '../../src/controllers/folder.js'
+import { chooseFolder, reconnectFolder, recoverFromFolder, startAutoBackup, syncFolder } from '../../src/controllers/folder.js'
 import { importFile } from '../../src/controllers/import.js'
 import { restoreSnapshot, takeSnapshot } from '../../src/controllers/snapshot.js'
 import { getMeta } from '../../src/models/meta.js'
@@ -355,5 +355,83 @@ describe('the app checks its own file before writing', () => {
     expect(folder.files.get('tessora-backup.json').text).toBe(before)
     expect(folder.json('tessora-backup-problems.json')).toMatchObject({ file: 'app data', reason: 'invalid_entry' })
     expect(await getMeta('backup_pending')).toBeTruthy()
+  })
+})
+
+// D72 (user, 2026-12-23): a damaged file with some good rows can be restored, only when the user asks.
+describe('recovering a damaged current file', () => {
+  const DAMAGED_FILE = 'tessora-backup-damaged.json'
+  const COPY = 'The backup file is damaged, so the last daily copy was used.'
+  const NO_COPY = 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.'
+  const oneGoodOneBad = async () => {
+    const file = JSON.parse(await backupWith('one'))
+    file.data.notes.push({ ...file.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })
+    return JSON.stringify(file)
+  }
+
+  it('offers recovery when the damaged file has good rows and no earlier copy exists', async () => {
+    const text = await oneGoodOneBad()
+    folder.put('tessora-backup.json', text)
+    expect(await connect()).toEqual({ status: 'damaged', message: NO_COPY, recoverable: true })
+    expect(await getMeta('damaged_recoverable')).toBe(true)
+    expect(folder.files.get(DAMAGED_FILE).text).toBe(text)
+  })
+
+  it('offers recovery even when an earlier copy was used', async () => {
+    folder.put(PREVIOUS, await backupWith('daily'))
+    folder.put('tessora-backup.json', await oneGoodOneBad())
+    expect(await connect()).toEqual({ status: 'saved', message: COPY, recoverable: true })
+  })
+
+  it('does not offer recovery when no row is readable or the file is not JSON', async () => {
+    folder.put('tessora-backup.json', '{half a file')
+    expect(await connect()).toEqual({ status: 'damaged', message: NO_COPY })
+    expect(await getMeta('damaged_recoverable')).toBeFalsy()
+  })
+
+  it('restores the good rows from the kept damaged file, saves a good backup, and clears the offer', async () => {
+    folder.put('tessora-backup.json', await oneGoodOneBad())
+    await connect()
+    const result = await recoverFromFolder(day(9))
+    expect(result).toEqual({
+      status: 'recovered',
+      message: 'Restored 1 entry. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
+    })
+    expect(bodies(await list('notes'))).toEqual(['one'])
+    expect(bodies(folder.json().data.notes)).toEqual(['one'])
+    expect(folder.files.has(DAMAGED_FILE)).toBe(true) // kept for the user to debug
+    expect(await getMeta('damaged_recoverable')).toBeFalsy()
+  })
+
+  it('says so when there is no damaged file, and clears the offer', async () => {
+    await connect()
+    await db.meta.put({ key: 'damaged_recoverable', value: true })
+    expect(await recoverFromFolder(day(9))).toEqual({ status: 'no_damaged_file', message: 'There is no damaged file to restore.' })
+    expect(await getMeta('damaged_recoverable')).toBeFalsy()
+  })
+
+  it('asks to reconnect the folder when its permission is gone', async () => {
+    folder.put('tessora-backup.json', await oneGoodOneBad())
+    await connect()
+    folder.permission = 'prompt'
+    expect((await recoverFromFolder(day(9))).status).toBe('needs_permission')
+  })
+
+  // User, 2026-12-23 (Q9): the button stays until the user restores, but only while there is something to restore.
+  it('clears the offer when a later damaged file has no readable entry', async () => {
+    folder.put('tessora-backup.json', await oneGoodOneBad())
+    await connect()
+    expect(await getMeta('damaged_recoverable')).toBe(true)
+    folder.put('tessora-backup.json', '{half a file') // the app finds it damaged again and keeps it as the damaged file
+    await syncFolder(day(10))
+    expect(await getMeta('damaged_recoverable')).toBeFalsy()
+  })
+
+  it('clears the offer when the kept file cannot be restored', async () => {
+    folder.put('tessora-backup.json', await oneGoodOneBad())
+    await connect()
+    folder.put('tessora-backup-damaged.json', '{half a file')
+    expect((await recoverFromFolder(day(9))).status).toBe('rejected')
+    expect(await getMeta('damaged_recoverable')).toBeFalsy()
   })
 })

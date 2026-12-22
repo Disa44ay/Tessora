@@ -351,3 +351,96 @@ test('habits: clearing a date in Edit is refused with a message and the dates st
     await editForm.getByRole('button', { name: 'Cancel' }).click()
   }
 })
+
+// D72 (user, 2026-12-23): a backup with some bad rows can be restored, only when the user asks.
+const RECOVER_CONFIRM = 'Some of this file is damaged. Tessora can restore the entries that are fine and will skip the rest. Continue?'
+const damagedBackup = () => {
+  const note = (n, extra = {}) => ({ id: `n${n}`, created_at: `2026-12-0${n}T08:00:00.000Z`, updated_at: `2026-12-0${n}T08:00:00.000Z`, deleted_at: null, title: `Note ${n}`, body: `body ${n}`, ...extra })
+  return JSON.stringify({
+    app: 'tessora', schema_version: 1, exported_at: '2026-12-10T08:00:00.000Z', settings: { country: null, currency: null },
+    data: { tasks: [], notes: [note(1), note(2, { body: 7 })], money: [], categories: [], habits: [], habit_logs: [] },
+  })
+}
+
+test('Import File: a file with a bad row can be restored after a confirm, or refused on Cancel (D72)', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  const file = { name: 'damaged.json', mimeType: 'application/json', buffer: Buffer.from(damagedBackup()) }
+
+  const cancelled = new Promise((resolve) => page.once('dialog', (d) => { resolve(d.message()); d.dismiss() }))
+  await page.locator('input[type=file]').setInputFiles(file)
+  expect(await cancelled).toBe(RECOVER_CONFIRM)
+  await expect(page.getByRole('status')).toHaveText('This file has an invalid entry, so nothing was imported.')
+
+  page.once('dialog', (d) => d.accept())
+  await page.locator('input[type=file]').setInputFiles({ ...file, name: 'damaged2.json' })
+  await expect(page.getByRole('status')).toHaveText('Restored 1 entry. Skipped 1 damaged entry.')
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await expect(page.getByText('body 1')).toBeVisible()
+})
+
+test('Import File: a file that is not JSON is refused and recovery is not offered (D72)', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  page.on('dialog', () => { throw new Error('no confirm expected') })
+  await page.locator('input[type=file]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{half a file') })
+  await expect(page.getByRole('status')).toHaveText('This file could not be read.')
+})
+
+// A real folder handle can be stored, so the browser's private file system stands in for a folder the user picked.
+async function pickPrivateFolder(page, files) {
+  await page.evaluate(async (files) => {
+    const root = await navigator.storage.getDirectory()
+    for await (const name of root.keys()) await root.removeEntry(name, { recursive: true })
+    for (const [name, text] of Object.entries(files)) {
+      const out = await (await root.getFileHandle(name, { create: true })).createWritable()
+      await out.write(text)
+      await out.close()
+    }
+    window.showDirectoryPicker = async () => root
+  }, files)
+}
+
+test('Existing User with a damaged folder file: cancel keeps the damaged message, Settings offers the restore later (D52, D69, D72)', async ({ page }) => {
+  await page.goto('./')
+  await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
+  const asked = new Promise((resolve) => page.once('dialog', (d) => { resolve(d.message()); d.dismiss() }))
+  await page.getByRole('button', { name: 'Existing User' }).click()
+  expect(await asked).toBe(RECOVER_CONFIRM)
+  await expect(page.getByRole('status')).toContainText('The backup file is damaged.')
+  await page.getByLabel('Where are you from?').selectOption({ label: 'Bangladesh (BDT)' }) // an empty app asks for the country once (F21)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
+
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Restore Readable Entries' }).click()
+  await expect(page.getByRole('status')).toHaveText(
+    'Restored 1 entry. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
+  )
+  await expect(page.getByRole('button', { name: 'Restore Readable Entries' })).toHaveCount(0)
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await expect(page.getByText('body 1')).toBeVisible()
+})
+
+test('Existing User with a damaged folder file: accepting the confirm restores at once (D72)', async ({ page }) => {
+  await page.goto('./')
+  await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Existing User' }).click()
+  await expect(page.getByRole('status')).toHaveText(
+    'Restored 1 entry. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
+  )
+})
+
+test('Choose Folder in Settings: a damaged file there gets the same confirm (D72)', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Choose Folder' }).click()
+  await expect(page.getByRole('status')).toContainText('Restored 1 entry. Skipped 1 damaged entry.')
+})

@@ -36,6 +36,7 @@ describe('splitReadable', () => {
     const out = splitReadable(fresh(), [])
     expect(out.skipped).toBe(0)
     expect(out.kept).toBe(7)
+    expect(out.settingsIgnored).toBe(false)
     expect(out.file.data).toEqual(fresh().data)
     expect(out.file.settings).toEqual(fresh().settings)
   })
@@ -95,6 +96,7 @@ describe('splitReadable', () => {
     file.settings = { country: 5, currency: 'ZZZ' }
     const out = splitReadable(file, [])
     expect(out.file.settings).toBeUndefined()
+    expect(out.settingsIgnored).toBe(true)
     expect(out.skipped).toBe(0)
     expect(() => validateFile(out.file)).not.toThrow()
   })

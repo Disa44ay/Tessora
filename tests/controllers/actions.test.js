@@ -116,6 +116,18 @@ describe('startFromFolder (Existing user on Chromium)', () => {
     expect(await db.notes.count()).toBe(0) // the app stays empty
     expect(folder.files.get('tessora-backup-damaged.json').text).toBe('{half a file')
   })
+  // D72: an earlier copy that holds nothing leaves the app empty, but the damaged file's readable entries can still be offered.
+  it('still offers recovery when the earlier copy used was empty', async () => {
+    const folder = fakeFolder()
+    folder.put('tessora-backup-previous.json', JSON.stringify(await exportAll())) // a valid backup with no entries
+    const damaged = JSON.parse(await backupWith('one'))
+    damaged.data.notes.push({ ...damaged.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })
+    folder.put('tessora-backup.json', JSON.stringify(damaged))
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    const result = await startFromFolder()
+    expect(result.recoverable).toBe(true)
+    expect(result.status).not.toBe('empty')
+  })
   it('shows the file’s own message for a file that must not be overwritten, not "no backup"', async () => {
     const folder = fakeFolder()
     folder.put('tessora-backup.json', '{"app":"tessora","schema_version":9,"data":{}}')

@@ -15,7 +15,7 @@ function bumped(winner) {
 // One table: match by created_at, newest updated_at wins, equal keeps the local row (D39, D45).
 // D70: for a habit on both devices the winner gives the other fields, and the dates are the earliest start and the latest end.
 // Reads the table once and writes only what changed.
-async function mergeTable(name, incoming, counts) {
+async function mergeTable(name, incoming, counts, recover = false) {
   const local = await db[name].toArray()
   const byTime = new Map(local.map((r) => [r.created_at, r]))
   const ids = new Map(local.map((r) => [r.id, r.created_at]))
@@ -26,6 +26,11 @@ async function mergeTable(name, incoming, counts) {
     const old = byTime.get(row.created_at)
     // The same id under another creation time would silently overwrite an unrelated entry.
     if (ids.has(row.id) && ids.get(row.id) !== row.created_at) {
+      if (recover) { // D72: recovery skips the row and counts it; a normal import refuses the whole file (D53)
+        counts.clashed++
+        if (row.deleted_at === null) counts.clashedLive++
+        continue
+      }
       throw new ImportError('invalid_entry', 'This file has an invalid entry, so nothing was imported.', name)
     }
     let widened = false
@@ -109,13 +114,18 @@ async function mergeSettings(settings) {
 export async function importFile(text) {
   const file = migrate(parseBackup(text))
   validateFile(file)
+  return mergeFile(file)
+}
+
+// The merge itself. recover (D72) is for a file already cleaned by splitReadable: an id clash skips that row instead of refusing the file.
+export async function mergeFile(file, { recover = false } = {}) {
   try {
     await takeSnapshot()
     const tables = USER_TABLES.map((name) => db[name])
     return await db.transaction('rw', [...tables, db.meta], async () => {
-      const counts = { added: 0, updated: 0, removed: 0, unchanged: 0 }
+      const counts = { added: 0, updated: 0, removed: 0, unchanged: 0, ...(recover && { clashed: 0, clashedLive: 0 }) }
       const before = await liveHabitDates()
-      for (const name of USER_TABLES) await mergeTable(name, file.data[name], counts)
+      for (const name of USER_TABLES) await mergeTable(name, file.data[name], counts, recover)
       const joined = await joinSameNames()
       await markBackupPending()
       return { ...counts, joined, datesChanged: changedDates(before, await liveHabitDates()), settingsKept: await mergeSettings(file.settings) }

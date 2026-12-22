@@ -6,6 +6,7 @@ import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
 import { db } from '../models/schema.js'
 import { exportAll, SAVE_FAILED } from './export.js'
 import { importFile } from './import.js'
+import { readableCount, recoverFile } from './recover.js'
 
 // Two backup files in a folder the user picked: the current one and one from an earlier day (D50). The app's database stays the working copy.
 const CURRENT = 'tessora-backup.json'
@@ -77,8 +78,9 @@ async function writeReport(folder, error, fileName, now) {
   await writeFile(folder, PROBLEMS, JSON.stringify(buildProblemsReport(error, fileName, now), null, 2))
 }
 
-// Reads the folder if it changed outside the app. Returns { damaged, imported }: damaged is false, or when the current file was damaged,
-// whether an earlier copy was used ('copy' or 'no_copy'); imported is the result of the import that was run, or null.
+// Reads the folder if it changed outside the app. Returns { damaged, imported, recoverable }: damaged is false, or when the current file was damaged,
+// whether an earlier copy was used ('copy' or 'no_copy'); imported is the result of the import that was run, or null;
+// recoverable (D72) is true when the damaged file has bad rows and at least one readable entry.
 async function mergeOutsideChanges(folder, now) {
   const written = await getMeta('backup_written_at')
   const file = await readFile(folder, CURRENT)
@@ -93,8 +95,9 @@ async function mergeOutsideChanges(folder, now) {
     if (!DAMAGED.includes(e.reason)) throw e
     await writeFile(folder, DAMAGED_COPY, text)
     await writeReport(folder, e, CURRENT, now)
+    const recoverable = e.reason === 'invalid_entry' && (await readableCount(text)) > 0
     const imported = await mergeNewestOther(folder)
-    return { damaged: imported ? 'copy' : 'no_copy', imported }
+    return { damaged: imported ? 'copy' : 'no_copy', imported, recoverable }
   }
 }
 
@@ -103,7 +106,9 @@ async function sync(now) {
   if (!folder) return result('no_folder')
   try {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
-    const { damaged, imported } = await mergeOutsideChanges(folder, now)
+    const { damaged, imported, recoverable } = await mergeOutsideChanges(folder, now)
+    // D72: Settings offers "Restore Readable Entries" until the user restores. A newer damaged file replaces the kept one, so the offer follows it.
+    if (damaged) await setMeta('damaged_recoverable', recoverable ? true : null)
     const pending = await getMeta('backup_pending')
     if (!pending && !damaged) return result('nothing') // D52: a damaged current file always gets a good backup written
 
@@ -129,12 +134,39 @@ async function sync(now) {
     })
     // D70: when the file that was read changed a habit's dates, the message says so after the usual text.
     const message = [DAMAGED_MESSAGE[damaged] ?? 'Backup saved.', datesText(imported?.datesChanged)].filter(Boolean).join(' ')
-    return result(damaged === 'no_copy' ? 'damaged' : 'saved', message)
+    return { ...result(damaged === 'no_copy' ? 'damaged' : 'saved', message), ...(recoverable && { recoverable: true }) }
   } catch (e) {
     if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
     const known = spaceError(e)
     if (known.reason === 'no_space') return result('no_space', known.message)
     if (e.name === 'ImportError') return result('blocked', e.message)
+    return result('failed', SAVE_FAILED)
+  }
+}
+
+// D72 (user, 2026-12-23): restores the readable entries of the damaged file kept in the folder, then writes a good backup.
+export async function recoverFromFolder(now = new Date()) {
+  const folder = await getMeta('storage_folder')
+  if (!folder) return result('no_folder', 'No folder is chosen.')
+  try {
+    if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
+    const file = await readFile(folder, DAMAGED_COPY)
+    if (!file) {
+      await setMeta('damaged_recoverable', null)
+      return result('no_damaged_file', 'There is no damaged file to restore.')
+    }
+    const { message } = await recoverFile(await file.text(), { kept: true })
+    await setMeta('damaged_recoverable', null)
+    await syncFolder(now)
+    return result('recovered', message)
+  } catch (e) {
+    if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
+    const known = spaceError(e)
+    if (known.reason === 'no_space') return result('no_space', known.message)
+    if (e.name === 'ImportError') {
+      await setMeta('damaged_recoverable', null) // nothing in the kept file can be restored
+      return result('rejected', e.message)
+    }
     return result('failed', SAVE_FAILED)
   }
 }

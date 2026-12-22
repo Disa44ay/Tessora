@@ -148,6 +148,22 @@ export function storageLine(granted) {
 export const usageLine = ({ used, window }, goal) => `Used on ${used} of the last ${window} days. Goal: ${goal}.`
 
 // D67 (user, 2026-12-13): shown after an import or at app start when same-name items were joined. Nothing when none were.
+// D72 (user, 2026-12-23): opt-in recovery of a damaged backup. Wording proposed by the assistant; the user will fix details later.
+export const RECOVER_CONFIRM = 'Some of this file is damaged. Tessora can restore the entries that are fine and will skip the rest. Continue?'
+export const RECOVER_BUTTON = 'Restore Readable Entries'
+const entries = (n) => (n === 1 ? 'entry' : 'entries')
+export function recoveredText({ restored, skipped, tablesSkipped = 0, settingsIgnored = false, kept = false }) {
+  return [
+    `Restored ${restored} ${entries(restored)}.`,
+    skipped && `Skipped ${skipped} damaged ${entries(skipped)}.`,
+    tablesSkipped && 'A whole list could not be read and was skipped.',
+    settingsIgnored && 'Some settings in the file were ignored.',
+    kept && 'The damaged file was kept as tessora-backup-damaged.json.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 export const joinedText = (n) => (n ? `Joined ${n} ${n === 1 ? 'item' : 'items'} with the same name.` : '')
 
 // D70 (user, 2026-12-13): shown after a merge changed the dates of habits that were already here. Nothing when none changed.

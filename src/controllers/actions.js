@@ -1,8 +1,9 @@
 import { datesText, joinedText } from '../lib/messages.js'
 import { db, USER_TABLES } from '../models/schema.js'
 import { saveExport } from './export.js'
-import { chooseFolder, reconnectFolder, syncFolder } from './folder.js'
+import { chooseFolder, reconnectFolder, recoverFromFolder as recoverFolder, syncFolder } from './folder.js'
 import { importFile } from './import.js'
+import { readableCount, recoverFile } from './recover.js'
 import { restoreSnapshot } from './snapshot.js'
 
 // What the backup screens call. Each returns { status, message? }; the screen shows the message (D42).
@@ -24,9 +25,23 @@ export const startFromFile = safely(async (text) => {
     return { status: 'imported', message: `Imported: ${added} added, ${updated} updated, ${removed} removed, ${unchanged} unchanged.${note}` }
   } catch (e) {
     if (!e.reason) throw e
+    // D72: a file that reads but has bad rows can be recovered, if it holds at least one readable entry.
+    const recoverable = e.reason === 'invalid_entry' && (await readableCount(text)) > 0
+    return { status: 'rejected', message: e.message, ...(recoverable && { recoverable: true }) }
+  }
+})
+
+// D72: the user chose "Restore Readable Entries". Same merge rule as an import; the result line replaces "Imported: ...".
+export const recoverFromFile = safely(async (text, { kept = false } = {}) => {
+  try {
+    return { status: 'recovered', message: (await recoverFile(text, { kept })).message }
+  } catch (e) {
+    if (!e.reason) throw e
     return { status: 'rejected', message: e.message }
   }
 })
+
+export const recoverFromFolder = safely(() => recoverFolder())
 
 async function isEmpty() {
   for (const name of USER_TABLES) if ((await db[name].count()) > 0) return false
@@ -40,7 +55,7 @@ export const startFromFolder = safely(async () => {
   if (picked.status !== 'chosen') return picked
   const synced = await syncFolder()
   if (['blocked', 'failed', 'needs_permission', 'no_space'].includes(synced.status)) return synced
-  if (synced.status !== 'damaged' && (await isEmpty())) return { status: 'empty', message: 'No backup was found there.' } // a damaged file is not "no backup" (D52)
+  if (synced.status !== 'damaged' && !synced.recoverable && (await isEmpty())) return { status: 'empty', message: 'No backup was found there.' } // a damaged file is not "no backup" (D52)
   return synced
 })
 

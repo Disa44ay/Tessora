@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'preact/hooks'
-import { exportBackup, restoreFromSnapshot, startFromFile, startFromFolder } from '../controllers/actions.js'
+import { exportBackup, recoverFromFile, recoverFromFolder, restoreFromSnapshot, startFromFile, startFromFolder } from '../controllers/actions.js'
 import { listSnapshots } from '../controllers/snapshot.js'
 import { loadUsage } from '../controllers/usage.js'
 import { CountryPicker } from '../components/CountryPicker.jsx'
 import { FolderPromptHint } from '../components/FolderPromptHint.jsx'
 import { ReconnectButton } from '../components/ReconnectButton.jsx'
 import { localDate } from '../lib/date.js'
-import { storageLine, usageLine } from '../lib/messages.js'
+import { RECOVER_BUTTON, RECOVER_CONFIRM, storageLine, usageLine } from '../lib/messages.js'
 import { GATE_GOAL } from '../lib/usage.js'
 import { getMeta } from '../models/meta.js'
 
@@ -15,10 +15,12 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
   const [snapshots, setSnapshots] = useState([])
   const [granted, setGranted] = useState(undefined)
   const [usage, setUsage] = useState(null)
+  const [recoverable, setRecoverable] = useState(false)
   const refresh = () => listSnapshots().then(setSnapshots)
   useEffect(() => {
     refresh()
     getMeta('persist_granted').then(setGranted)
+    getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
     loadUsage(localDate(new Date())).then(setUsage)
   }, [])
 
@@ -30,9 +32,26 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
   async function importFromPicker(event) {
     const file = event.target.files[0]
     if (!file) return
-    show((await startFromFile(await file.text())).message)
+    const text = await file.text()
+    let result = await startFromFile(text)
+    if (result.recoverable && confirm(RECOVER_CONFIRM)) result = await recoverFromFile(text) // D72: only when the user agrees
+    show(result.message)
     event.target.value = '' // so choosing the same file again still triggers
     refresh()
+  }
+
+  // D72: "Choose Folder" and the button below work on the damaged file kept in the folder.
+  async function chooseFolder() {
+    let result = await startFromFolder()
+    if (result.recoverable && confirm(RECOVER_CONFIRM)) result = await recoverFromFolder()
+    show(result.message)
+    getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
+  }
+
+  async function recoverNow() {
+    if (!confirm(RECOVER_CONFIRM)) return
+    show((await recoverFromFolder()).message)
+    getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
   }
 
   async function restore(id) {
@@ -50,7 +69,8 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
       <label>
         Import File <input type="file" accept=".json,application/json" onChange={importFromPicker} />
       </label>
-      {globalThis.showDirectoryPicker && <button onClick={async () => show((await startFromFolder()).message)}>Choose Folder</button>}
+      {globalThis.showDirectoryPicker && <button onClick={chooseFolder}>Choose Folder</button>}
+      {recoverable && <button onClick={recoverNow}>{RECOVER_BUTTON}</button>}
       <FolderPromptHint />
       {needsReconnect && <ReconnectButton onResult={onReconnect} />}
       <h4>Copies from the last 7 days</h4>

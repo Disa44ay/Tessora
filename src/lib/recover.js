@@ -3,7 +3,7 @@ import { TABLE_FIELDS, settingsProblems, tableProblems } from './validate.js'
 
 // D72 (user, 2026-12-23): opt-in recovery of a backup that reads but has bad rows.
 // Pure. It gives back a copy of the file that holds only the rows that pass the normal checks (validateFile accepts it),
-// how many rows it kept and skipped, and the tables it had to skip whole.
+// how many rows it kept and skipped, the tables it had to skip whole, and whether it ignored the settings.
 // Duplicate rows: the first is kept, the later ones are skipped (the checks flag only the later one).
 // Bad settings are removed and unknown tables are dropped, so the device keeps its own settings.
 // A tick is kept when its habit is in the file or on the device. A tick of a skipped habit moves to the live device
@@ -67,6 +67,7 @@ export function splitReadable(file, deviceHabits = []) {
   const out = { ...file, data }
   const issues = []
   if (file.settings !== undefined && file.settings !== null) settingsProblems(file.settings, issues)
-  if (issues.length) delete out.settings
-  return { file: out, kept, skipped, skippedTables }
+  const settingsIgnored = issues.length > 0
+  if (settingsIgnored) delete out.settings
+  return { file: out, kept, skipped, skippedTables, settingsIgnored }
 }

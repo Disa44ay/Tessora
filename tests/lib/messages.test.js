@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOLDER_PROMPT_HINT, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -260,5 +260,27 @@ describe('datesText', () => {
   it('counts the habits when several changed', () => {
     const one = { name: 'Walk', start_date: '2026-12-05', end_date: '2026-12-25' }
     expect(datesText([one, { ...one, name: 'Read' }])).toBe('Dates changed for 2 habits. You can edit them on the Habits screen.')
+  })
+})
+
+describe('recoveredText (D72)', () => {
+  it('says how many entries came back and how many were skipped', () => {
+    expect(recoveredText({ restored: 118, skipped: 4 })).toBe('Restored 118 entries. Skipped 4 damaged entries.')
+  })
+  it('uses the singular for one', () => {
+    expect(recoveredText({ restored: 1, skipped: 1 })).toBe('Restored 1 entry. Skipped 1 damaged entry.')
+  })
+  it('leaves out the skipped sentence when nothing was skipped', () => {
+    expect(recoveredText({ restored: 3, skipped: 0 })).toBe('Restored 3 entries.')
+  })
+  it('says when a whole list or the settings were skipped', () => {
+    expect(recoveredText({ restored: 2, skipped: 0, tablesSkipped: 1, settingsIgnored: true })).toBe(
+      'Restored 2 entries. A whole list could not be read and was skipped. Some settings in the file were ignored.',
+    )
+  })
+  it('names the kept file only when asked', () => {
+    expect(recoveredText({ restored: 2, skipped: 1, kept: true })).toBe(
+      'Restored 2 entries. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
+    )
   })
 })
