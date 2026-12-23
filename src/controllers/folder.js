@@ -73,7 +73,7 @@ async function mergeNewestOther(folder) {
   }
   for (const file of files.filter(Boolean).sort((a, b) => b.lastModified - a.lastModified)) {
     try {
-      return await importFile(await file.text())
+      return await importFile(await file.text(), { lenient: true })
     } catch (e) {
       if (!DAMAGED.includes(e.reason)) throw e
     }
@@ -99,7 +99,7 @@ async function mergeOutsideChanges(folder, now) {
   if (file.lastModified === written) return { damaged: false, imported: null }
   const text = await file.text()
   try {
-    return { damaged: false, imported: await importFile(text) }
+    return { damaged: false, imported: await importFile(text, { lenient: true }) }
   } catch (e) {
     if (!DAMAGED.includes(e.reason)) throw e
     await writeFile(folder, DAMAGED_COPY, text)

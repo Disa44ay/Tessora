@@ -233,6 +233,17 @@ describe('reading what is in the folder', () => {
     expect((await syncFolder(day(8))).status).toBe('nothing') // and then it stays quiet
   })
 
+  it('takes a folder file with an orphan tick: the rest is merged, the tick is left out and nothing is called damaged (user 2026-12-24)', async () => {
+    const file = JSON.parse(await backupWith('from the other device'))
+    file.data.habit_logs.push({ id: 'o1', created_at: '2026-12-02T08:00:00.000Z', updated_at: '2026-12-02T08:00:00.000Z', deleted_at: null, habit_id: 'nobody', date: '2026-12-02', done: true })
+    folder.put('tessora-backup.json', JSON.stringify(file))
+    const out = await connect()
+    expect(out.status).toBe('saved')
+    expect(bodies(await list('notes'))).toEqual(['from the other device'])
+    expect(await list('habit_logs')).toEqual([])
+    expect(folder.files.has('tessora-backup-damaged.json')).toBe(false)
+  })
+
   it('reads the newest Tessora file when there is no current file', async () => {
     folder.put(PREVIOUS, await backupWith('older'))
     folder.put('tessora-export-2026-12-02-090000.json', await backupWith('newest'))

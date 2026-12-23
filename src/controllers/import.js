@@ -110,10 +110,30 @@ async function mergeSettings(settings) {
   return kept
 }
 
+// Ticks whose habit is in neither the file nor this device, deleted habits included (the same set splitReadable uses, D72).
+async function orphanTicks(file) {
+  const known = new Set([...file.data.habits.map((h) => h.id), ...(await db.habits.toArray()).map((h) => h.id)])
+  return file.data.habit_logs.flatMap((l, i) => (known.has(l.habit_id) ? [] : [i]))
+}
+
 // ARCHITECTURE "Import / merge rule": reject, migrate, validate, snapshot, then one transaction.
-export async function importFile(text) {
+// A tick of an unknown habit refuses the file as invalid (user, 2026-12-24), so D72 recovery can still restore the rest.
+// lenient is for the folder paths (D52): the file is accepted and those ticks are left out.
+export async function importFile(text, { lenient = false } = {}) {
   const file = migrate(parseBackup(text))
   validateFile(file)
+  const orphans = await orphanTicks(file)
+  if (orphans.length) {
+    if (!lenient) {
+      const problems = orphans.slice(0, 100).map((i) => {
+        const l = file.data.habit_logs[i]
+        return { table: 'habit_logs', id: l.id, created_at: l.created_at, field: 'habit_id', rule: 'must be a habit in the file or on this device', value: l.habit_id, where: `habit_logs[${i}].habit_id` }
+      })
+      throw new ImportError('invalid_entry', 'This file has an invalid entry, so nothing was imported.', problems[0].where, problems, orphans.length)
+    }
+    const skip = new Set(orphans)
+    file.data.habit_logs = file.data.habit_logs.filter((_, i) => !skip.has(i))
+  }
   return mergeFile(file)
 }
 

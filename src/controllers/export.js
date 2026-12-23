@@ -11,6 +11,9 @@ export async function exportAll(now = new Date()) {
   return db.transaction('r', [...tables, db.meta], async () => {
     const data = {}
     for (const name of USER_TABLES) data[name] = await db[name].toArray()
+    // A tick whose habit is no row at all is left out (user, 2026-12-24); ticks of soft-deleted habits stay. The device keeps its rows.
+    const habitIds = new Set(data.habits.map((h) => h.id))
+    data.habit_logs = data.habit_logs.filter((l) => habitIds.has(l.habit_id))
     return {
       app: 'tessora',
       schema_version: CURRENT_VERSION,
