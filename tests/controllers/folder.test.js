@@ -463,13 +463,27 @@ describe('recovering a damaged current file', () => {
   })
 
   // User, 2026-12-23 (Q9): the button stays until the user restores, but only while there is something to restore.
-  it('clears the offer when a later damaged file has no readable entry', async () => {
-    folder.put('tessora-backup.json', await oneGoodOneBad())
+  // User, 2026-12-24 (Q2): a newer damaged file with no readable entry does not replace an older one that can still be restored.
+  it('keeps an older restorable damaged file when a newer damaged file has no readable entry', async () => {
+    const older = await oneGoodOneBad()
+    folder.put('tessora-backup.json', older)
     await connect()
     expect(await getMeta('damaged_recoverable')).toBe(true)
-    folder.put('tessora-backup.json', '{half a file') // the app finds it damaged again and keeps it as the damaged file
-    await syncFolder(day(10))
+    folder.put('tessora-backup.json', '{half a file')
+    const out = await syncFolder(day(10))
+    expect(out).toEqual({ status: 'damaged', message: 'The newest backup file is damaged and cannot be restored. An earlier copy was kept.' })
+    expect(folder.files.get('tessora-backup-damaged.json').text).toBe(older)
+    expect(folder.json('tessora-backup-problems.json').reason).toBe('invalid_entry') // the report still describes the kept file
+    expect(await getMeta('damaged_recoverable')).toBe(true)
+    expect(JSON.parse(folder.files.get('tessora-backup.json').text).app).toBe('tessora') // the folder gets a good backup
+  })
+  it('still replaces the kept file when the newer one is restorable too, and clears the offer when nothing was kept to restore', async () => {
+    folder.put('tessora-backup.json', '{half a file')
+    await connect()
     expect(await getMeta('damaged_recoverable')).toBeFalsy()
+    folder.put('tessora-backup.json', '{other half')
+    await syncFolder(day(10))
+    expect(folder.files.get('tessora-backup-damaged.json').text).toBe('{other half')
   })
 
   it('clears the offer when the kept file cannot be restored', async () => {

@@ -15,6 +15,7 @@ const ANY_BACKUP = /^tessora-(backup(-previous)?|export[-\d]*)\.json$/
 const DAMAGED_COPY = 'tessora-backup-damaged.json'
 const DAMAGED_MESSAGE = {
   copy: 'The backup file is damaged, so the last daily copy was used.',
+  older_kept: 'The newest backup file is damaged and cannot be restored. An earlier copy was kept.',
   no_copy: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.',
 }
 const PROBLEMS = 'tessora-backup-problems.json'
@@ -102,10 +103,14 @@ async function mergeOutsideChanges(folder, now) {
     return { damaged: false, imported: await importFile(text, { lenient: true }) }
   } catch (e) {
     if (!DAMAGED.includes(e.reason)) throw e
-    await writeFile(folder, DAMAGED_COPY, text)
-    await writeReport(folder, e, CURRENT, now)
     const imported = await mergeNewestOther(folder)
     const recoverable = e.reason === 'invalid_entry' && (await readableCount(text)) > 0 // after the earlier copy is merged, so its habits count (D72)
+    // Q2 (user, 2026-12-24): a newer file with nothing to restore does not replace an older kept file that can still be restored.
+    if (!recoverable && (await getMeta('damaged_recoverable')) === true && (await readFile(folder, DAMAGED_COPY))) {
+      return { damaged: 'older_kept', imported, recoverable: false, keepOffer: true }
+    }
+    await writeFile(folder, DAMAGED_COPY, text)
+    await writeReport(folder, e, CURRENT, now)
     return { damaged: imported ? 'copy' : 'no_copy', imported, recoverable }
   }
 }
@@ -115,9 +120,9 @@ async function sync(now) {
   if (!folder) return result('no_folder')
   try {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
-    const { damaged, imported, recoverable, missing } = await mergeOutsideChanges(folder, now)
+    const { damaged, imported, recoverable, missing, keepOffer } = await mergeOutsideChanges(folder, now)
     // D72: Settings offers "Restore Readable Entries" until the user restores. A newer damaged file replaces the kept one, so the offer follows it.
-    if (damaged) await setMeta('damaged_recoverable', recoverable ? true : null)
+    if (damaged && !keepOffer) await setMeta('damaged_recoverable', recoverable ? true : null)
     const pending = await getMeta('backup_pending')
     if (!pending && !damaged && !missing) return result('nothing') // D52: a damaged current file always gets a good backup written
 
@@ -143,7 +148,7 @@ async function sync(now) {
     })
     // D70: when the file that was read changed a habit's dates, the message says so after the usual text.
     const message = [DAMAGED_MESSAGE[damaged] ?? 'Backup saved.', datesText(imported?.datesChanged)].filter(Boolean).join(' ')
-    return { ...result(damaged === 'no_copy' ? 'damaged' : 'saved', message), ...(recoverable && { recoverable: true }) }
+    return { ...result(damaged === 'no_copy' || damaged === 'older_kept' ? 'damaged' : 'saved', message), ...(recoverable && { recoverable: true }) }
   } catch (e) {
     if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
     const known = spaceError(e)
