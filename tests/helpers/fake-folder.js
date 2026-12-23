@@ -12,6 +12,7 @@ export function fakeFolder() {
       files.set(name, { text, lastModified: ++clock })
     },
     json: (name = 'tessora-backup.json') => JSON.parse(files.get(name).text),
+    isSameEntry: async (other) => other === folder,
     queryPermission: async () => folder.permission,
     requestPermission: async () => (folder.permission = 'granted'),
     async getFileHandle(name, { create } = {}) {

@@ -68,6 +68,30 @@ describe('chooseFolder', () => {
   })
 })
 
+describe('choosing the folder that is already chosen (D57, user 2026-12-24)', () => {
+  it('keeps the earlier copy: the day\'s first write has already rotated it', async () => {
+    await add('notes', { body: 'monday' })
+    await connect()
+    await add('notes', { body: 'wednesday 1' })
+    await syncFolder(day(10))
+    expect(bodies(folder.json(PREVIOUS).data.notes)).toEqual(['monday'])
+    await chooseFolder() // the same folder again
+    await add('notes', { body: 'wednesday 2' })
+    await syncFolder(day(10))
+    expect(bodies(folder.json(PREVIOUS).data.notes)).toEqual(['monday'])
+  })
+  it('still treats another folder as new: what is there is read and kept as the earlier copy', async () => {
+    await connect()
+    const other = fakeFolder()
+    const found = await backupWith('elsewhere')
+    other.put('tessora-backup.json', found)
+    folder = other
+    await chooseFolder()
+    await syncFolder(day(10))
+    expect(other.files.get(PREVIOUS).text).toBe(found)
+  })
+})
+
 describe('writing', () => {
   it('writes only the current file on the first day', async () => {
     await add('notes', { body: 'a' })
@@ -197,6 +221,16 @@ describe('reading what is in the folder', () => {
     folder.put('tessora-backup.json', await backupWith('old data'))
     await connect()
     expect(bodies(await list('notes'))).toEqual(['old data'])
+  })
+
+  it('writes the current file again when it was deleted and nothing else changed (D69, user 2026-12-24)', async () => {
+    await add('notes', { body: 'a' })
+    await connect()
+    folder.files.delete('tessora-backup.json')
+    const out = await syncFolder(day(8))
+    expect(out).toEqual({ status: 'saved', message: 'Backup saved.' })
+    expect(bodies(folder.json().data.notes)).toEqual(['a'])
+    expect((await syncFolder(day(8))).status).toBe('nothing') // and then it stays quiet
   })
 
   it('reads the newest Tessora file when there is no current file', async () => {

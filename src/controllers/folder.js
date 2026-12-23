@@ -33,6 +33,13 @@ export async function chooseFolder() {
     if (e.name === 'AbortError') return result('cancelled')
     throw e
   }
+  const before = await getMeta('storage_folder')
+  if (before && (await before.isSameEntry?.(handle).catch(() => false))) {
+    // D57: the same folder again changes nothing, so the earlier copy it holds is kept (user, 2026-12-24).
+    await setMeta('storage_folder', handle) // the new handle carries the permission just granted
+    await markBackupPending()
+    return result('chosen')
+  }
   await setMeta('storage_folder', handle)
   await setMeta('backup_written_at', null) // so whatever is already there is read before anything is written
   await setMeta('backup_day', null)
@@ -82,11 +89,12 @@ async function writeReport(folder, error, fileName, now) {
 // Reads the folder if it changed outside the app. Returns { damaged, imported, recoverable }: damaged is false, or when the current file was damaged,
 // whether an earlier copy was used ('copy' or 'no_copy'); imported is the result of the import that was run, or null;
 // recoverable (D72) is true when the damaged file has bad rows and at least one readable entry.
+// missing is true when the app wrote the current file before and it is gone now (D69, user 2026-12-24): it is written again.
 async function mergeOutsideChanges(folder, now) {
   const written = await getMeta('backup_written_at')
   const file = await readFile(folder, CURRENT)
   if (!file) {
-    return { damaged: false, imported: written == null ? await mergeNewestOther(folder) : null }
+    return { damaged: false, imported: written == null ? await mergeNewestOther(folder) : null, missing: written != null }
   }
   if (file.lastModified === written) return { damaged: false, imported: null }
   const text = await file.text()
@@ -107,11 +115,11 @@ async function sync(now) {
   if (!folder) return result('no_folder')
   try {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
-    const { damaged, imported, recoverable } = await mergeOutsideChanges(folder, now)
+    const { damaged, imported, recoverable, missing } = await mergeOutsideChanges(folder, now)
     // D72: Settings offers "Restore Readable Entries" until the user restores. A newer damaged file replaces the kept one, so the offer follows it.
     if (damaged) await setMeta('damaged_recoverable', recoverable ? true : null)
     const pending = await getMeta('backup_pending')
-    if (!pending && !damaged) return result('nothing') // D52: a damaged current file always gets a good backup written
+    if (!pending && !damaged && !missing) return result('nothing') // D52: a damaged current file always gets a good backup written
 
     const data = await exportAll(now)
     try {
