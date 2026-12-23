@@ -1,4 +1,5 @@
 import { liveQuery } from 'dexie'
+import { underBackupLock as underLock } from '../lib/backup-lock.js'
 import { localDate } from '../lib/date.js'
 import { datesText } from '../lib/messages.js'
 import { buildProblemsReport, spaceError, validateFile } from '../lib/validate.js'
@@ -34,19 +35,22 @@ export async function chooseFolder() {
     if (e.name === 'AbortError') return result('cancelled')
     throw e
   }
-  const before = await getMeta('storage_folder')
-  if (before && (await before.isSameEntry?.(handle).catch(() => false))) {
-    // D57: the same folder again changes nothing, so the earlier copy it holds is kept (user, 2026-12-24).
-    await setMeta('storage_folder', handle) // the new handle carries the permission just granted
+  // The picker needs the tap that opened it, so the lock is taken only now, for the writes (Q5, user 2026-12-24).
+  return underLock(async () => {
+    const before = await getMeta('storage_folder')
+    if (before && (await before.isSameEntry?.(handle).catch(() => false))) {
+      // D57: the same folder again changes nothing, so the earlier copy it holds is kept (user, 2026-12-24).
+      await setMeta('storage_folder', handle) // the new handle carries the permission just granted
+      await markBackupPending()
+      return result('chosen')
+    }
+    await setMeta('storage_folder', handle)
+    await setMeta('backup_written_at', null) // so whatever is already there is read before anything is written
+    await setMeta('backup_day', null)
+    await setMeta('damaged_recoverable', null) // the offer belonged to the old folder (D72)
     await markBackupPending()
     return result('chosen')
-  }
-  await setMeta('storage_folder', handle)
-  await setMeta('backup_written_at', null) // so whatever is already there is read before anything is written
-  await setMeta('backup_day', null)
-  await setMeta('damaged_recoverable', null) // the offer belonged to the old folder (D72)
-  await markBackupPending()
-  return result('chosen')
+  })
 }
 
 async function readFile(folder, name) {
@@ -185,11 +189,6 @@ async function recover(now) {
     }
     return result('failed', SAVE_FAILED)
   }
-}
-
-const underLock = (action) => {
-  const locks = globalThis.navigator?.locks
-  return locks ? locks.request('tessora-backup', action) : action()
 }
 
 export const recoverFromFolder = (now = new Date()) => underLock(() => recover(now))

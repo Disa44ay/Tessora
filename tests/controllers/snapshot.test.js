@@ -36,6 +36,18 @@ describe('listSnapshots', () => {
 })
 
 describe('restoreSnapshot', () => {
+  // Q5 (user, 2026-12-24): a restore does not run beside a folder sync.
+  it('takes the backup lock while it replaces the data', async () => {
+    const note = await add('notes', { body: 'before' })
+    await takeSnapshot(day(7))
+    const request = vi.fn(async (_name, run) => run())
+    vi.stubGlobal('navigator', { locks: { request } })
+    await restoreSnapshot('2026-12-07', day(8))
+    vi.unstubAllGlobals()
+    expect(request).toHaveBeenCalledWith('tessora-backup', expect.any(Function))
+    expect(await list('notes')).toEqual([note])
+  })
+
   it('replaces the data: later entries go and edits are undone', async () => {
     const note = await add('notes', { body: 'before' })
     await takeSnapshot(day(7))

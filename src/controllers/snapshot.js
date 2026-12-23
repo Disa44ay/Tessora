@@ -1,3 +1,4 @@
+import { underBackupLock } from '../lib/backup-lock.js'
 import { localDate } from '../lib/date.js'
 import { spaceError } from '../lib/validate.js'
 import { markBackupPending, setMeta } from '../models/meta.js'
@@ -33,20 +34,23 @@ export async function restoreSnapshot(id, now = new Date()) {
   const snap = await db.snapshots.get(id) // read first: the safety copy may replace this very snapshot
   if (!snap) throw Object.assign(new Error(`No snapshot: ${id}`), { reason: 'no_snapshot' })
   const file = migrate(snap.data)
-  try {
-    await takeSnapshot(now)
-    const tables = USER_TABLES.map((name) => db[name])
-    await db.transaction('rw', [...tables, db.meta], async () => {
-      for (const name of USER_TABLES) {
-        await db[name].clear()
-        await db[name].bulkAdd(file.data[name])
-      }
-      await markBackupPending()
-      for (const key of ['country', 'currency']) {
-        if (file.settings?.[key] != null) await setMeta(key, file.settings[key])
-      }
-    })
-  } catch (e) {
-    throw spaceError(e)
-  }
+  // It does not run beside a folder sync (Q5, user 2026-12-24).
+  return underBackupLock(async () => {
+    try {
+      await takeSnapshot(now)
+      const tables = USER_TABLES.map((name) => db[name])
+      await db.transaction('rw', [...tables, db.meta], async () => {
+        for (const name of USER_TABLES) {
+          await db[name].clear()
+          await db[name].bulkAdd(file.data[name])
+        }
+        await markBackupPending()
+        for (const key of ['country', 'currency']) {
+          if (file.settings?.[key] != null) await setMeta(key, file.settings[key])
+        }
+      })
+    } catch (e) {
+      throw spaceError(e)
+    }
+  })
 }

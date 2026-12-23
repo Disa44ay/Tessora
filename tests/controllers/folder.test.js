@@ -7,6 +7,7 @@ import { getMeta } from '../../src/models/meta.js'
 import { add, list, softDelete, update } from '../../src/models/repo.js'
 import { db } from '../../src/models/schema.js'
 import { fakeFolder } from '../helpers/fake-folder.js'
+import { fakeLocks } from '../helpers/locks.js'
 
 // A real folder handle can be stored in IndexedDB; the stand-in below cannot, so it is held here instead.
 const held = vi.hoisted(() => ({ handle: undefined }))
@@ -175,6 +176,51 @@ describe('writing', () => {
     vi.stubGlobal('navigator', { locks: { request } })
     await connect()
     expect(request).toHaveBeenCalledWith('tessora-backup', expect.any(Function))
+  })
+})
+
+// Q5 (user, 2026-12-24): Choose Folder takes the lock only after the picker closes, so the tap that opens the picker is not kept waiting for a sync.
+describe('with browser locks', () => {
+  it('opens the folder picker before the lock is taken and holds it only for what follows', async () => {
+    const locks = fakeLocks()
+    vi.stubGlobal('navigator', { locks })
+    let heldWhilePicking
+    vi.stubGlobal('showDirectoryPicker', async () => {
+      heldWhilePicking = locks.held('tessora-backup')
+      return folder
+    })
+    const request = vi.spyOn(locks, 'request')
+    await chooseFolder()
+    expect(heldWhilePicking).toBe(false)
+    expect(request).toHaveBeenCalledWith('tessora-backup', expect.any(Function))
+  })
+  it('picks the folder while a sync is running, then waits its turn for the writes', async () => {
+    const locks = fakeLocks({ waitLimit: 2000 })
+    vi.stubGlobal('navigator', { locks })
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    let release
+    const busy = locks.request('tessora-backup', () => new Promise((r) => (release = r)))
+    let done = false
+    const choosing = chooseFolder().then(() => (done = true))
+    await new Promise((r) => setTimeout(r, 30))
+    expect(done).toBe(false)
+    release()
+    await busy
+    await choosing
+    expect(done).toBe(true)
+  })
+  it('never takes the lock again inside itself: sync, restore of the damaged file and reconnect all finish', async () => {
+    vi.stubGlobal('navigator', { locks: fakeLocks() })
+    folder.put('tessora-backup.json', await (async () => {
+      const file = JSON.parse(await backupWith('one'))
+      file.data.notes.push({ ...file.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })
+      return JSON.stringify(file)
+    })())
+    await connect()
+    expect((await recoverFromFolder(day(9))).status).toBe('recovered')
+    folder.permission = 'prompt'
+    expect((await reconnectFolder(day(9))).status).not.toBe('failed')
   })
 })
 
