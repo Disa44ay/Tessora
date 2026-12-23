@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chooseFolder, reconnectFolder, recoverFromFolder, startAutoBackup, syncFolder } from '../../src/controllers/folder.js'
 import { importFile } from '../../src/controllers/import.js'
 import { restoreSnapshot, takeSnapshot } from '../../src/controllers/snapshot.js'
-import { getMeta } from '../../src/models/meta.js'
+import { getMeta, setMeta } from '../../src/models/meta.js'
 import { add, list, softDelete, update } from '../../src/models/repo.js'
 import { db } from '../../src/models/schema.js'
 import { fakeFolder } from '../helpers/fake-folder.js'
@@ -221,6 +221,64 @@ describe('with browser locks', () => {
     expect((await recoverFromFolder(day(9))).status).toBe('recovered')
     folder.permission = 'prompt'
     expect((await reconnectFolder(day(9))).status).not.toBe('failed')
+  })
+})
+
+// Q1 (user, 2026-12-24, D73): a changed folder file is told by its content (SHA-256 and size), not by its modified time.
+describe('noticing that the folder file changed', () => {
+  it('merges an outside edit even when the file reports the same modified time as our last write', async () => {
+    const other = JSON.parse(await backupWith('from the other device')) // built first: it clears the app
+    await add('notes', { body: 'mine' })
+    await connect()
+    folder.files.set('tessora-backup.json', { text: JSON.stringify(other), lastModified: folder.files.get('tessora-backup.json').lastModified })
+    expect((await syncFolder(day(8))).status).toBe('saved')
+    expect(bodies(await list('notes'))).toEqual(['from the other device', 'mine'])
+    expect(bodies(folder.json().data.notes)).toEqual(['from the other device', 'mine'])
+  })
+  it('does not treat its own write as an outside change, even when the file is touched', async () => {
+    await add('notes', { body: 'mine' })
+    await connect()
+    folder.files.get('tessora-backup.json').lastModified += 5 // a sync tool touched it, the content is the same
+    expect((await syncFolder(day(8))).status).toBe('nothing')
+  })
+  it('merges the folder file once when the app has no saved fingerprint yet (an older install), which changes nothing', async () => {
+    await add('notes', { body: 'mine' })
+    await connect()
+    await setMeta('backup_written_print', null)
+    const out = await syncFolder(day(8))
+    expect(out.status).toBe('saved')
+    expect(bodies(await list('notes'))).toEqual(['mine'])
+    expect((await syncFolder(day(8))).status).toBe('nothing')
+  })
+  it('a file that turns damaged between the first read and the write is kept aside, not copied to the earlier file (D52, D73)', async () => {
+    await add('notes', { body: 'mine' })
+    await connect() // day 8: writes the first file
+    await add('notes', { body: 'mine too' })
+    let reads = 0
+    const original = folder.getFileHandle
+    folder.getFileHandle = async (name, opts) => {
+      if (name === 'tessora-backup.json' && !opts?.create && ++reads === 2) folder.put(name, '{half')
+      return original(name, opts)
+    }
+    const out = await syncFolder(day(10)) // a new day: the file as it stands would become the earlier copy
+    expect(out.status).toBe('damaged')
+    expect(folder.files.get('tessora-backup-damaged.json').text).toBe('{half')
+    expect(folder.files.get('tessora-backup-previous.json')?.text).not.toBe('{half')
+  })
+
+  it('reads the folder file again right before writing and merges what arrived meanwhile', async () => {
+    const other = await backupWith('arrived late') // built first: it clears the app
+    await add('notes', { body: 'mine' })
+    await connect()
+    await add('notes', { body: 'mine too' })
+    let reads = 0
+    const original = folder.getFileHandle
+    folder.getFileHandle = async (name, opts) => {
+      if (name === 'tessora-backup.json' && !opts?.create && ++reads === 2) folder.put(name, other) // after the merge, before the write
+      return original(name, opts)
+    }
+    expect((await syncFolder(day(8))).status).toBe('saved')
+    expect(bodies(folder.json().data.notes)).toEqual(['arrived late', 'mine', 'mine too'])
   })
 })
 

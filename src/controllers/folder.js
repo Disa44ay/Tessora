@@ -62,6 +62,13 @@ async function readFile(folder, name) {
   }
 }
 
+// D73 (user, 2026-12-24): a file counts as changed when its content differs, told by size and SHA-256, not by its modified time.
+async function printOf(text) {
+  const bytes = new TextEncoder().encode(text)
+  const hash = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))
+  return `${bytes.length}:${[...hash].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+}
+
 async function writeFile(folder, name, text) {
   const handle = await folder.getFileHandle(name, { create: true })
   const out = await handle.createWritable() // the file is replaced only on close
@@ -95,27 +102,30 @@ async function writeReport(folder, error, fileName, now) {
 // whether an earlier copy was used ('copy' or 'no_copy'); imported is the result of the import that was run, or null;
 // recoverable (D72) is true when the damaged file has bad rows and at least one readable entry.
 // missing is true when the app wrote the current file before and it is gone now (D69, user 2026-12-24): it is written again.
+// seen is the fingerprint of the current file as read (null when there is none), so the caller can tell whether it changed again.
 async function mergeOutsideChanges(folder, now) {
   const written = await getMeta('backup_written_at')
   const file = await readFile(folder, CURRENT)
   if (!file) {
-    return { damaged: false, imported: written == null ? await mergeNewestOther(folder) : null, missing: written != null }
+    return { damaged: false, imported: written == null ? await mergeNewestOther(folder) : null, missing: written != null, seen: null }
   }
-  if (file.lastModified === written) return { damaged: false, imported: null }
   const text = await file.text()
+  const seen = await printOf(text)
+  // An install from before D73 has no saved fingerprint: its own file is merged once, which changes nothing (D45).
+  if (seen === (await getMeta('backup_written_print'))) return { damaged: false, imported: null, seen }
   try {
-    return { damaged: false, imported: await importFile(text, { lenient: true }) }
+    return { damaged: false, imported: await importFile(text, { lenient: true }), seen }
   } catch (e) {
     if (!DAMAGED.includes(e.reason)) throw e
     const imported = await mergeNewestOther(folder)
     const recoverable = e.reason === 'invalid_entry' && (await readableCount(text)) > 0 // after the earlier copy is merged, so its habits count (D72)
     // Q2 (user, 2026-12-24): a newer file with nothing to restore does not replace an older kept file that can still be restored.
     if (!recoverable && (await getMeta('damaged_recoverable')) === true && (await readFile(folder, DAMAGED_COPY))) {
-      return { damaged: 'older_kept', imported, recoverable: false, keepOffer: true }
+      return { damaged: 'older_kept', imported, recoverable: false, keepOffer: true, seen }
     }
     await writeFile(folder, DAMAGED_COPY, text)
     await writeReport(folder, e, CURRENT, now)
-    return { damaged: imported ? 'copy' : 'no_copy', imported, recoverable }
+    return { damaged: imported ? 'copy' : 'no_copy', imported, recoverable, seen }
   }
 }
 
@@ -124,27 +134,45 @@ async function sync(now) {
   if (!folder) return result('no_folder')
   try {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
-    const { damaged, imported, recoverable, missing, keepOffer } = await mergeOutsideChanges(folder, now)
+    let { damaged, imported, recoverable, missing, keepOffer, seen } = await mergeOutsideChanges(folder, now)
     // D72: Settings offers "Restore Readable Entries" until the user restores. A newer damaged file replaces the kept one, so the offer follows it.
-    if (damaged && !keepOffer) await setMeta('damaged_recoverable', recoverable ? true : null)
+    const noteDamage = async () => {
+      if (damaged && !keepOffer) await setMeta('damaged_recoverable', recoverable ? true : null)
+    }
+    await noteDamage()
     const pending = await getMeta('backup_pending')
     if (!pending && !damaged && !missing) return result('nothing') // D52: a damaged current file always gets a good backup written
 
-    const data = await exportAll(now)
-    try {
-      validateFile(data)
-    } catch (e) {
-      if (e.name !== 'ImportError') throw e
-      await writeReport(folder, e, 'app data', now) // the folder file stays as it is and the backup stays pending
-      return result('failed', SAVE_FAILED)
+    // D73: the folder file is read again right before the write. When it changed meanwhile, what arrived is merged first.
+    // A change that lands between this read and the write itself cannot be seen from here; the next sync merges it from the content.
+    let text
+    for (let attempt = 0; ; attempt++) {
+      const data = await exportAll(now)
+      try {
+        validateFile(data)
+      } catch (e) {
+        if (e.name !== 'ImportError') throw e
+        await writeReport(folder, e, 'app data', now) // the folder file stays as it is and the backup stays pending
+        return result('failed', SAVE_FAILED)
+      }
+      text = JSON.stringify(data)
+      const latest = await readFile(folder, CURRENT)
+      if ((latest ? await printOf(await latest.text()) : null) === seen) break
+      if (attempt === 2) return result('failed', SAVE_FAILED) // the file keeps changing; the backup stays pending and the next sync tries again
+      const again = await mergeOutsideChanges(folder, now)
+      seen = again.seen
+      if (again.damaged) ({ damaged, recoverable, keepOffer } = again) // the file turned damaged meanwhile: kept aside, never copied to the earlier file (D52)
+      await noteDamage()
+      if (again.imported) imported = { ...again.imported, datesChanged: [...(imported?.datesChanged ?? []), ...again.imported.datesChanged] }
     }
-    const text = JSON.stringify(data)
     // Before the first write of a day, the file as it stands becomes the earlier copy. A damaged one is not kept.
     const today = localDate(now)
     const old = (await getMeta('backup_day')) !== today && !damaged && (await readFile(folder, CURRENT))
     if (old) await writeFile(folder, PREVIOUS, await old.text())
     const handle = await writeFile(folder, CURRENT, text)
-    await setMeta('backup_written_at', (await handle.getFile()).lastModified)
+    const written = await handle.getFile()
+    await setMeta('backup_written_at', written.lastModified)
+    await setMeta('backup_written_print', await printOf(await written.text()))
     await setMeta('backup_day', today)
 
     await db.transaction('rw', db.meta, async () => {
