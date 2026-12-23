@@ -17,6 +17,11 @@ describe('foldSameNames, habits', () => {
     expect(out.joined).toBe(0)
     expect(out.habits).toEqual([])
   })
+  it('joins habits whose names differ only in ß and ss, or in the Greek final sigma (D67, user 2026-12-24)', () => {
+    const out = run({ habits: [habit('a', 'Straße', 1), habit('b', 'STRASSE', 2), habit('c', 'οδος', 3), habit('d', 'ΟΔΟΣ', 4)] })
+    expect(out.joined).toBe(2)
+    expect(out.habits.filter((h) => h.deleted_at).map((h) => h.id).sort()).toEqual(['b', 'd'])
+  })
   it('keeps the oldest habit and soft-deletes the other, whatever the case or end spaces', () => {
     const out = run({ habits: [habit('a', 'Walk', 1), habit('b', ' WALK ', 2)] })
     expect(out.joined).toBe(1)

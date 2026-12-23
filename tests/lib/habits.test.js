@@ -85,6 +85,9 @@ describe('datesProblem', () => {
 // D67 (user, 2026-12-13, replacing the exact-match part of D58): two live habits cannot share a name, ignoring capitals and
 // spaces at the ends, so "Gym", "gym" and "GYM " are the same name while "Gym2" is different.
 describe('hasHabitName', () => {
+  it('treats ß and ss as one name when saving (D67, user 2026-12-24)', () => {
+    expect(hasHabitName([{ id: 'a', name: 'Straße', deleted_at: null }], 'STRASSE')).toBe(true)
+  })
   const habits = [
     { id: 'a', name: 'Gym', deleted_at: null },
     { id: 'b', name: 'Read', deleted_at: '2026-12-01T00:00:00.000Z' },
