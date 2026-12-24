@@ -481,3 +481,22 @@ test('Restore a Copy says another tab is saving while another tab holds the back
   await expect(page.getByRole('status')).toHaveText('Another Tessora tab is saving. Try again in a moment.')
 })
 
+// D74 (user, 2026-12-24): the own-id check rests on a real browser listing every lock of one tab under one id, and another tab under a different one.
+test('a real browser lists the locks of one tab under one client id and another tab under another (D74)', async ({ context, page }) => {
+  await page.goto('./')
+  const idOf = (tab, name) =>
+    tab.evaluate(
+      (lockName) => navigator.locks.request(lockName, async () => (await navigator.locks.query()).held.find((lock) => lock.name === lockName)?.clientId ?? null),
+      name
+    )
+  const first = await idOf(page, 'probe-one')
+  const second = await idOf(page, 'tessora-backup')
+  expect(first).toBeTruthy()
+  expect(second).toBe(first)
+  const other = await context.newPage()
+  await other.goto('./')
+  const theirs = await idOf(other, 'probe-one')
+  expect(theirs).toBeTruthy()
+  expect(theirs).not.toBe(first)
+})
+

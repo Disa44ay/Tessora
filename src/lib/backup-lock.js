@@ -24,6 +24,19 @@ export const underBackupLock = (action) => {
   return locks ? locks.request(NAME, holding(action)) : action()
 }
 
+// This tab's own id in the lock lookup, found once by holding a lock nobody else asks for. null when the browser does not say.
+let ownId
+const ownClientId = async (locks) => {
+  if (ownId !== undefined) return ownId
+  const probe = `${NAME}-probe-${Math.random().toString(36).slice(2)}`
+  try {
+    ownId = await locks.request(probe, async () => (await locks.query()).held.find((lock) => lock.name === probe)?.clientId ?? null)
+  } catch {
+    ownId = null
+  }
+  return ownId
+}
+
 // For a tap that should not sit waiting: when another tab holds the lock the answer is BUSY (D74). Nothing waits for a lock that
 // is only asked for, because behind a stuck tab that wait would never end. This tab's own work that holds it is waited for,
 // then looked at again. No browser locks (answer 2): the action just runs, silently.
@@ -37,7 +50,13 @@ export const underBackupLockOrBusy = async (action) => {
     }
     const held = (await locks.query?.())?.held ?? []
     if (ownHolds.size) continue // this tab's own queued save was granted during the lookup, so the answer may be about it
-    if (held.some((lock) => lock.name === NAME)) return BUSY // none of this tab's work runs, so it is another tab's
+    const lock = held.find((one) => one.name === NAME)
+    if (lock && (!lock.clientId || lock.clientId !== (await ownClientId(locks)))) return BUSY // none of this tab's work runs, so it is another tab's
+    if (lock) {
+      denied++ // listed under this tab's own id before its bookkeeping caught up: look again shortly, and give up with busy after the same tries
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      continue
+    }
     const out = await locks.request(NAME, { ifAvailable: true }, (lock) => (lock ? holding(action)() : DENIED))
     if (out !== DENIED) return out
     denied++ // nothing is held yet but a request is ahead: a grant is on its way, so look again shortly
