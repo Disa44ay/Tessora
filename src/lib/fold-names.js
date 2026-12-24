@@ -6,7 +6,7 @@ import { nameKey } from './names.js'
 // The oldest item is kept (equal creation time: the smaller id), so every device keeps the same one.
 const older = (a, b) => (a.created_at !== b.created_at ? (a.created_at < b.created_at ? -1 : 1) : a.id < b.id ? -1 : 1)
 // D39: the newest update wins; equal updates fall back to the later creation.
-const newer = (a, b) => (a.updated_at !== b.updated_at ? a.updated_at > b.updated_at : a.created_at > b.created_at)
+export const newer = (a, b) => (a.updated_at !== b.updated_at ? a.updated_at > b.updated_at : a.created_at > b.created_at)
 
 function groups(rows, keyOf) {
   const map = new Map()

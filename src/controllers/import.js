@@ -1,6 +1,6 @@
 import { ImportError, parseBackup, spaceError, validateFile } from '../lib/validate.js'
 import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
-import { foldSameNames } from '../lib/fold-names.js'
+import { foldSameNames, newer } from '../lib/fold-names.js'
 import { combineDates } from '../lib/habits.js'
 import { migrate } from '../models/migrate.js'
 import { db, USER_TABLES } from '../models/schema.js'
@@ -21,6 +21,7 @@ async function mergeTable(name, incoming, counts, recover = false) {
   const ids = new Map(local.map((r) => [r.id, r.created_at]))
   const puts = new Map()
   const drops = []
+  const replaced = new Map() // old id -> { to: id that took its place, fromDeleted }, for habits (ticks follow)
   for (const incomingRow of incoming) {
     let row = incomingRow
     const old = byTime.get(row.created_at)
@@ -42,7 +43,10 @@ async function mergeTable(name, incoming, counts, recover = false) {
         widened = true
       }
     }
+    // The device's habit won with widened dates: the file's habit never lands, so its ticks follow the one the device keeps.
+    if (name === 'habits' && old && widened && row.id === old.id && incomingRow.id !== old.id) replaced.set(incomingRow.id, { to: old.id, fromDeleted: false })
     if (old && !widened && row.updated_at <= old.updated_at) {
+      if (name === 'habits' && old.id !== row.id) replaced.set(row.id, { to: old.id, fromDeleted: row.deleted_at !== null }) // the device keeps its habit, so the file's ticks for the other id follow it
       counts.unchanged++
       continue
     }
@@ -51,6 +55,7 @@ async function mergeTable(name, incoming, counts, recover = false) {
     else if (gone) counts[old.deleted_at === null ? 'removed' : 'unchanged']++
     else counts.updated++
     if (old && old.id !== row.id) {
+      replaced.set(old.id, { to: row.id, fromDeleted: old.deleted_at !== null })
       drops.push(old.id)
       puts.delete(old.id)
     }
@@ -59,6 +64,52 @@ async function mergeTable(name, incoming, counts, recover = false) {
   }
   await db[name].bulkDelete(drops)
   await db[name].bulkPut([...puts.values()])
+  return replaced
+}
+
+// Answer 6 (user, 2026-12-24): a habit replaced by another with the same creation time passes its ticks to the one kept.
+// For a day both have a live tick on, the newer tick stays (D39) and the other is soft deleted, so a day keeps one live tick.
+async function moveTicks(replaced) {
+  const now = new Date().toISOString()
+  const stamp = (row) => (now > row.updated_at ? now : new Date(Date.parse(row.updated_at) + 1).toISOString())
+  const edited = new Map() // a moved tick's edit time before it was stamped, so the next tick of that day is compared fairly
+  const liveByHabit = new Map() // the live tick of each kept habit by day, shared by every habit that moves onto it
+  const liveOf = async (habitId) => {
+    if (!liveByHabit.has(habitId)) {
+      const rows = (await db.habit_logs.where('habit_id').equals(habitId).toArray()).filter((l) => l.deleted_at === null)
+      liveByHabit.set(habitId, new Map(rows.map((l) => [l.date, l])))
+    }
+    return liveByHabit.get(habitId)
+  }
+  for (const [from, { to, fromDeleted }] of replaced) {
+    const mine = await db.habit_logs.where('habit_id').equals(from).toArray()
+    if (!mine.length) continue
+    // Answers 2 and 3 (user, 2026-12-24): ticks that move to or from a deleted habit stay deleted, so a deleted habit shows none.
+    const stopped = fromDeleted || (await db.habits.get(to))?.deleted_at !== null
+    const live = await liveOf(to)
+    const puts = new Map()
+    for (const tick of mine) {
+      const moved = { ...tick, habit_id: to, updated_at: stamp(tick) }
+      if (tick.deleted_at !== null || stopped) {
+        puts.set(tick.id, { ...moved, deleted_at: tick.deleted_at ?? moved.updated_at })
+        continue
+      }
+      const other = live.get(tick.date)
+      if (other && !newer(tick, edited.get(other.id) ?? other)) {
+        const gone = stamp(tick)
+        puts.set(tick.id, { ...moved, updated_at: gone, deleted_at: gone })
+      } else {
+        if (other) {
+          const gone = stamp(other)
+          puts.set(other.id, { ...other, updated_at: gone, deleted_at: gone })
+        }
+        puts.set(tick.id, moved)
+        edited.set(tick.id, tick)
+        live.set(tick.date, moved)
+      }
+    }
+    await db.habit_logs.bulkPut([...puts.values()])
+  }
 }
 
 // D67: joins live habits and custom categories whose names match, after the rows are merged. Returns how many items it removed.
@@ -145,7 +196,12 @@ export async function mergeFile(file, { recover = false } = {}) {
     return await db.transaction('rw', [...tables, db.meta], async () => {
       const counts = { added: 0, updated: 0, removed: 0, unchanged: 0, ...(recover && { clashed: 0, clashedLive: 0 }) }
       const before = await liveHabitDates()
-      for (const name of USER_TABLES) await mergeTable(name, file.data[name], counts, recover)
+      let replaced = new Map()
+      for (const name of USER_TABLES) {
+        const out = await mergeTable(name, file.data[name], counts, recover)
+        if (name === 'habits') replaced = out
+      }
+      await moveTicks(replaced)
       const joined = await joinSameNames()
       await markBackupPending()
       return { ...counts, joined, datesChanged: changedDates(before, await liveHabitDates()), settingsKept: await mergeSettings(file.settings) }
