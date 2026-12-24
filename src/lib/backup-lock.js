@@ -36,6 +36,7 @@ export const underBackupLockOrBusy = async (action) => {
       continue
     }
     const held = (await locks.query?.())?.held ?? []
+    if (ownHolds.size) continue // this tab's own queued save was granted during the lookup, so the answer may be about it
     if (held.some((lock) => lock.name === NAME)) return BUSY // none of this tab's work runs, so it is another tab's
     const out = await locks.request(NAME, { ifAvailable: true }, (lock) => (lock ? holding(action)() : DENIED))
     if (out !== DENIED) return out

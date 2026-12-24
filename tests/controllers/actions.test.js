@@ -208,6 +208,26 @@ describe('restoreFromSnapshot', () => {
     release()
     await other
   })
+  it('does not mistake this tab’s own queued save for another tab when the lock moves on during the lookup (D74)', async () => {
+    await add('notes', { body: 'then' })
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    await add('notes', { body: 'later' })
+    vi.stubGlobal('navigator', { locks: fakeLocks({ waitLimit: 5000, slowQuery: true }) })
+    let openA
+    let openB
+    const first = underBackupLock(() => new Promise((r) => (openA = r))) // this tab's save, holding
+    const second = underBackupLock(() => new Promise((r) => (openB = r))) // this tab's next save, queued
+    await new Promise((r) => setTimeout(r, 0))
+    const tap = restoreFromSnapshot('2026-12-08')
+    await new Promise((r) => setTimeout(r, 5))
+    openA() // the lock passes to the queued save while the tap looks it up
+    await first
+    await new Promise((r) => setTimeout(r, 20))
+    openB()
+    await second
+    expect(await tap).toMatchObject({ status: 'restored' })
+    expect(bodies(await list('notes'))).toEqual(['then'])
+  })
   it('says when there is no copy for that day', async () => {
     expect(await restoreFromSnapshot('2020-01-01')).toEqual({ status: 'no_snapshot', message: 'There is no copy for that day.' })
   })
