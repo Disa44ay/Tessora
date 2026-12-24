@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chooseFolder, reconnectFolder, recoverFromFolder, startAutoBackup, syncFolder } from '../../src/controllers/folder.js'
+import { chooseFolder, reconnectFolder, recoverFromFolder, startAutoBackup, syncFolder, syncFolderOrFailed } from '../../src/controllers/folder.js'
 import { SAVE_FAILED } from '../../src/controllers/export.js'
 import { importFile } from '../../src/controllers/import.js'
 import { restoreSnapshot, takeSnapshot } from '../../src/controllers/snapshot.js'
@@ -441,6 +441,19 @@ describe('startAutoBackup', () => {
     await add('notes', { body: 'x' })
     await until(() => expect(results).toEqual([expect.objectContaining({ status: 'failed', message: SAVE_FAILED })]))
     stop()
+  })
+
+  // D42 (user, 2026-12-24): the sync made when the app opens gives the same message.
+  it('gives the failed-save result for the sync at app start when the browser rejects the lock request', async () => {
+    await connect()
+    vi.stubGlobal('navigator', { locks: { request: () => Promise.reject(new Error('document not fully active')) } })
+    expect(await syncFolderOrFailed()).toMatchObject({ status: 'failed', message: SAVE_FAILED })
+  })
+
+  it('gives the sync result itself when nothing goes wrong', async () => {
+    await connect()
+    await add('notes', { body: 'x' })
+    expect(await syncFolderOrFailed()).toMatchObject({ status: 'saved' })
   })
 
   it('shows the failed-save message when the app is left and the browser rejects the lock request', async () => {

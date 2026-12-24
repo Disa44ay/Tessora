@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { useRegisterSW } from 'virtual:pwa-register/preact'
 import { exportBackup } from './controllers/actions.js'
-import { startAutoBackup, syncFolder } from './controllers/folder.js'
+import { startAutoBackup, syncFolderOrFailed } from './controllers/folder.js'
 import { joinExisting } from './controllers/import.js'
 import { snapshotOnOpen } from './controllers/snapshot.js'
 import { BackupBanner } from './components/BackupBanner.jsx'
@@ -69,7 +69,7 @@ export function App() {
         const text = [joinedText(joined), datesText(datesChanged)].filter(Boolean).join(' ')
         if (text) setMessage(text)
       })
-      .then(() => syncFolder())
+      .then(() => syncFolderOrFailed())
       .then(onFolderResult)
       .catch(() => {}) // a blocked database is already explained by the storage warning
     return startAutoBackup({ onResult: onFolderResult })

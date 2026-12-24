@@ -256,13 +256,15 @@ export async function reconnectFolder(now = new Date()) {
   return syncFolder(now)
 }
 
+// shortcut: any failure before the sync's own handling (such as a rejected lock request) gets the failed-save message; split the cases if they need different wording
+export const syncFolderOrFailed = () => syncFolder().catch(() => result('failed', SAVE_FAILED))
+
 // Writes 2 seconds after the last change, and at once when the app is left. Returns a stop function.
 export function startAutoBackup({ delay = 2000, onResult = () => {} } = {}) {
   let timer
   const run = async () => {
     clearTimeout(timer)
-    // shortcut: any failure before the sync's own handling (such as a rejected lock request) gets the failed-save message; split the cases if they need different wording
-    onResult(await syncFolder().catch(() => result('failed', SAVE_FAILED)))
+    onResult(await syncFolderOrFailed())
   }
   const watch = liveQuery(() => db.meta.get('backup_pending')).subscribe((row) => {
     clearTimeout(timer)
