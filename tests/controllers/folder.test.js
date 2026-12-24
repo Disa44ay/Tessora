@@ -430,6 +430,31 @@ describe('startAutoBackup', () => {
     await until(() => expect(folder.json().data.notes).toHaveLength(3))
     stopSlow()
   })
+
+  // D42 (user, 2026-12-24): a browser that rejects the lock request still gives the user the failed-save message.
+  it('shows the failed-save message when the browser rejects the lock request', async () => {
+    await connect()
+    vi.stubGlobal('navigator', { locks: { request: () => Promise.reject(new Error('document not fully active')) } })
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener: () => {}, removeEventListener: () => {} })
+    const results = []
+    const stop = startAutoBackup({ delay: 10, onResult: (r) => results.push(r) })
+    await add('notes', { body: 'x' })
+    await until(() => expect(results).toEqual([expect.objectContaining({ status: 'failed', message: SAVE_FAILED })]))
+    stop()
+  })
+
+  it('shows the failed-save message when the app is left and the browser rejects the lock request', async () => {
+    await connect()
+    vi.stubGlobal('navigator', { locks: { request: () => Promise.reject(new Error('document not fully active')) } })
+    const listeners = {}
+    vi.stubGlobal('document', { visibilityState: 'hidden', addEventListener: (t, f) => (listeners[t] = f), removeEventListener: () => {} })
+    const results = []
+    const stop = startAutoBackup({ delay: 60000, onResult: (r) => results.push(r) })
+    await add('notes', { body: 'x' })
+    listeners.visibilitychange()
+    await until(() => expect(results).toEqual([expect.objectContaining({ status: 'failed', message: SAVE_FAILED })]))
+    stop()
+  })
 })
 
 // D70 (user, 2026-12-13): when the folder file changes a habit's dates, the saved message says so.

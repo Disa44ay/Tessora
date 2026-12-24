@@ -261,7 +261,8 @@ export function startAutoBackup({ delay = 2000, onResult = () => {} } = {}) {
   let timer
   const run = async () => {
     clearTimeout(timer)
-    onResult(await syncFolder())
+    // shortcut: any failure before the sync's own handling (such as a rejected lock request) gets the failed-save message; split the cases if they need different wording
+    onResult(await syncFolder().catch(() => result('failed', SAVE_FAILED)))
   }
   const watch = liveQuery(() => db.meta.get('backup_pending')).subscribe((row) => {
     clearTimeout(timer)
