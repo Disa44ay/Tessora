@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie'
-import { underBackupLock as underLock } from '../lib/backup-lock.js'
+import { BUSY, BUSY_MESSAGE, underBackupLock as underLock, underBackupLockOrBusy } from '../lib/backup-lock.js'
 import { localDate } from '../lib/date.js'
 import { datesText } from '../lib/messages.js'
 import { buildProblemsReport, spaceError, validateFile } from '../lib/validate.js'
@@ -19,7 +19,11 @@ const DAMAGED_MESSAGE = {
   older_kept: 'The newest backup file is damaged and cannot be restored. An earlier copy was kept.',
   no_copy: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.',
 }
+// Answer 1 (user, 2026-12-24): wording proposed first and approved. Said when a damaged file was kept aside and the file was good again before the write.
+const KEPT_DAMAGED_MESSAGE = 'Backup saved. A damaged backup file was kept as tessora-backup-damaged.json.'
 const PROBLEMS = 'tessora-backup-problems.json'
+// Answer 5 (user, 2026-12-24): when the app's own data fails its check, that report has its own name, so the report of a kept damaged file stays.
+const APP_PROBLEMS = 'tessora-backup-app-problems.json'
 // A file that cannot be used as it is: kept aside, then replaced. newer_version and not_backup are never overwritten.
 const DAMAGED = ['empty', 'unreadable', 'invalid_entry']
 
@@ -36,9 +40,10 @@ export async function chooseFolder() {
     throw e
   }
   // The picker needs the tap that opened it, so the lock is taken only now, for the writes (Q5, user 2026-12-24).
-  return underLock(async () => {
+  const chosen = await underBackupLockOrBusy(async () => {
     const before = await getMeta('storage_folder')
-    if (before && (await before.isSameEntry?.(handle).catch(() => false))) {
+    // A check that throws counts as a different folder, as one that rejects does.
+    if (before && (await Promise.resolve().then(() => before.isSameEntry?.(handle)).catch(() => false))) {
       // D57: the same folder again changes nothing, so the earlier copy it holds is kept (user, 2026-12-24).
       await setMeta('storage_folder', handle) // the new handle carries the permission just granted
       await markBackupPending()
@@ -47,10 +52,12 @@ export async function chooseFolder() {
     await setMeta('storage_folder', handle)
     await setMeta('backup_written_at', null) // so whatever is already there is read before anything is written
     await setMeta('backup_day', null)
+    await setMeta('backup_written_print', null) // the new folder's file is read, even when it equals what was last written elsewhere (D73)
     await setMeta('damaged_recoverable', null) // the offer belonged to the old folder (D72)
     await markBackupPending()
     return result('chosen')
   })
+  return chosen === BUSY ? result('busy', BUSY_MESSAGE) : chosen // the folder just picked is dropped; the user taps again
 }
 
 async function readFile(folder, name) {
@@ -94,8 +101,8 @@ async function mergeNewestOther(folder) {
 }
 
 // The report is for the user to read or send to the developer. The newer one replaces the older.
-async function writeReport(folder, error, fileName, now) {
-  await writeFile(folder, PROBLEMS, JSON.stringify(buildProblemsReport(error, fileName, now), null, 2))
+async function writeReport(folder, error, fileName, now, to = PROBLEMS) {
+  await writeFile(folder, to, JSON.stringify(buildProblemsReport(error, fileName, now), null, 2))
 }
 
 // Reads the folder if it changed outside the app. Returns { damaged, imported, recoverable }: damaged is false, or when the current file was damaged,
@@ -132,14 +139,19 @@ async function mergeOutsideChanges(folder, now) {
 async function sync(now) {
   const folder = await getMeta('storage_folder')
   if (!folder) return result('no_folder')
+  let damaged, imported, recoverable, missing, keepOffer, seen
+  let sawDamage = false // a damaged file was found in this sync, even if the retry then read a good one; it changes the message only
+  // Every failed exit tells what the earlier merge in this sync produced: changed habit dates (D70) and a damaged file that can be restored (D72).
+  const failed = () => ({ ...result('failed', [SAVE_FAILED, datesText(imported?.datesChanged)].filter(Boolean).join(' ')), ...(recoverable && { recoverable: true }) })
   try {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
-    let { damaged, imported, recoverable, missing, keepOffer, seen } = await mergeOutsideChanges(folder, now)
+    ;({ damaged, imported, recoverable, missing, keepOffer, seen } = await mergeOutsideChanges(folder, now))
     // D72: Settings offers "Restore Readable Entries" until the user restores. A newer damaged file replaces the kept one, so the offer follows it.
     const noteDamage = async () => {
       if (damaged && !keepOffer) await setMeta('damaged_recoverable', recoverable ? true : null)
     }
     await noteDamage()
+    sawDamage = Boolean(damaged)
     const pending = await getMeta('backup_pending')
     if (!pending && !damaged && !missing) return result('nothing') // D52: a damaged current file always gets a good backup written
 
@@ -152,41 +164,48 @@ async function sync(now) {
         validateFile(data)
       } catch (e) {
         if (e.name !== 'ImportError') throw e
-        await writeReport(folder, e, 'app data', now) // the folder file stays as it is and the backup stays pending
-        return result('failed', SAVE_FAILED)
+        await writeReport(folder, e, 'app data', now, APP_PROBLEMS) // the folder file stays as it is and the backup stays pending
+        return failed()
       }
       text = JSON.stringify(data)
       const latest = await readFile(folder, CURRENT)
       if ((latest ? await printOf(await latest.text()) : null) === seen) break
-      if (attempt === 2) return result('failed', SAVE_FAILED) // the file keeps changing; the backup stays pending and the next sync tries again
+      if (attempt === 2) return failed() // the file keeps changing; the backup stays pending and the next sync tries again
       const again = await mergeOutsideChanges(folder, now)
       seen = again.seen
-      if (again.damaged) ({ damaged, recoverable, keepOffer } = again) // the file turned damaged meanwhile: kept aside, never copied to the earlier file (D52)
-      await noteDamage()
+      if (again.damaged) {
+        ;({ damaged, recoverable, keepOffer } = again) // the file turned damaged meanwhile: kept aside, never copied to the earlier file (D52)
+        sawDamage = true
+      } else damaged = false // it turned good again: it can become the earlier copy, and only the message differs; a kept damaged file and its offer stay
       if (again.imported) imported = { ...again.imported, datesChanged: [...(imported?.datesChanged ?? []), ...again.imported.datesChanged] }
+      await noteDamage()
     }
     // Before the first write of a day, the file as it stands becomes the earlier copy. A damaged one is not kept.
     const today = localDate(now)
     const old = (await getMeta('backup_day')) !== today && !damaged && (await readFile(folder, CURRENT))
     if (old) await writeFile(folder, PREVIOUS, await old.text())
     const handle = await writeFile(folder, CURRENT, text)
-    const written = await handle.getFile()
-    await setMeta('backup_written_at', written.lastModified)
-    await setMeta('backup_written_print', await printOf(await written.text()))
+    await setMeta('backup_written_at', (await handle.getFile()).lastModified)
+    await setMeta('backup_written_print', await printOf(text)) // of the bytes written: a file that replaces them right after is merged at the next sync (D73)
     await setMeta('backup_day', today)
+    // Answer 4 (user, 2026-12-24): the report of the app's own data failing its check is removed once a save works. A failed cleanup is not a failed save.
+    await Promise.resolve().then(() => folder.removeEntry(APP_PROBLEMS)).catch(() => {})
 
     await db.transaction('rw', db.meta, async () => {
       if ((await getMeta('backup_pending')) === pending) await setMeta('backup_pending', null)
     })
     // D70: when the file that was read changed a habit's dates, the message says so after the usual text.
-    const message = [DAMAGED_MESSAGE[damaged] ?? 'Backup saved.', datesText(imported?.datesChanged)].filter(Boolean).join(' ')
+    const message = [DAMAGED_MESSAGE[damaged] ?? (sawDamage ? KEPT_DAMAGED_MESSAGE : 'Backup saved.'), datesText(imported?.datesChanged)].filter(Boolean).join(' ')
     return { ...result(damaged === 'no_copy' || damaged === 'older_kept' ? 'damaged' : 'saved', message), ...(recoverable && { recoverable: true }) }
   } catch (e) {
     if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
     const known = spaceError(e)
-    if (known.reason === 'no_space') return result('no_space', known.message)
-    if (e.name === 'ImportError') return result('blocked', e.message)
-    return result('failed', SAVE_FAILED)
+    // Every exit that follows a merge tells the changed habit dates (D70) and offers the restore of a kept damaged file (D72).
+    const tail = datesText(imported?.datesChanged)
+    const kept = recoverable ? { recoverable: true } : {}
+    if (known.reason === 'no_space') return { ...result('no_space', [known.message, tail].filter(Boolean).join(' ')), ...kept }
+    if (e.name === 'ImportError') return { ...result('blocked', [e.message, tail].filter(Boolean).join(' ')), ...kept }
+    return failed()
   }
 }
 
@@ -219,7 +238,10 @@ async function recover(now) {
   }
 }
 
-export const recoverFromFolder = (now = new Date()) => underLock(() => recover(now))
+export const recoverFromFolder = async (now = new Date()) => {
+  const out = await underBackupLockOrBusy(() => recover(now))
+  return out === BUSY ? result('busy', BUSY_MESSAGE) : out
+}
 
 // Called at app start and after changes. One tab at a time.
 export function syncFolder(now = new Date()) {

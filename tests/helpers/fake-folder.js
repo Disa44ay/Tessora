@@ -27,6 +27,7 @@ export function fakeFolder() {
       }
     },
     async removeEntry(name) {
+      if (!files.has(name)) throw notFound() // like the real API
       files.delete(name)
     },
     async *values() {

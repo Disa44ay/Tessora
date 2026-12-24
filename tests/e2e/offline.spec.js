@@ -466,3 +466,18 @@ test('Settings: restoring when the folder permission has lapsed shows Reconnect 
   await expect(page.getByRole('status')).toHaveText('Reconnect the folder to keep saving backups.')
   await expect(page.getByRole('button', { name: 'Reconnect Folder' })).toBeVisible()
 })
+
+// D74 (user, 2026-12-24): a real browser answers an ifAvailable lock request with null when another tab holds the lock.
+test('Restore a Copy says another tab is saving while another tab holds the backup lock (D74)', async ({ context, page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const other = await context.newPage()
+  await other.goto('./')
+  // Held until this tab closes; resolves once the lock is granted. The app's own automatic save may still be queued behind it, which must not matter.
+  await other.evaluate(() => new Promise((granted) => navigator.locks.request('tessora-backup', () => (granted(), new Promise(() => {})))))
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
+  await expect(page.getByRole('status')).toHaveText('Another Tessora tab is saving. Try again in a moment.')
+})
+

@@ -65,6 +65,7 @@ export const restoreFromSnapshot = safely(async (id) => {
     return { status: 'restored', message: `Restored the copy from ${id}.` }
   } catch (e) {
     if (e.reason === 'no_snapshot') return { status: 'no_snapshot', message: 'There is no copy for that day.' }
+    if (e.reason === 'busy') return { status: 'busy', message: e.message }
     if (!e.reason) throw e
     return { status: 'rejected', message: e.message }
   }

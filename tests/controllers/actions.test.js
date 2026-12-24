@@ -1,5 +1,8 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { underBackupLock } from '../../src/lib/backup-lock.js'
+import { fakeLocks } from '../helpers/locks.js'
+import { syncFolder } from '../../src/controllers/folder.js'
 import { exportBackup, reconnect, restoreFromSnapshot, startFromFile, startFromFolder } from '../../src/controllers/actions.js'
 import { exportAll } from '../../src/controllers/export.js'
 import { takeSnapshot } from '../../src/controllers/snapshot.js'
@@ -143,6 +146,67 @@ describe('restoreFromSnapshot', () => {
     await add('notes', { body: 'later' })
     expect(await restoreFromSnapshot('2026-12-08')).toEqual({ status: 'restored', message: 'Restored the copy from 2026-12-08.' })
     expect(bodies(await list('notes'))).toEqual(['then'])
+  })
+  it('says another tab is saving instead of waiting (answer 1, 2026-12-24)', async () => {
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    vi.stubGlobal('navigator', { locks: { request: async (_name, _options, run) => run(null) } })
+    expect(await restoreFromSnapshot('2026-12-08')).toEqual({ status: 'busy', message: 'Another Tessora tab is saving. Try again in a moment.' })
+  })
+  it('waits for this tab’s own save that was just asked for, and does not say busy (D74)', async () => {
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    vi.stubGlobal('navigator', { locks: fakeLocks() })
+    const saving = syncFolder() // asked, not granted yet
+    expect(await restoreFromSnapshot('2026-12-08')).toMatchObject({ status: 'restored' })
+    await saving
+  })
+  it('says busy at once when another tab holds the lock and this tab’s own save is queued behind it (D74)', async () => {
+    await add('notes', { body: 'kept' })
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    const locks = fakeLocks({ waitLimit: 5000 })
+    vi.stubGlobal('navigator', { locks })
+    let release
+    const other = locks.request('tessora-backup', () => new Promise((r) => (release = r)))
+    await new Promise((r) => setTimeout(r, 0))
+    const saving = syncFolder() // queued behind the other tab
+    const out = await Promise.race([restoreFromSnapshot('2026-12-08'), new Promise((r) => setTimeout(() => r('hung'), 1000))])
+    expect(out).toMatchObject({ status: 'busy' })
+    release()
+    await other
+    await saving
+  })
+  it('a second tap while another tab holds the lock is busy too, and nothing is restored after it lets go (D74)', async () => {
+    await add('notes', { body: 'then' })
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    await add('notes', { body: 'later' })
+    const locks = fakeLocks({ waitLimit: 5000 })
+    vi.stubGlobal('navigator', { locks })
+    let release
+    const other = locks.request('tessora-backup', () => new Promise((r) => (release = r)))
+    await new Promise((r) => setTimeout(r, 0))
+    const taps = await Promise.all([restoreFromSnapshot('2026-12-08'), restoreFromSnapshot('2026-12-08')])
+    expect(taps.map((t) => t.status)).toEqual(['busy', 'busy'])
+    release()
+    await other
+    await new Promise((r) => setTimeout(r, 50))
+    expect(bodies(await list('notes'))).toEqual(['later', 'then'])
+  })
+  it('after this tab’s own save ends and another tab has taken the lock, a tap is busy and does not hang (D74)', async () => {
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    const locks = fakeLocks({ waitLimit: 5000 })
+    vi.stubGlobal('navigator', { locks })
+    let openOwn
+    const ownDone = new Promise((r) => (openOwn = r))
+    const own = underBackupLock(() => ownDone) // this tab's save, running
+    await new Promise((r) => setTimeout(r, 0))
+    let release
+    const other = locks.request('tessora-backup', () => new Promise((r) => (release = r))) // another tab queues behind it
+    const tap = restoreFromSnapshot('2026-12-08')
+    openOwn()
+    await own
+    const out = await Promise.race([tap, new Promise((r) => setTimeout(() => r('hung'), 1000))])
+    expect(out).toMatchObject({ status: 'busy' })
+    release()
+    await other
   })
   it('says when there is no copy for that day', async () => {
     expect(await restoreFromSnapshot('2020-01-01')).toEqual({ status: 'no_snapshot', message: 'There is no copy for that day.' })

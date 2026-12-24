@@ -1,12 +1,14 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chooseFolder, reconnectFolder, recoverFromFolder, startAutoBackup, syncFolder } from '../../src/controllers/folder.js'
+import { SAVE_FAILED } from '../../src/controllers/export.js'
 import { importFile } from '../../src/controllers/import.js'
 import { restoreSnapshot, takeSnapshot } from '../../src/controllers/snapshot.js'
 import { getMeta, setMeta } from '../../src/models/meta.js'
 import { add, list, softDelete, update } from '../../src/models/repo.js'
 import { db } from '../../src/models/schema.js'
 import { fakeFolder } from '../helpers/fake-folder.js'
+import { datesText } from '../../src/lib/messages.js'
 import { fakeLocks } from '../helpers/locks.js'
 
 // A real folder handle can be stored in IndexedDB; the stand-in below cannot, so it is held here instead.
@@ -172,7 +174,7 @@ describe('writing', () => {
   })
 
   it('takes turns between tabs when the browser has locks', async () => {
-    const request = vi.fn(async (_name, run) => run())
+    const request = vi.fn(async (_name, optionsOrRun, maybeRun) => (maybeRun ?? optionsOrRun)({}))
     vi.stubGlobal('navigator', { locks: { request } })
     await connect()
     expect(request).toHaveBeenCalledWith('tessora-backup', expect.any(Function))
@@ -192,23 +194,53 @@ describe('with browser locks', () => {
     const request = vi.spyOn(locks, 'request')
     await chooseFolder()
     expect(heldWhilePicking).toBe(false)
-    expect(request).toHaveBeenCalledWith('tessora-backup', expect.any(Function))
+    expect(request).toHaveBeenCalledWith('tessora-backup', { ifAvailable: true }, expect.any(Function))
   })
-  it('picks the folder while a sync is running, then waits its turn for the writes', async () => {
-    const locks = fakeLocks({ waitLimit: 2000 })
+  it('picks the folder while another tab is saving, then says so instead of waiting (answer 1, 2026-12-24)', async () => {
+    const locks = fakeLocks()
     vi.stubGlobal('navigator', { locks })
     vi.stubGlobal('showDirectoryPicker', async () => folder)
-    await chooseFolder()
     let release
-    const busy = locks.request('tessora-backup', () => new Promise((r) => (release = r)))
-    let done = false
-    const choosing = chooseFolder().then(() => (done = true))
-    await new Promise((r) => setTimeout(r, 30))
-    expect(done).toBe(false)
+    const other = locks.request('tessora-backup', () => new Promise((r) => (release = r))) // another tab: it did not go through this app's lock
+    expect(await chooseFolder()).toEqual({ status: 'busy', message: 'Another Tessora tab is saving. Try again in a moment.' })
+    expect(held.handle).toBeUndefined()
     release()
-    await busy
-    await choosing
-    expect(done).toBe(true)
+    await other
+  })
+  it('waits when it is this tab’s own save that holds the lock', async () => {
+    vi.stubGlobal('navigator', { locks: fakeLocks({ waitLimit: 3000 }) })
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    let open
+    const gate = new Promise((r) => (open = r))
+    const original = folder.getFileHandle
+    let gated = false
+    folder.getFileHandle = async (name, opts) => {
+      if (!gated && name === 'tessora-backup.json' && !opts?.create) {
+        gated = true
+        await gate
+      }
+      return original(name, opts)
+    }
+    const saving = syncFolder(day(9))
+    while (!gated) await new Promise((r) => setTimeout(r, 1)) // until the save is inside its read
+    let done = false
+    const choosing = chooseFolder().then((r) => ((done = true), r))
+    await new Promise((r) => setTimeout(r, 30)) // long enough for a wrong 'busy' to come back
+    expect(done).toBe(false)
+    open()
+    await saving
+    expect((await choosing).status).toBe('chosen')
+  })
+  it('Restore Readable Entries says another tab is saving instead of waiting', async () => {
+    const locks = fakeLocks()
+    vi.stubGlobal('navigator', { locks })
+    let release
+    const other = locks.request('tessora-backup', () => new Promise((r) => (release = r)))
+    await new Promise((r) => setTimeout(r, 0)) // let the other tab take its turn
+    expect(await recoverFromFolder(day(9))).toEqual({ status: 'busy', message: 'Another Tessora tab is saving. Try again in a moment.' })
+    release()
+    await other
   })
   it('never takes the lock again inside itself: sync, restore of the damaged file and reconnect all finish', async () => {
     vi.stubGlobal('navigator', { locks: fakeLocks() })
@@ -502,7 +534,8 @@ describe('the app checks its own file before writing', () => {
     await chooseFolder()
     expect(await syncFolder(day(8))).toEqual({ status: 'failed', message: 'The backup could not be saved. Your data in the app is safe.' })
     expect(folder.files.get('tessora-backup.json').text).toBe(before)
-    expect(folder.json('tessora-backup-problems.json')).toMatchObject({ file: 'app data', reason: 'invalid_entry' })
+    expect(folder.json('tessora-backup-app-problems.json')).toMatchObject({ file: 'app data', reason: 'invalid_entry' })
+    expect(folder.files.has('tessora-backup-problems.json')).toBe(false)
     expect(await getMeta('backup_pending')).toBeTruthy()
   })
 })
@@ -655,5 +688,193 @@ describe('goldfish review findings (D72)', () => {
   it('does not crash when a file disappears while the folder is being read', async () => {
     folder.ghosts = ['tessora-export-1.json']
     expect((await connect()).status).not.toBe('failed')
+  })
+})
+
+describe('goldfish review of the backup-folder code (D73)', () => {
+  it('fingerprints the bytes it wrote, so a file that replaces them right after is still merged next time', async () => {
+    const other = await backupWith('arrived late') // built first: it clears the app
+    await add('notes', { body: 'mine' })
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    const original = folder.getFileHandle
+    folder.getFileHandle = async (name, opts) => {
+      const handle = await original(name, opts)
+      if (name !== 'tessora-backup.json' || !opts?.create) return handle
+      return {
+        ...handle,
+        createWritable: async () => {
+          const out = await handle.createWritable()
+          return { write: out.write, close: async () => (await out.close(), folder.put(name, other)) } // another writer lands right after the write
+        },
+      }
+    }
+    expect((await syncFolder(day(8))).status).toBe('saved')
+    folder.getFileHandle = original
+    await syncFolder(day(9))
+    expect(bodies(await list('notes'))).toEqual(['arrived late', 'mine'])
+  })
+
+  it('shows no damage message when the file turned good again before the write, and keeps the daily earlier copy', async () => {
+    const good = await backupWith('from the good file')
+    await add('notes', { body: 'mine' })
+    await connect() // day 8
+    await add('notes', { body: 'mine too' })
+    folder.put('tessora-backup.json', '{half')
+    let reads = 0
+    const original = folder.getFileHandle
+    folder.getFileHandle = async (name, opts) => {
+      if (name === 'tessora-backup.json' && !opts?.create && ++reads === 2) folder.put(name, good)
+      return original(name, opts)
+    }
+    const out = await syncFolder(day(10))
+    expect(out).toMatchObject({ status: 'saved', message: 'Backup saved. A damaged backup file was kept as tessora-backup-damaged.json.' })
+    expect(folder.files.get(PREVIOUS)?.text).toBe(good)
+  })
+
+  it('forgets the last written fingerprint when a different folder is chosen, so its file is read', async () => {
+    await add('notes', { body: 'mine' })
+    await connect()
+    expect(await getMeta('backup_written_print')).toEqual(expect.any(String))
+    const second = fakeFolder()
+    vi.stubGlobal('showDirectoryPicker', async () => second)
+    await chooseFolder()
+    expect(await getMeta('backup_written_print')).toBeNull()
+  })
+
+  it('treats a same-folder check that throws on the spot as a different folder', async () => {
+    held.handle = {
+      isSameEntry: () => {
+        throw new Error('stale handle')
+      },
+    }
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    expect((await chooseFolder()).status).toBe('chosen')
+  })
+
+  it('leaves the report of a kept damaged file alone when the app’s own data fails later (answer 5)', async () => {
+    folder.put('tessora-backup.json', '{half')
+    await add('notes', { body: 'fine' })
+    await connect() // keeps the damaged file and writes tessora-backup-problems.json for it
+    const report = folder.files.get('tessora-backup-problems.json').text
+    await db.notes.put({ ...(await db.notes.toArray())[0], id: 'x', created_at: '2026-12-01T00:00:00.000Z', body: '' })
+    await add('notes', { body: 'again' })
+    expect((await syncFolder(day(9))).status).toBe('failed')
+    expect(folder.files.get('tessora-backup-problems.json').text).toBe(report)
+    expect(folder.json('tessora-backup-app-problems.json')).toMatchObject({ file: 'app data' })
+  })
+
+  it('never imports the app problems file as a backup', async () => {
+    folder.put('tessora-backup-app-problems.json', await backupWith('not a backup'))
+    await add('notes', { body: 'mine' })
+    await connect()
+    expect(bodies(await list('notes'))).toEqual(['mine'])
+  })
+
+  it('keeps the restore offer when the first read was restorable and the file turned good again before the write', async () => {
+    const good = await backupWith('from the good file')
+    const damaged = JSON.parse(await backupWith('one'))
+    damaged.data.notes.push({ ...damaged.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })
+    await add('notes', { body: 'mine' })
+    await connect() // day 8
+    folder.put('tessora-backup.json', JSON.stringify(damaged))
+    let reads = 0
+    const original = folder.getFileHandle
+    folder.getFileHandle = async (name, opts) => {
+      if (name === 'tessora-backup.json' && !opts?.create && ++reads === 2) folder.put(name, good)
+      return original(name, opts)
+    }
+    expect(await syncFolder(day(10))).toMatchObject({ status: 'saved', message: 'Backup saved. A damaged backup file was kept as tessora-backup-damaged.json.', recoverable: true })
+    expect(await getMeta('damaged_recoverable')).toBe(true)
+    expect(folder.files.has('tessora-backup-damaged.json')).toBe(true)
+    expect(folder.files.get(PREVIOUS)?.text).toBe(good)
+  })
+
+  it('after giving up on a file that keeps changing, tells that habit dates changed and keeps the restore flag', async () => {
+    await add('habits', { name: 'walk', start_date: '2026-01-01', end_date: '2026-06-30' })
+    await add('notes', { body: 'base' })
+    const base = JSON.parse(await backupWithout())
+    const variant = (k) => {
+      const v = JSON.parse(JSON.stringify(base))
+      v.data.habits[0].end_date = '2026-12-31'
+      v.data.habits[0].updated_at = '2999-01-01T00:00:00.000Z'
+      v.data.notes.push({ ...v.data.notes[0], id: `n${k}`, created_at: `2026-12-0${k}T08:00:00.000Z`, body: `v${k}` })
+      return JSON.stringify(v)
+    }
+    const damaged = JSON.parse(JSON.stringify(base))
+    damaged.data.notes.push({ ...damaged.data.notes[0], id: 'bad', created_at: '2026-12-07T08:00:00.000Z', body: 7 })
+    folder.put('tessora-backup.json', JSON.stringify(damaged))
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    let reads = 0
+    const original = folder.getFileHandle
+    folder.getFileHandle = async (name, opts) => {
+      if (name === 'tessora-backup.json' && !opts?.create && ++reads > 1) folder.put(name, variant(reads))
+      return original(name, opts)
+    }
+    const out = await syncFolder(day(8))
+    expect(out).toMatchObject({ status: 'failed', recoverable: true })
+    expect(out.message).toBe(`${SAVE_FAILED} ${datesText([{ name: 'walk', start_date: '2026-01-01', end_date: '2026-12-31' }])}`)
+    expect(await getMeta('backup_pending')).toBeTruthy()
+  })
+
+  it('the failed exit when its own data is invalid still offers the restore of a damaged file that was just kept (D72)', async () => {
+    const damaged = JSON.parse(await backupWith('one'))
+    damaged.data.notes.push({ ...damaged.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })
+    folder.put('tessora-backup.json', JSON.stringify(damaged))
+    await add('notes', { body: 'fine' })
+    await db.notes.put({ ...(await db.notes.toArray())[0], id: 'x', created_at: '2026-12-01T00:00:00.000Z', body: '' })
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    expect(await syncFolder(day(8))).toMatchObject({ status: 'failed', recoverable: true })
+  })
+
+  it('removes the app problems file after the next good save, and leaves the report of a kept damaged file alone (answer 4)', async () => {
+    folder.put('tessora-backup.json', '{half')
+    await add('notes', { body: 'fine' })
+    await connect() // keeps the damaged file and its report
+    const report = folder.files.get('tessora-backup-problems.json').text
+    const bad = await db.notes.put({ ...(await db.notes.toArray())[0], id: 'x', created_at: '2026-12-01T00:00:00.000Z', body: '' })
+    await add('notes', { body: 'again' })
+    expect((await syncFolder(day(9))).status).toBe('failed')
+    expect(folder.files.has('tessora-backup-app-problems.json')).toBe(true)
+    await db.notes.delete(bad) // the problem is fixed
+    await add('notes', { body: 'fixed' })
+    expect((await syncFolder(day(9))).status).toBe('saved')
+    expect(folder.files.has('tessora-backup-app-problems.json')).toBe(false)
+    expect(folder.files.get('tessora-backup-problems.json').text).toBe(report)
+  })
+
+  it('a good save with no app problems file to remove is still a good save', async () => {
+    await add('notes', { body: 'mine' })
+    expect((await connect()).status).toBe('saved')
+  })
+
+  it('a cleanup that throws on the spot after a good write is still a good save (answer 4)', async () => {
+    await add('notes', { body: 'mine' })
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    folder.removeEntry = () => {
+      throw new Error('no such call')
+    }
+    expect((await syncFolder(day(8))).status).toBe('saved')
+    expect(await getMeta('backup_pending')).toBeNull()
+    expect((await syncFolder(day(8))).status).toBe('nothing')
+  })
+
+  it('tells the changed habit dates and offers the restore on the out-of-space and blocked exits too (D70, D72)', async () => {
+    const damaged = JSON.parse(await backupWith('one'))
+    damaged.data.notes.push({ ...damaged.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })
+    folder.put('tessora-backup.json', JSON.stringify(damaged))
+    await add('notes', { body: 'mine' })
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    await chooseFolder()
+    const original = folder.getFileHandle
+    folder.getFileHandle = async (name, opts) => {
+      const handle = await original(name, opts)
+      if (name !== 'tessora-backup.json' || !opts?.create) return handle
+      return { ...handle, createWritable: async () => { throw Object.assign(new Error('q'), { name: 'QuotaExceededError' }) } }
+    }
+    expect(await syncFolder(day(8))).toMatchObject({ status: 'no_space', recoverable: true })
   })
 })

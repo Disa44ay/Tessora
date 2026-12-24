@@ -77,7 +77,7 @@ export function App() {
 
   // Every result of a folder action: remember whether permission is still missing, and show the message.
   const onFolderResult = (r) => {
-    setNeedsReconnect(r.status === 'needs_permission')
+    if (r.status !== 'busy') setNeedsReconnect(r.status === 'needs_permission') // a busy answer says nothing about the permission (D57)
     if (r.message) setMessage(r.message)
   }
 
