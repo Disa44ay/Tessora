@@ -64,28 +64,38 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
   return (
     <section>
       <h2>Settings</h2>
-      <CountryPicker current={country} onSaved={onSaved} show={show} />
-      <h3>Backup</h3>
-      <button onClick={exportNow}>Export</button>
-      <label>
-        Import File <input type="file" accept=".json,application/json" onChange={importFromPicker} />
-      </label>
-      {globalThis.showDirectoryPicker && <button onClick={chooseFolder}>Choose Folder</button>}
-      {recoverable && <button onClick={recoverNow}>{RECOVER_BUTTON}</button>}
-      <FolderPromptHint />
-      {needsReconnect && <ReconnectButton onResult={onReconnect} />}
-      <h4>Copies from the last 7 days</h4>
-      <ul>
-        {snapshots.map(({ id }) => (
-          <li key={id}>
-            {id} <button onClick={() => restore(id)}>Restore</button>
-          </li>
-        ))}
-      </ul>
-      <h3>Storage</h3>
-      <p>{storageLine(granted)}</p>
-      <h3>Usage</h3>
-      {usage && <p>{usageLine(usage, GATE_GOAL)}</p>}
+      <div className="grid2">
+        <CountryPicker current={country} onSaved={onSaved} show={show} />
+        <div className="card">
+          <h3>Backup</h3>
+          <div className="actions">
+            <button onClick={exportNow}>Export</button>
+            {globalThis.showDirectoryPicker && <button onClick={chooseFolder}>Choose Folder</button>}
+            {recoverable && <button onClick={recoverNow}>{RECOVER_BUTTON}</button>}
+            {needsReconnect && <ReconnectButton onResult={onReconnect} />}
+          </div>
+          <label>
+            Import File <input type="file" accept=".json,application/json" onChange={importFromPicker} />
+          </label>
+          <FolderPromptHint />
+        </div>
+        <div className="card">
+          <h3>Copies from the last 7 days</h3>
+          <ul>
+            {snapshots.map(({ id }) => (
+              <li key={id}>
+                {id} <button onClick={() => restore(id)}>Restore</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="card">
+          <h3>Storage</h3>
+          <p>{storageLine(granted)}</p>
+          <h3>Usage</h3>
+          {usage && <p>{usageLine(usage, GATE_GOAL)}</p>}
+        </div>
+      </div>
     </section>
   )
 }

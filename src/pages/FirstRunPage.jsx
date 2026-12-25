@@ -24,14 +24,14 @@ export function FirstRunPage({ onDone, show }) {
   }
 
   return (
-    <section>
+    <section className="welcome">
       <h2>Welcome</h2>
-      <button onClick={onDone}>New User</button>
+      <div className="actions">
+        <button onClick={onDone}>New User</button>
+        {canPickFolder && <button onClick={fromFolder}>Existing User</button>}
+      </div>
       {canPickFolder ? (
-        <>
-          <button onClick={fromFolder}>Existing User</button>
-          <FolderPromptHint />
-        </>
+        <FolderPromptHint />
       ) : (
         <label>
           Existing User: Choose Your Backup File <input type="file" accept=".json,application/json" onChange={fromFile} />

@@ -80,7 +80,9 @@ export function NotesPage({ show }) {
   return (
     <section>
       <h2>Notes</h2>
+      <div className="split">
       <NoteForm submitLabel="Add Note" onSubmit={add} />
+      <div>
       <label>
         Search <input type="search" value={query} onInput={(e) => setQuery(e.target.value)} />
       </label>
@@ -94,6 +96,8 @@ export function NotesPage({ show }) {
           </li>
         ))}
       </ul>
+      </div>
+      </div>
       {editing && (
         <EditDialog title="Edit note" show={show} onClose={() => setEditing(null)}>
           {(close) => <NoteForm key={editing.id} note={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={close} />}

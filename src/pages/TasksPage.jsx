@@ -80,6 +80,7 @@ export function TasksPage({ show }) {
   return (
     <section>
       <h2>To-dos</h2>
+      <div className="split">
       <TaskForm submitLabel="Add To-Do" onSubmit={add} />
       <ul>
         {tasks.map((task) => {
@@ -92,6 +93,7 @@ export function TasksPage({ show }) {
           )
         })}
       </ul>
+      </div>
       {editing && (
         <EditDialog title="Edit to-do" show={show} onClose={() => setEditing(null)}>
           {(close) => <TaskForm key={editing.id} task={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={close} />}

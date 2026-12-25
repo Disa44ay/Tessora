@@ -103,6 +103,8 @@ export function MoneyPage({ currency, show }) {
   return (
     <section>
       <h2>Money</h2>
+      <div className="split">
+      <div>
       <form onSubmit={(e) => e.preventDefault()}>
         <label>
           Amount ({currency}) <input inputMode="decimal" value={amount} onInput={(e) => setAmount(e.target.value)} />
@@ -138,7 +140,9 @@ export function MoneyPage({ currency, show }) {
         </select>
         <button type="submit">Add Category</button>
       </form>
-      <p>
+      </div>
+      <div>
+      <p className="month-switch">
         <button onClick={() => moveMonth(-1)}>Previous Month</button> {year}-{String(month).padStart(2, '0')}{' '}
         <button onClick={() => moveMonth(1)}>Next Month</button>
       </p>
@@ -156,6 +160,8 @@ export function MoneyPage({ currency, show }) {
           </li>
         ))}
       </ul>
+      </div>
+      </div>
       {editing && (
         <EditDialog title="Edit entry" show={show} onClose={() => setEditing(null)}>
           {(close) => <EditForm key={editing.id} entry={editing} custom={data.custom} onSave={(fields) => saveEdit(editing, fields)} onCancel={close} />}

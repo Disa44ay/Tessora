@@ -248,6 +248,21 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .month-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 @media (min-width: 900px) { .cards { grid-template-columns: repeat(4, 1fr); } }
 
+/* Two columns on wide screens: the form on the left, the list on the right. Settings uses two columns of cards. */
+.split, .grid2 { display: grid; gap: 24px; align-items: start; }
+.grid2 { gap: 16px; }
+.grid2 > .card, .grid2 > form { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.card label { margin-top: 8px; }
+@media (min-width: 900px) {
+  .split { grid-template-columns: minmax(300px, 380px) 1fr; }
+  .grid2 { grid-template-columns: 1fr 1fr; }
+}
+
+/* Welcome: the two ways in, in one calm card. */
+.welcome { max-width: 480px; margin: 48px auto 0; text-align: center; }
+.welcome .actions { justify-content: center; }
+
 /* Charts sit in cards. */
 canvas { max-width: 100%; }
 .chart { margin: 0 0 16px; padding: 12px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
