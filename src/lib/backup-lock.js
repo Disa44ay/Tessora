@@ -51,7 +51,10 @@ export const underBackupLockOrBusy = async (action) => {
     const held = (await locks.query?.())?.held ?? []
     if (ownHolds.size) continue // this tab's own queued save was granted during the lookup, so the answer may be about it
     const lock = held.find((one) => one.name === NAME)
-    if (lock && (!lock.clientId || lock.clientId !== (await ownClientId(locks)))) return BUSY // none of this tab's work runs, so it is another tab's
+    const probed = ownId !== undefined
+    const own = lock && lock.clientId ? await ownClientId(locks) : null
+    if (lock && !probed && own) continue // finding the id took time, so the lookup above may be stale: look again (the id is known now, so this happens once)
+    if (lock && (!lock.clientId || lock.clientId !== own)) return BUSY // none of this tab's work runs, so it is another tab's
     if (lock) {
       denied++ // listed under this tab's own id before its bookkeeping caught up: look again shortly, and give up with busy after the same tries
       await new Promise((resolve) => setTimeout(resolve, 10))

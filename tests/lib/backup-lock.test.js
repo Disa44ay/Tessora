@@ -68,3 +68,64 @@ describe('the lookup of who holds the backup lock', () => {
     expect(await underBackupLockOrBusy(vi.fn(async () => 'ran'))).toBe('ran') // nothing is known to be held, so the free-lock request runs the action
   })
 })
+
+// D74 (user, 2026-12-24): the first lookup of this tab's own id takes time, so the answer is looked up again afterwards.
+describe('the first lookup of this tab’s own id', () => {
+  const fresh = async () => {
+    vi.resetModules()
+    return import('../../src/lib/backup-lock.js')
+  }
+  // The lookup before the probe lists another tab's lock; the probe takes time; by the time it is done the lock has changed hands.
+  const slowProbe = (afterProbe) => {
+    let probed = false
+    let probeName
+    return {
+      query: async () => ({ held: probeName && !probed ? [{ name: probeName, clientId: 'tab-own' }] : probed ? afterProbe : [{ name: NAME, clientId: 'tab-other' }], pending: [] }),
+      request: async (name, optionsOrRun, maybeRun) => {
+        const run = maybeRun ?? optionsOrRun
+        if (!name.startsWith(`${NAME}-probe`)) return run(maybeRun ? {} : undefined)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        probeName = name
+        try {
+          return await run({ name })
+        } finally {
+          probed = true
+        }
+      },
+    }
+  }
+
+  it('does not answer busy from a lookup made before the probe when the other tab let go meanwhile', async () => {
+    const { underBackupLockOrBusy } = await fresh()
+    vi.stubGlobal('navigator', { locks: slowProbe([]) })
+    expect(await underBackupLockOrBusy(vi.fn(async () => 'ran'))).toBe('ran')
+  })
+
+  it('runs the action when this tab’s own queued save is granted while the id is being found', async () => {
+    const { underBackupLock, underBackupLockOrBusy } = await fresh()
+    const locks = slowProbe([])
+    const request = locks.request
+    // a lock that the tab itself asks for and holds for a while, started just as the probe begins
+    locks.request = async (name, optionsOrRun, maybeRun) => {
+      if (name.startsWith(`${NAME}-probe`)) underBackupLock(() => new Promise((resolve) => setTimeout(resolve, 30)))
+      return request(name, optionsOrRun, maybeRun)
+    }
+    vi.stubGlobal('navigator', { locks })
+    expect(await underBackupLockOrBusy(vi.fn(async () => 'ran'))).toBe('ran')
+  })
+
+  it('answers busy at once when finding its own id fails and the lock is listed with an id', async () => {
+    const { underBackupLockOrBusy, BUSY: busy } = await fresh()
+    const locks = {
+      query: async () => ({ held: [{ name: NAME, clientId: 'tab-other' }], pending: [] }),
+      request: async (name, optionsOrRun, maybeRun) => {
+        if (name.startsWith(`${NAME}-probe`)) throw new Error('document not fully active')
+        return (maybeRun ?? optionsOrRun)(maybeRun ? {} : undefined)
+      },
+    }
+    vi.stubGlobal('navigator', { locks })
+    const started = Date.now()
+    expect(await underBackupLockOrBusy(vi.fn(async () => 'ran'))).toBe(busy)
+    expect(Date.now() - started).toBeLessThan(300)
+  })
+})
