@@ -337,6 +337,48 @@ test('two habits that differ only in capitals are joined when the app opens, wit
   await expect(page.getByLabel(/^walk \d{4}-\d{2}-01$/)).toHaveCount(0)
 })
 
+// User, 2026-12-26: Edit opens a floating box (a modal dialog), not a form further down the page. Closing it with unsaved
+// changes asks "Discard changes?"; closing it with none does not.
+test('notes: Edit opens a floating box, an untouched close is silent, a changed close asks Discard changes?', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await page.getByLabel('Note', { exact: true }).fill('milk and eggs')
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Note saved.')
+
+  const asked = []
+  page.on('dialog', (d) => { asked.push(d.message()); d.dismiss() })
+  const box = page.getByRole('dialog')
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(box).toBeVisible()
+  await expect(box.getByRole('button', { name: 'Save Changes' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(box).toHaveCount(0)
+  expect(asked).toEqual([]) // nothing was changed, so nothing was asked
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await box.getByLabel('Note', { exact: true }).fill('milk, eggs and bread')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => asked).toEqual(['Discard changes?'])
+  await expect(box).toBeVisible() // the question was dismissed, so the box stays and keeps the typed text
+  await expect(box.getByLabel('Note', { exact: true })).toHaveValue('milk, eggs and bread')
+
+  page.removeAllListeners('dialog')
+  page.once('dialog', (d) => d.accept())
+  await box.getByRole('button', { name: 'Cancel' }).click()
+  await expect(box).toHaveCount(0)
+  await expect(page.getByText('milk and eggs')).toBeVisible() // the discarded text was not saved
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await box.getByLabel('Note', { exact: true }).fill('milk, eggs and bread')
+  await box.getByRole('button', { name: 'Save Changes' }).click()
+  await expect(box).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('Note updated.')
+  await expect(page.getByText('milk, eggs and bread')).toBeVisible()
+})
+
 // User, 2026-12-26: the grid starts at the habit's start date. Earlier days in its first month have no box, and earlier months do not list it.
 test('habits: the grid starts at the start date, and an earlier month says no habit is listed', async ({ page }) => {
   await page.goto('./')
@@ -376,6 +418,8 @@ test('habits: clearing the start date in Edit is refused with a message and the 
     await field.fill('')
     await editForm.getByRole('button', { name: 'Save Changes' }).click()
     await expect(page.getByRole('status')).toHaveText(message)
+    await expect(page.getByRole('dialog')).toContainText(message) // the box repeats it, because the box covers the status bar
+    page.once('dialog', (d) => d.accept()) // the cleared field is an unsaved change, so closing asks Discard changes?
     await editForm.getByRole('button', { name: 'Cancel' }).click()
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     await expect(editForm.getByLabel(label, { exact: true })).toHaveValue(before) // unchanged

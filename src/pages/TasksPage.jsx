@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { EditDialog } from '../components/EditDialog.jsx'
 import { addTask, deleteTask, editTask, loadTasks, setDone } from '../controllers/tasks.js'
 import { taskMessage } from '../lib/messages.js'
 import { localParts } from '../lib/tasks.js'
@@ -91,7 +92,11 @@ export function TasksPage({ show }) {
           )
         })}
       </ul>
-      {editing && <TaskForm key={editing.id} task={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />}
+      {editing && (
+        <EditDialog title="Edit to-do" show={show} onClose={() => setEditing(null)}>
+          {(close) => <TaskForm key={editing.id} task={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={close} />}
+        </EditDialog>
+      )}
     </section>
   )
 }

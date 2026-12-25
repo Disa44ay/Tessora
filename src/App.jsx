@@ -6,6 +6,7 @@ import { joinExisting } from './controllers/import.js'
 import { snapshotOnOpen } from './controllers/snapshot.js'
 import { BackupBanner } from './components/BackupBanner.jsx'
 import { CountryPicker } from './components/CountryPicker.jsx'
+import { MessageContext } from './components/EditDialog.jsx'
 import { HomeScreenHint } from './components/HomeScreenHint.jsx'
 import { MessageArea } from './components/MessageArea.jsx'
 import { NavBar, SettingsButton } from './components/NavBar.jsx'
@@ -108,7 +109,7 @@ export function App() {
   })
 
   return (
-    <>
+    <MessageContext.Provider value={message}>
       <header className="top">
         <h1 className="wordmark">{__APP_NAME__}</h1>
         {ready && <NavBar page={page} onPage={setPage} />}
@@ -147,6 +148,6 @@ export function App() {
           </>
         )}
       </main>
-    </>
+    </MessageContext.Provider>
   )
 }

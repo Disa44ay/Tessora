@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { EditDialog } from '../components/EditDialog.jsx'
 import { addNote, deleteNote, editNote, loadNotes } from '../controllers/notes.js'
 import { emptyNotesMessage, noteMessage } from '../lib/messages.js'
 
@@ -93,7 +94,11 @@ export function NotesPage({ show }) {
           </li>
         ))}
       </ul>
-      {editing && <NoteForm key={editing.id} note={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />}
+      {editing && (
+        <EditDialog title="Edit note" show={show} onClose={() => setEditing(null)}>
+          {(close) => <NoteForm key={editing.id} note={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={close} />}
+        </EditDialog>
+      )}
     </section>
   )
 }

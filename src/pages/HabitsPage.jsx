@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { EditDialog } from '../components/EditDialog.jsx'
 import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../controllers/habits.js'
 import { localDate } from '../lib/date.js'
 import { inHabitDates } from '../lib/habits.js'
@@ -128,7 +129,9 @@ export function HabitsPage({ show }) {
       </div>
       {data.habits.length === 0 && <p>{NO_HABITS_THIS_MONTH}</p>}
       {editing && (
-        <HabitForm key={editing.id} habit={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />
+        <EditDialog title="Edit habit" show={show} onClose={() => setEditing(null)}>
+          {(close) => <HabitForm key={editing.id} habit={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={close} />}
+        </EditDialog>
       )}
     </section>
   )

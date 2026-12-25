@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { EditDialog } from '../components/EditDialog.jsx'
 import { addCategory, addEntry, deleteEntry, editEntry, loadMoney } from '../controllers/money.js'
 import { DEFAULT_CATEGORY, categoriesFor } from '../lib/categories.js'
 import { localDate } from '../lib/date.js'
@@ -155,7 +156,11 @@ export function MoneyPage({ currency, show }) {
           </li>
         ))}
       </ul>
-      {editing && <EditForm key={editing.id} entry={editing} custom={data.custom} onSave={(fields) => saveEdit(editing, fields)} onCancel={() => setEditing(null)} />}
+      {editing && (
+        <EditDialog title="Edit entry" show={show} onClose={() => setEditing(null)}>
+          {(close) => <EditForm key={editing.id} entry={editing} custom={data.custom} onSave={(fields) => saveEdit(editing, fields)} onCancel={close} />}
+        </EditDialog>
+      )}
     </section>
   )
 }
