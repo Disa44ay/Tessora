@@ -9,9 +9,7 @@ describe('habitMessage', () => {
     [{ status: 'deleted' }, 'delete', 'Habit deleted.'],
     [{ status: 'rejected', reason: 'blank_name' }, 'add', 'Enter a name for the habit.'],
     [{ status: 'rejected', reason: 'name_taken' }, 'add', 'You already have a habit with that name.'],
-    [{ status: 'rejected', reason: 'end_before_start' }, 'add', 'The end date is before the start date.'],
     [{ status: 'rejected', reason: 'no_start_date' }, 'add', 'Choose a start date for the habit.'],
-    [{ status: 'rejected', reason: 'no_end_date' }, 'add', 'Choose an end date for the habit.'],
     [{ status: 'rejected', reason: 'no_habit' }, 'edit', 'That habit no longer exists.'],
   ]
   it.each(cases)('%j (%s) says %j', (result, verb, text) => {
@@ -254,12 +252,12 @@ describe('datesText', () => {
     expect(datesText([])).toBe('')
     expect(datesText(undefined)).toBe('')
   })
-  it('names the habit and its new dates when one changed', () => {
-    expect(datesText([{ name: 'Walk', start_date: '2026-12-05', end_date: '2026-12-25' }])).toBe('Walk now runs 2026-12-05 to 2026-12-25. You can edit its dates.')
+  it('names the habit and its new start date when one changed', () => {
+    expect(datesText([{ name: 'Walk', start_date: '2026-12-05' }])).toBe('Walk now starts on 2026-12-05. You can edit its start date.')
   })
   it('counts the habits when several changed', () => {
-    const one = { name: 'Walk', start_date: '2026-12-05', end_date: '2026-12-25' }
-    expect(datesText([one, { ...one, name: 'Read' }])).toBe('Dates changed for 2 habits. You can edit them on the Habits screen.')
+    const one = { name: 'Walk', start_date: '2026-12-05' }
+    expect(datesText([one, { ...one, name: 'Read' }])).toBe('Start dates changed for 2 habits. You can edit them on the Habits screen.')
   })
 })
 

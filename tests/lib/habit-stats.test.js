@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dailyAverage, periodsOf, statsFor } from '../../src/lib/habit-stats.js'
 
-const habit = (id, start = '2026-12-01', end = '2027-12-31', created = '2026-12-01T10:00:00.000Z') => ({ id, start_date: start, end_date: end, created_at: created })
+const habit = (id, start = '2026-12-01', created = '2026-12-01T10:00:00.000Z') => ({ id, start_date: start, created_at: created })
 const ticks = (obj) => new Map(Object.entries(obj).map(([id, days]) => [id, new Set(days)]))
 const days = (a, b) => {
   const out = []
@@ -25,10 +25,10 @@ describe('statsFor', () => {
     const out = statsFor(h, ticks({ a: ['2026-12-10', '2026-12-11'] }), days('2026-12-08', '2026-12-12'), today)
     expect(out.perHabit.get('a')).toEqual({ countable: 3, ticked: 1, percent: (1 / 3) * 100 })
   })
-  it('ignores days outside the habit dates, and a tick outside them', () => {
-    const h = [habit('a', '2026-12-03', '2026-12-05')]
+  it('ignores days before the start date, and a tick before it (no end date: user, 2026-12-26)', () => {
+    const h = [habit('a', '2026-12-03')]
     const out = statsFor(h, ticks({ a: ['2026-12-02', '2026-12-04'] }), days('2026-12-01', '2026-12-08'), today)
-    expect(out.perHabit.get('a')).toEqual({ countable: 3, ticked: 1, percent: (1 / 3) * 100 })
+    expect(out.perHabit.get('a')).toEqual({ countable: 6, ticked: 1, percent: (1 / 6) * 100 })
   })
   it('gives percent null, not 0, when no day counts (user, 2026-12-12)', () => {
     const h = [habit('a', '2026-12-20')]

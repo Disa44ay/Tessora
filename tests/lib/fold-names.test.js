@@ -59,21 +59,21 @@ describe('foldSameNames, habits', () => {
 
 // D70 (user, 2026-12-13): the kept habit covers the dates of every habit joined into it.
 describe('foldSameNames, habit dates', () => {
-  const dated = (id, name, created, start, end) => habit(id, name, created, { start_date: start, end_date: end })
-  it('widens the kept habit to the earliest start and the latest end and counts only the removed habit as joined', () => {
-    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-05', '2026-12-15'), dated('b', 'walk', 2, '2026-12-10', '2026-12-25')] })
+  const dated = (id, name, created, start) => habit(id, name, created, { start_date: start })
+  it('moves the kept habit to the earliest start and counts only the removed habit as joined (user, 2026-12-26: no end dates)', () => {
+    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-10'), dated('b', 'walk', 2, '2026-12-05')] })
     const kept = out.habits.find((h) => h.id === 'a')
-    expect(kept).toMatchObject({ start_date: '2026-12-05', end_date: '2026-12-25', updated_at: NOW, deleted_at: null })
+    expect(kept).toMatchObject({ start_date: '2026-12-05', updated_at: NOW, deleted_at: null })
     expect(out.habits.find((h) => h.id === 'b').deleted_at).toBe(NOW)
     expect(out.joined).toBe(1)
   })
-  it('leaves the kept habit alone when it already covers the other one', () => {
-    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-01', '2026-12-30'), dated('b', 'walk', 2, '2026-12-10', '2026-12-25')] })
+  it('leaves the kept habit alone when it already starts first', () => {
+    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-01'), dated('b', 'walk', 2, '2026-12-10')] })
     expect(out.habits.map((h) => h.id)).toEqual(['b'])
   })
   it('covers three habits', () => {
-    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-10', '2026-12-15'), dated('b', 'walk', 2, '2026-12-05', '2026-12-12'), dated('c', 'WALK', 3, '2026-12-08', '2026-12-30')] })
-    expect(out.habits.find((h) => h.id === 'a')).toMatchObject({ start_date: '2026-12-05', end_date: '2026-12-30' })
+    const out = run({ habits: [dated('a', 'Walk', 1, '2026-12-10'), dated('b', 'walk', 2, '2026-12-05'), dated('c', 'WALK', 3, '2026-12-08')] })
+    expect(out.habits.find((h) => h.id === 'a')).toMatchObject({ start_date: '2026-12-05' })
     expect(out.joined).toBe(2)
   })
 })
@@ -152,11 +152,11 @@ describe('foldSameNames, ticks of several joined habits', () => {
     expect(out.habits[0].deleted_at > future).toBe(true)
     expect(out.habits[0].updated_at > future).toBe(true)
   })
-  it('stamps a widened kept habit later than the edit time it had', () => {
+  it('stamps a kept habit that took an earlier start later than the edit time it had', () => {
     const future = '2027-01-01T00:00:00.000Z'
-    const out = run({ habits: [habit('a', 'Walk', 1, { updated_at: future, end_date: '2027-01-31' }), habit('b', 'walk', 2, { end_date: '2027-12-31' })] })
+    const out = run({ habits: [habit('a', 'Walk', 1, { updated_at: future, start_date: '2027-01-31' }), habit('b', 'walk', 2, { start_date: '2026-12-31' })] })
     const kept = out.habits.find((h) => h.id === 'a')
-    expect(kept.end_date).toBe('2027-12-31')
+    expect(kept.start_date).toBe('2026-12-31')
     expect(kept.updated_at > future).toBe(true)
   })
 })

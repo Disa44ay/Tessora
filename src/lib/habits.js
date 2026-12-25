@@ -10,7 +10,7 @@ export function daysOfMonth(year, month) {
 }
 
 export function inHabitDates(habit, day) {
-  return day >= habit.start_date && day <= habit.end_date // both dates are required (user, 2026-12-13)
+  return day >= habit.start_date // no end date (user, 2026-12-26); an end date stored by older data is ignored
 }
 
 // Today and past days inside the habit's dates only.
@@ -18,19 +18,14 @@ export function canTick(habit, day, today) {
   return day <= today && inHabitDates(habit, day)
 }
 
-// D70 (user, 2026-12-13): two copies of a habit keep the earliest start date and the latest end date.
+// D70 as changed (user, 2026-12-26): two copies of a habit keep the earliest start date. End dates are not combined.
 export function combineDates(a, b) {
-  return {
-    start_date: a.start_date < b.start_date ? a.start_date : b.start_date,
-    end_date: a.end_date > b.end_date ? a.end_date : b.end_date,
-  }
+  return { start_date: a.start_date < b.start_date ? a.start_date : b.start_date }
 }
 
-// User, 2026-12-13: both dates are required. The start is named first when both are missing.
-export function datesProblem(start, end) {
-  if (!start) return 'no_start_date'
-  if (!end) return 'no_end_date'
-  return end < start ? 'end_before_start' : null
+// User, 2026-12-26: a habit needs a start date and has no end date.
+export function datesProblem(start) {
+  return start ? null : 'no_start_date'
 }
 
 // D67: "Gym", "gym" and " GYM " are the same name; "Gym2" is not. A deleted habit does not block its name.

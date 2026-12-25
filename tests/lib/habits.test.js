@@ -22,63 +22,48 @@ describe('daysOfMonth', () => {
 })
 
 describe('inHabitDates', () => {
-  it('includes the start and end days themselves', () => {
-    const habit = { start_date: '2026-12-03', end_date: '2026-12-07' }
+  it('includes the start day itself, excludes earlier days, and has no end (user, 2026-12-26)', () => {
+    const habit = { start_date: '2026-12-03' }
     expect(inHabitDates(habit, '2026-12-02')).toBe(false)
     expect(inHabitDates(habit, '2026-12-03')).toBe(true)
-    expect(inHabitDates(habit, '2026-12-07')).toBe(true)
-    expect(inHabitDates(habit, '2026-12-08')).toBe(false)
+    expect(inHabitDates(habit, '2027-12-08')).toBe(true)
   })
 })
 
 describe('canTick', () => {
-  const habit = { start_date: '2026-12-03', end_date: '2026-12-20' }
-  it('allows today and past days inside the dates', () => {
+  const habit = { start_date: '2026-12-03' }
+  it('allows today and past days from the start date on', () => {
     expect(canTick(habit, '2026-12-10', '2026-12-10')).toBe(true)
     expect(canTick(habit, '2026-12-04', '2026-12-10')).toBe(true)
   })
   it('refuses a future day', () => {
     expect(canTick(habit, '2026-12-11', '2026-12-10')).toBe(false)
   })
-  it('refuses a day outside the dates', () => {
+  it('refuses a day before the start date', () => {
     expect(canTick(habit, '2026-12-02', '2026-12-10')).toBe(false)
-    expect(canTick({ ...habit, end_date: '2026-12-08' }, '2026-12-09', '2026-12-10')).toBe(false)
   })
 })
 
 // D70 (user, 2026-12-13): two copies of a habit keep the earliest start date and the latest end date.
 describe('combineDates', () => {
-  const a = { start_date: '2026-12-05', end_date: '2026-12-15' }
-  const b = { start_date: '2026-12-10', end_date: '2026-12-25' }
-  it('keeps the earliest start and the latest end', () => {
-    expect(combineDates(a, b)).toEqual({ start_date: '2026-12-05', end_date: '2026-12-25' })
+  const a = { start_date: '2026-12-05' }
+  const b = { start_date: '2026-12-10' }
+  it('keeps the earliest start and nothing else', () => {
+    expect(combineDates(a, b)).toEqual({ start_date: '2026-12-05' })
   })
   it('gives the same result in either order and when run again', () => {
     expect(combineDates(b, a)).toEqual(combineDates(a, b))
     expect(combineDates(combineDates(a, b), a)).toEqual(combineDates(a, b))
   })
-  it('keeps the dates when one range holds the other', () => {
-    expect(combineDates(a, { start_date: '2026-12-07', end_date: '2026-12-09' })).toEqual({ start_date: '2026-12-05', end_date: '2026-12-15' })
-  })
 })
 
 // User, 2026-12-13: a habit needs both a start date and an end date. This replaces the optional dates of F9 and D58.
 describe('datesProblem', () => {
-  it('accepts equal dates and a normal range', () => {
-    expect(datesProblem('2026-12-01', '2026-12-01')).toBeNull()
-    expect(datesProblem('2026-12-01', '2026-12-31')).toBeNull()
+  it('accepts a start date', () => {
+    expect(datesProblem('2026-12-01')).toBeNull()
   })
   it.each([[null], [undefined], ['']])('names a missing start date %j', (start) => {
-    expect(datesProblem(start, '2026-12-31')).toBe('no_start_date')
-  })
-  it.each([[null], [undefined], ['']])('names a missing end date %j', (end) => {
-    expect(datesProblem('2026-12-01', end)).toBe('no_end_date')
-  })
-  it('names the start first when both are missing', () => {
-    expect(datesProblem(null, null)).toBe('no_start_date')
-  })
-  it('names the problem when the end is before the start', () => {
-    expect(datesProblem('2026-12-05', '2026-12-04')).toBe('end_before_start')
+    expect(datesProblem(start)).toBe('no_start_date')
   })
 })
 

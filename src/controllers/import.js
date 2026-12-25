@@ -38,7 +38,7 @@ async function mergeTable(name, incoming, counts, recover = false) {
     if (name === 'habits' && old && old.deleted_at === null && row.deleted_at === null && row.updated_at !== old.updated_at) {
       const winner = row.updated_at > old.updated_at ? row : old
       const dates = combineDates(old, row)
-      if (dates.start_date !== winner.start_date || dates.end_date !== winner.end_date) {
+      if (dates.start_date !== winner.start_date) {
         row = { ...winner, ...dates, updated_at: bumped(winner) }
         widened = true
       }
@@ -123,15 +123,15 @@ async function joinSameNames() {
 // D70: the live habits on this device, keyed by creation time, so a merge can tell which ones changed dates.
 async function liveHabitDates() {
   const rows = (await db.habits.toArray()).filter((h) => h.deleted_at === null)
-  return new Map(rows.map((h) => [h.created_at, { name: h.name, start_date: h.start_date, end_date: h.end_date }]))
+  return new Map(rows.map((h) => [h.created_at, { name: h.name, start_date: h.start_date }]))
 }
 
-// Habits that were already here and now have other dates, as { name, start_date, end_date } (the dates they have now).
+// Habits that were already here and now start on another day, as { name, start_date } (the start they have now).
 function changedDates(before, after) {
   const changed = []
   for (const [key, was] of before) {
     const now = after.get(key)
-    if (now && (now.start_date !== was.start_date || now.end_date !== was.end_date)) changed.push(now)
+    if (now && (now.start_date !== was.start_date)) changed.push(now)
   }
   return changed
 }

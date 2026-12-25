@@ -6,28 +6,23 @@ import { add } from '../../src/models/repo.js'
 import { getMeta } from '../../src/models/meta.js'
 
 const TODAY = '2026-12-10'
-const dates = { start_date: '2026-01-01', end_date: '2027-12-31' } // a habit needs both dates (user, 2026-12-13)
+const dates = { start_date: '2026-01-01' } // a habit needs a start date and has no end date (user, 2026-12-26)
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()))
 })
 
 // Each rejected case returns its own stable reason; the screen turns it into a message later (D42, rule 4).
-// User, 2026-12-13: a habit needs both dates. Its own stable reason for each missing one.
-describe('required dates', () => {
+// User, 2026-12-26: a habit needs a start date and has no end date. Its own stable reason for a missing start.
+describe('required start date', () => {
   it('refuses a habit with no start date and saves nothing', async () => {
-    expect(await addHabit({ name: 'Gym', start_date: null, end_date: '2026-12-31' })).toEqual({ status: 'rejected', reason: 'no_start_date' })
+    expect(await addHabit({ name: 'Gym', start_date: null })).toEqual({ status: 'rejected', reason: 'no_start_date' })
     expect(await db.habits.count()).toBe(0)
   })
-  it('refuses a habit with no end date and saves nothing', async () => {
-    expect(await addHabit({ name: 'Gym', start_date: '2026-12-01', end_date: null })).toEqual({ status: 'rejected', reason: 'no_end_date' })
-    expect(await db.habits.count()).toBe(0)
-  })
-  it('refuses an edit that clears a date and leaves the habit as it was', async () => {
-    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-01', end_date: '2026-12-31' })
-    expect(await editHabit(habit.id, { end_date: null })).toEqual({ status: 'rejected', reason: 'no_end_date' })
+  it('refuses an edit that clears the start date and leaves the habit as it was', async () => {
+    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-01' })
     expect(await editHabit(habit.id, { start_date: '' })).toEqual({ status: 'rejected', reason: 'no_start_date' })
-    expect((await db.habits.get(habit.id)).end_date).toBe('2026-12-31')
+    expect((await db.habits.get(habit.id)).start_date).toBe('2026-12-01')
   })
 })
 
@@ -58,10 +53,6 @@ describe('addHabit', () => {
     await deleteHabit(habit.id)
     expect((await addHabit({ name: 'Gym', ...dates })).status).toBe('saved')
   })
-  it('rejects an end date before the start date', async () => {
-    const out = await addHabit({ name: 'Gym', start_date: '2026-12-05', end_date: '2026-12-04' })
-    expect(out).toEqual({ status: 'rejected', reason: 'end_before_start' })
-  })
 })
 
 describe('editHabit', () => {
@@ -86,12 +77,11 @@ describe('editHabit', () => {
     const { habit } = await addHabit({ name: 'Gym2', ...dates })
     expect(await editHabit(habit.id, { name: 'gym' })).toEqual({ status: 'rejected', reason: 'name_taken' })
   })
-  it('rejects a blank name, a taken name and an end before the start', async () => {
-    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-05', end_date: '2026-12-31' })
+  it('rejects a blank name and a taken name', async () => {
+    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-05' })
     await addHabit({ name: 'Run', ...dates })
     expect(await editHabit(habit.id, { name: ' ' })).toEqual({ status: 'rejected', reason: 'blank_name' })
     expect(await editHabit(habit.id, { name: 'Run' })).toEqual({ status: 'rejected', reason: 'name_taken' })
-    expect(await editHabit(habit.id, { end_date: '2026-12-01' })).toEqual({ status: 'rejected', reason: 'end_before_start' })
   })
   it('says so when the habit no longer exists', async () => {
     const { habit } = await addHabit({ name: 'Gym', ...dates })
@@ -129,10 +119,10 @@ describe('setTick', () => {
     expect(await setTick(habit.id, '2026-12-11', true, TODAY)).toEqual({ status: 'rejected', reason: 'future_day' })
     expect(await db.habit_logs.count()).toBe(0)
   })
-  it('refuses a day outside the dates', async () => {
-    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-05', end_date: '2026-12-08' })
+  it('refuses a day before the start date, and accepts the days after it (no end date)', async () => {
+    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-12-05' })
     expect(await setTick(habit.id, '2026-12-04', true, TODAY)).toEqual({ status: 'rejected', reason: 'outside_dates' })
-    expect(await setTick(habit.id, '2026-12-09', true, TODAY)).toEqual({ status: 'rejected', reason: 'outside_dates' })
+    expect(await setTick(habit.id, '2026-12-09', true, TODAY)).toMatchObject({ status: 'saved' })
   })
   it('unticks by setting done to false and keeps one row per day', async () => {
     const { habit } = await addHabit({ name: 'Gym', ...dates })

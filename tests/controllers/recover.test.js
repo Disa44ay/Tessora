@@ -100,12 +100,12 @@ describe('recoverFromFile', () => {
   })
 
   it('adds the joined and dates text like an import does (D67, D70)', async () => {
-    const habit = (n, extra) => ({ id: `h${n}`, created_at: T(n), updated_at: T(n), deleted_at: null, name: 'Walk', start_date: '2026-12-01', end_date: '2026-12-10', ...extra })
+    const habit = (n, extra) => ({ id: `h${n}`, created_at: T(n), updated_at: T(n), deleted_at: null, name: 'Walk', start_date: '2026-12-10', ...extra })
     await db.habits.add(habit(1))
-    const text = fileOf([note(9, { body: 7 })], { habits: [habit(2, { end_date: '2026-12-20' })] })
+    const text = fileOf([note(9, { body: 7 })], { habits: [habit(2, { start_date: '2026-12-01' })] })
     const { message } = await recoverFromFile(text)
     expect(message).toContain('Joined 1 item with the same name.')
-    expect(message).toContain('Walk now runs 2026-12-01 to 2026-12-20.')
+    expect(message).toContain('Walk now starts on 2026-12-01.')
   })
 
   it('still refuses a file that cannot be read, with its own message', async () => {

@@ -43,12 +43,12 @@ describe('loadHabitDashboard', () => {
   })
 
   it('lists every week and month back to the first counted day, newest first, with null for a period with no data', async () => {
-    const a = (await addHabit({ name: 'Gym', start_date: '2026-11-20', end_date: '2026-11-25' })).habit
+    const a = (await addHabit({ name: 'Gym', start_date: '2026-11-20' })).habit
     await setTick(a.id, '2026-11-20', true, TODAY)
     const out = await loadHabitDashboard(TODAY)
     expect(out.weeks.map((w) => [w.key, w.percent])).toEqual([
-      ['2026-11-30', null], // the habit ended on 11-25
-      ['2026-11-23', 0], // 11-23, 11-24, 11-25 counted, none ticked
+      ['2026-11-30', 0], // no end date (user, 2026-12-26): counts to today, none ticked
+      ['2026-11-23', 0], // all seven days counted, none ticked
       ['2026-11-16', (1 / 3) * 100], // 11-20..11-22: Fri, Sat, Sun = 3 days, 1 ticked
     ])
     expect(out.months.map((m) => m.key)).toEqual(['2026-12', '2026-11'])

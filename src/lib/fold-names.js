@@ -38,9 +38,9 @@ function foldHabits({ habits, habit_logs }, now) {
   }
   const latest = (rows) => rows.reduce((best, r) => (best && !newer(r, best) ? best : r), null)
   for (const [kept, ...losers] of groups(habits, (h) => nameKey(h.name))) {
-    // D70: the kept habit covers the dates of every habit joined into it.
+    // D70 as changed (user, 2026-12-26): the kept habit takes the earliest start of every habit joined into it.
     const dates = losers.reduce((acc, l) => combineDates(acc, l), kept)
-    if (dates.start_date !== kept.start_date || dates.end_date !== kept.end_date) habitsOut.push({ ...kept, ...dates, updated_at: stamp(kept, now) })
+    if (dates.start_date !== kept.start_date) habitsOut.push({ ...kept, ...dates, updated_at: stamp(kept, now) })
     joined += losers.length
     for (const loser of losers) habitsOut.push(removed(loser, now))
     // D39, D67: for each day the newest tick among the kept habit and every removed habit stays, as one row on the kept habit.

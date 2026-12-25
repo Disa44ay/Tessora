@@ -18,10 +18,10 @@ function problem(fields, habits, exceptId) {
   return null
 }
 
-export async function addHabit({ name, start_date, end_date }) {
-  const reason = problem({ name }, await list('habits')) ?? datesProblem(start_date, end_date)
+export async function addHabit({ name, start_date }) {
+  const reason = problem({ name }, await list('habits')) ?? datesProblem(start_date)
   if (reason) return rejected(reason)
-  return { status: 'saved', habit: await add('habits', { name, start_date, end_date }) }
+  return { status: 'saved', habit: await add('habits', { name, start_date }) }
 }
 
 export async function editHabit(id, patch) {
@@ -29,7 +29,7 @@ export async function editHabit(id, patch) {
   const current = habits.find((h) => h.id === id)
   if (!current) return rejected('no_habit')
   const merged = { ...current, ...patch }
-  const reason = problem(patch, habits, id) ?? datesProblem(merged.start_date, merged.end_date)
+  const reason = problem(patch, habits, id) ?? datesProblem(merged.start_date)
   if (reason) return rejected(reason)
   try {
     return { status: 'saved', habit: await update('habits', id, patch) }

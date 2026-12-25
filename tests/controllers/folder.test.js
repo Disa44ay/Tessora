@@ -473,13 +473,13 @@ describe('startAutoBackup', () => {
 // D70 (user, 2026-12-13): when the folder file changes a habit's dates, the saved message says so.
 describe('dates changed by the folder file', () => {
   it('adds the new dates to the saved message', async () => {
-    await add('habits', { name: 'Walk', start_date: '2026-12-10', end_date: '2026-12-25' })
+    await add('habits', { name: 'Walk', start_date: '2026-12-10' })
     const { exportAll } = await import('../../src/controllers/export.js')
     const file = JSON.parse(JSON.stringify(await exportAll()))
     file.data.habits[0].start_date = '2026-12-05'
     file.data.habits[0].updated_at = '2999-01-01T00:00:00.000Z' // a later edit on the other device
     folder.put('tessora-backup.json', JSON.stringify(file))
-    expect(await connect()).toEqual({ status: 'saved', message: 'Backup saved. Walk now runs 2026-12-05 to 2026-12-25. You can edit its dates.' })
+    expect(await connect()).toEqual({ status: 'saved', message: 'Backup saved. Walk now starts on 2026-12-05. You can edit its start date.' })
   })
 })
 
@@ -829,12 +829,12 @@ describe('goldfish review of the backup-folder code (D73)', () => {
   })
 
   it('after giving up on a file that keeps changing, tells that habit dates changed and keeps the restore flag', async () => {
-    await add('habits', { name: 'walk', start_date: '2026-01-01', end_date: '2026-06-30' })
+    await add('habits', { name: 'walk', start_date: '2026-01-01' })
     await add('notes', { body: 'base' })
     const base = JSON.parse(await backupWithout())
     const variant = (k) => {
       const v = JSON.parse(JSON.stringify(base))
-      v.data.habits[0].end_date = '2026-12-31'
+      v.data.habits[0].start_date = '2025-12-01'
       v.data.habits[0].updated_at = '2999-01-01T00:00:00.000Z'
       v.data.notes.push({ ...v.data.notes[0], id: `n${k}`, created_at: `2026-12-0${k}T08:00:00.000Z`, body: `v${k}` })
       return JSON.stringify(v)
@@ -852,7 +852,7 @@ describe('goldfish review of the backup-folder code (D73)', () => {
     }
     const out = await syncFolder(day(8))
     expect(out).toMatchObject({ status: 'failed', recoverable: true })
-    expect(out.message).toBe(`${SAVE_FAILED} ${datesText([{ name: 'walk', start_date: '2026-01-01', end_date: '2026-12-31' }])}`)
+    expect(out.message).toBe(`${SAVE_FAILED} ${datesText([{ name: 'walk', start_date: '2025-12-01' }])}`)
     expect(await getMeta('backup_pending')).toBeTruthy()
   })
 

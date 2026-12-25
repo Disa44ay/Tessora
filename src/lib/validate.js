@@ -56,7 +56,7 @@ export const TABLE_FIELDS = {
     occurred_at: iso,
   },
   categories: { name: text, kind },
-  habits: { name: text, start_date: day(isDay), end_date: day(isDay) }, // both dates are required (user, 2026-12-13)
+  habits: { name: text, start_date: day(isDay), end_date: [optional(isDay), 'must be a date like 2026-12-01 or empty'] }, // no end date any more (user, 2026-12-26); older data may still carry one
   habit_logs: { habit_id: text, date: day(isDay), done: bool },
 }
 // Text that may not be left blank. A money description may be empty.
@@ -158,10 +158,6 @@ export function tableProblems(table, rows, out) {
       else if (NOT_BLANK.includes(`${table}.${field}`) && value.trim() === '') {
         out.push(problem(table, row, field, 'must not be blank', value, `${at}.${field}`))
       }
-    }
-    // The same rule as saving a habit: it cannot end before it starts (D71).
-    if (table === 'habits' && isDay(row.start_date) && isDay(row.end_date) && row.end_date < row.start_date) {
-      out.push(problem(table, row, 'end_date', 'must not be before the start date', row.end_date, `${at}.end_date`))
     }
     // Two entries sharing an id overwrite each other; sharing a creation time they are merged as one (D39).
     for (const [field, seen] of [['id', ids], ['created_at', times]]) {

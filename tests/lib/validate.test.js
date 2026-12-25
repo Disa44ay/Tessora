@@ -188,9 +188,7 @@ describe('validateFile (row checks, after migrate)', () => {
       ['habits', { start_date: '2026-12-5' }],
       ['habits', { end_date: 'later' }],
       ['habits', { start_date: undefined }],
-      ['habits', { start_date: null }], // User, 2026-12-13: both dates are required
-      ['habits', { end_date: null }],
-      ['habits', { end_date: undefined }],
+      ['habits', { start_date: null }], // a start date is required (user, 2026-12-26: there is no end date)
       ['habit_logs', { habit_id: undefined }],
       ['habit_logs', { habit_id: 5 }],
       ['habit_logs', { date: '2026-12-06T08:00:00Z' }],
@@ -207,6 +205,8 @@ describe('validateFile (row checks, after migrate)', () => {
       const file = fresh()
       file.data.notes[0].title = null
       file.data.habits[0].end_date = '2026-12-31'
+      delete file.data.habits[0].end_date // a habit may have no end date (user, 2026-12-26)
+      file.data.habits[0].end_date = null
       file.data.money[0].kind = 'income'
       expect(() => validateFile(file)).not.toThrow()
     })
@@ -426,15 +426,14 @@ describe('import refuses what saving refuses', () => {
   it.each([
     ['a day that does not exist in a due time', (f) => (f.data.tasks[0].due = '2026-02-30T00:00:00Z')],
     ['hour 24 in a due time', (f) => (f.data.tasks[0].due = '2026-12-01T24:00:00Z')],
-    ['a habit that ends before it starts', (f) => Object.assign(f.data.habits[0], { start_date: '2026-12-01', end_date: '2026-01-01' })],
     ['a data key that only exists on every object', (f) => (f.data.constructor = [])],
     ['a toString data key', (f) => (f.data.toString = 5)],
   ])('refuses %s', (_name, change) => {
     expect(refused(change)).toBe('invalid_entry')
   })
-  it('still accepts a habit that starts and ends on the same day and a normal due time', () => {
+  it('accepts an old habit that ends before it starts, and a normal due time (user, 2026-12-26: end dates are ignored)', () => {
     const file = fresh()
-    Object.assign(file.data.habits[0], { start_date: '2026-12-01', end_date: '2026-12-01' })
+    Object.assign(file.data.habits[0], { start_date: '2026-12-01', end_date: '2026-01-01' })
     file.data.tasks[0].due = '2026-12-31T23:59:59Z'
     expect(() => validateFile(file)).not.toThrow()
   })
