@@ -1,10 +1,13 @@
 import { buildCharts } from '../lib/chart-data.js'
 import { dailyAverage, periodsOf, spanOf, statsFor } from '../lib/habit-stats.js'
-import { daysOfMonth } from '../lib/habits.js'
+import { localDate } from '../lib/date.js'
+import { daysOfMonth, inHabitDates } from '../lib/habits.js'
 import { categoryTotals, dailyTotals, entriesOn, periodTotals, weeklyTotals } from '../lib/money-stats.js'
 import { list } from '../models/repo.js'
 import { newest } from './habits.js'
 import { loadMoney } from './money.js'
+import { loadNotes } from './notes.js'
+import { loadTasks } from './tasks.js'
 
 // Dashboard data (ROADMAP Task 8). Everything is computed from the stored rows, never stored (schema-change rule).
 const withPercent = ({ countable, ticked, percent }) => ({ countable, ticked, percent })
@@ -73,4 +76,24 @@ export async function loadDay(day) {
 export async function loadCharts(view, year, month, today) {
   const { effective, ticks } = await loadHabitData()
   return buildCharts({ view, year, month, today, habits: effective, ticks, entries: await list('money') })
+}
+
+// The four cards on Today (user, 2026-12-26). Habits: ticked of the habits started by today, plus the last 7 days with a flag for
+// days that have any tick. Money: this month's income and expense per currency (no net figure, D60). To-dos: pending only.
+export async function loadTodaySummary(now) {
+  const today = localDate(now)
+  const { effective, ticks } = await loadHabitData()
+  const started = effective.filter((h) => h.start_date <= today)
+  const week = Array.from({ length: 7 }, (_, i) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i))).map((day) => ({
+    day,
+    ticked: effective.some((h) => inHabitDates(h, day) && ticks.get(h.id)?.has(day)),
+  }))
+  const days = daysOfMonth(now.getFullYear(), now.getMonth() + 1)
+  const { entries } = await loadMoney(now.getFullYear(), now.getMonth() + 1)
+  return {
+    habits: { ticked: started.filter((h) => ticks.get(h.id)?.has(today)).length, total: started.length, week },
+    money: periodTotals(entries, days[0], days[days.length - 1]),
+    todos: (await loadTasks(now)).tasks.filter((t) => t.status === 'pending').length,
+    notes: (await loadNotes('')).length,
+  }
 }

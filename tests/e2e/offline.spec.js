@@ -263,16 +263,20 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await expect(page.getByText('Daily average: 100%')).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Gym: 100%' })).toBeVisible()
   await expect(page.getByText('Month: Income: BDT 0. Expense: BDT 100.50.')).toBeVisible()
-  await expect(page.getByRole('listitem').filter({ hasText: 'food: BDT 100.50' })).toBeVisible()
+  // The four cards (user, 2026-12-26): habits ticked today, this month's income and expense, pending to-dos, notes.
+  const cards = page.locator('.cards')
+  await expect(cards.getByText('1 / 1')).toBeVisible()
+  await expect(cards.getByText('Income BDT 0')).toBeVisible()
+  await expect(cards.getByText('Expense BDT 100.50')).toBeVisible()
   await page.getByRole('button', { name: `Show Entries ${today}`, exact: true }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'expense BDT 100.50 food lunch' })).toBeVisible()
 
-  // Charts (user, 2026-12-13): a tap on a slice says its amount, the view buttons switch, an empty range says so.
+  // Charts (user, 2026-12-13; spending is a row of bars since 2026-12-26): a tap on a bar says its amount, the view buttons switch, an empty range says so.
   const pie = page.getByRole('img', { name: 'Spending by category in BDT' })
   await expect(pie).toBeVisible()
   await expect(page.getByRole('img', { name: 'Habit percentage per bar' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Income and expense in BDT per bar' })).toBeVisible()
-  await pie.click()
+  await pie.click({ position: { x: 120, y: 128 } }) // inside the one bar, which starts at the left axis
   await expect(page.locator('p').filter({ hasText: /^food: BDT 100\.50$/ })).toBeVisible()
   await page.getByRole('button', { name: 'Yearly', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Yearly', exact: true })).toHaveAttribute('aria-pressed', 'true')

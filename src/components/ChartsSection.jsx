@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { loadCharts } from '../controllers/dashboard.js'
 import { barTapText, chartEmptyMessage, moneyBarTapText, sliceTapText } from '../lib/messages.js'
 import { formatMoney } from '../lib/money.js'
-import { COLORS, Chart } from './Chart.jsx'
+import { Chart, useSeries } from './Chart.jsx'
 
 const VIEWS = [
   ['daily', 'Daily'],
@@ -22,6 +22,7 @@ export function ChartsSection({ today, onDay }) {
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [data, setData] = useState(null)
   const [picked, setPicked] = useState({})
+  const [blue, orange] = useSeries()
 
   useEffect(() => {
     let current = true
@@ -70,7 +71,7 @@ export function ChartsSection({ today, onDay }) {
               <Chart
                 type="bar"
                 label="Habit percentage per bar"
-                data={{ labels: data.habits.map((b) => b.label), datasets: [{ label: 'Habit %', data: data.habits.map((b) => b.percent), backgroundColor: COLORS[0] }] }}
+                data={{ labels: data.habits.map((b) => b.label), datasets: [{ label: 'Habit %', data: data.habits.map((b) => b.percent), backgroundColor: blue, borderRadius: 4 }] }}
                 options={{ scales: { y: { min: 0, max: 100 } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => barTapText(data.habits[c.dataIndex]) } } } }}
                 onPick={(i) => pick('habit', barTapText(data.habits[i]), data.habits[i])}
               />
@@ -92,8 +93,8 @@ export function ChartsSection({ today, onDay }) {
                 data={{
                   labels: bars.map((b) => b.label),
                   datasets: [
-                    { label: `Income (${currency})`, data: bars.map((b) => b.income), backgroundColor: COLORS[4] },
-                    { label: `Expense (${currency})`, data: bars.map((b) => b.expense), backgroundColor: COLORS[2] },
+                    { label: `Income (${currency})`, data: bars.map((b) => b.income), backgroundColor: blue, borderRadius: 4 },
+                    { label: `Expense (${currency})`, data: bars.map((b) => b.expense), backgroundColor: orange, borderRadius: 4 },
                   ],
                 }}
                 options={{
@@ -116,10 +117,14 @@ export function ChartsSection({ today, onDay }) {
             <div key={currency}>
               <h4>Spending by category ({currency})</h4>
               <Chart
-                type="pie"
+                type="bar"
                 label={`Spending by category in ${currency}`}
-                data={{ labels: slices.map((s) => s.category), datasets: [{ data: slices.map((s) => s.expense), backgroundColor: slices.map((_, i) => COLORS[i % COLORS.length]) }] }}
-                options={{ plugins: { tooltip: { callbacks: { label: (c) => sliceTapText(slices[c.dataIndex], currency) } } } }}
+                data={{ labels: slices.map((s) => s.category), datasets: [{ label: `Expense (${currency})`, data: slices.map((s) => s.expense), backgroundColor: blue, borderRadius: 4 }] }}
+                options={{
+                  indexAxis: 'y',
+                  scales: { x: { beginAtZero: true, ticks: { precision: 0, callback: moneyTick(currency) } } },
+                  plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => sliceTapText(slices[c.dataIndex], currency) } } },
+                }}
                 onPick={(i) => pick(`pie-${currency}`, sliceTapText(slices[i], currency))}
               />
               <p>{picked[`pie-${currency}`]}</p>

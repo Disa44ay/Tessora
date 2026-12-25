@@ -228,6 +228,26 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .dialog-message { margin: 12px 0 0; font-size: 0.9375rem; line-height: 22px; }
 .dialog-message:empty { display: none; }
 
+/* Cards on Today and elsewhere: white, hairline edge, soft corners. */
+.card { margin: 0 0 16px; padding: 20px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+.card h3 { margin: 0 0 8px; font: 500 0.875rem / 20px var(--font-ui); color: var(--ink-2); }
+.card ul { margin: 8px 0 0; border: 0; border-radius: 0; background: none; }
+.card li { padding-inline: 0; }
+.subtitle { margin: -8px 0 20px; color: var(--ink-2); }
+.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0 0 16px; }
+.cards .card { margin: 0; padding: 16px; }
+.figure { margin: 0; font: 600 1.75rem / 36px var(--font-ui); }
+.figure-lines { display: grid; gap: 2px; margin: 0; font: 600 1rem / 24px var(--font-ui); }
+.meta { margin: 2px 0 0; font-size: 0.8125rem; line-height: 18px; color: var(--ink-3); }
+.dots { display: flex; justify-content: space-between; gap: 4px; margin-top: 12px; }
+.dot-day { display: grid; justify-items: center; gap: 4px; font-size: 0.6875rem; line-height: 14px; color: var(--ink-3); }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--track); border: 1px solid var(--slot-border); }
+.dot[data-ticked="true"] { background: var(--ink-2); border-color: var(--ink-2); }
+.dot[data-today="true"] { border-color: var(--sapphire-text); }
+.dot[data-today="true"][data-ticked="true"] { background: var(--sapphire-fill); border-color: var(--sapphire-fill); }
+.month-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+@media (min-width: 900px) { .cards { grid-template-columns: repeat(4, 1fr); } }
+
 /* Charts sit in cards. */
 canvas { max-width: 100%; }
 .chart { margin: 0 0 16px; padding: 12px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }

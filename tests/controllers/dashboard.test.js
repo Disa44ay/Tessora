@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addEntry, deleteEntry } from '../../src/controllers/money.js'
-import { loadCharts, loadDay, loadHabitDashboard, loadMoneyDashboard } from '../../src/controllers/dashboard.js'
+import { addNote } from '../../src/controllers/notes.js'
+import { addTask } from '../../src/controllers/tasks.js'
+import { loadCharts, loadDay, loadHabitDashboard, loadMoneyDashboard, loadTodaySummary } from '../../src/controllers/dashboard.js'
 import { addHabit, deleteHabit, setTick } from '../../src/controllers/habits.js'
 import { localDate } from '../../src/lib/date.js'
 import { setMeta } from '../../src/models/meta.js'
@@ -163,5 +165,45 @@ describe('loadCharts', () => {
     await addEntry({ kind: 'expense', amount: '10', day: '2024-03-01' })
     const out = await loadCharts('yearly', 2026, 12, TODAY)
     expect(out.buckets.map((x) => x.label)).toEqual(['2024', '2025', '2026'])
+  })
+})
+
+// User, 2026-12-26 (design reference): four summary cards on Today. Habits shows ticked of active today and a 7-day strip,
+// Money shows this month's income and expense per currency (no net balance, D60), To-dos the pending count, Notes the count.
+describe('loadTodaySummary', () => {
+  const NOW = new Date(2026, 11, 4, 10, 0)
+  it('is all zero with nothing saved, and the strip has the last 7 days ending today', async () => {
+    const out = await loadTodaySummary(NOW)
+    expect(out).toEqual({
+      habits: { ticked: 0, total: 0, week: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((day) => ({ day, ticked: false })) },
+      money: [],
+      todos: 0,
+      notes: 0,
+    })
+  })
+  it('counts habits that started by today, the ones ticked today, and marks the strip days that have a tick', async () => {
+    const a = (await addHabit({ name: 'Gym', start_date: '2026-12-01' })).habit
+    await addHabit({ name: 'Read', start_date: '2026-12-01' })
+    await addHabit({ name: 'Later', start_date: '2026-12-20' }) // not started yet: not counted
+    await setTick(a.id, '2026-12-02', true, TODAY)
+    await setTick(a.id, '2026-12-04', true, TODAY)
+    const out = (await loadTodaySummary(NOW)).habits
+    expect([out.ticked, out.total]).toEqual([1, 2])
+    expect(out.week.filter((d) => d.ticked).map((d) => d.day)).toEqual(['2026-12-02', '2026-12-04'])
+  })
+  it('totals this month income and expense per currency and ignores other months', async () => {
+    await addEntry({ kind: 'income', amount: '300', currency: 'BDT', category: 'salary', description: '', day: '2026-12-02' })
+    await addEntry({ kind: 'expense', amount: '100.50', currency: 'BDT', category: 'food', description: '', day: '2026-12-03' })
+    await addEntry({ kind: 'expense', amount: '999', currency: 'BDT', category: 'food', description: '', day: '2026-11-30' })
+    const { money } = await loadTodaySummary(NOW)
+    expect(money).toEqual([{ currency: 'BDT', income: 30000, expense: 10050 }])
+  })
+  it('counts pending to-dos only, and live notes', async () => {
+    await addTask({ title: 'Pay rent', day: '2026-12-10', time: '09:00' })
+    await addTask({ title: 'Old', day: '2026-12-01', time: '09:00' }) // more than 24 hours late: not done, not pending
+    await addNote({ title: '', body: 'one' })
+    await addNote({ title: 'T', body: 'two' })
+    const out = await loadTodaySummary(NOW)
+    expect([out.todos, out.notes]).toEqual([1, 2])
   })
 })
