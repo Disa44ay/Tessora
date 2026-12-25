@@ -13,6 +13,8 @@
     "size": "node scripts/size.js"
   },
   "dependencies": {
+    "@fontsource/inter": "^6.0.0",
+    "@fontsource/newsreader": "^6.0.0",
     "chart.js": "^4.6.3",
     "dexie": "4.4.7",
     "preact": "11.3.0",

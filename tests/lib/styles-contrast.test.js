@@ -50,22 +50,26 @@ function ratio(fg, bg) {
 }
 
 // [text colour, [layers behind it, back to front]]
-const PAIRS = (t) => [
-  ['label', ['bg']], ['label', ['bg-grouped']], ['label', ['bg-cell']],
-  ['label-2', ['bg']], ['label-2', ['bg-grouped']], ['label-2', ['bg-cell']], ['label-2', ['bg-elevated']],
-  ['label-2', ['bg', 'glass-bg']], ['label-2', ['bg-grouped', 'glass-bg']],
-  ['placeholder', ['bg-cell', 'fill-2']], ['placeholder', ['bg-grouped', 'fill-2']],
-  ['accent-text', ['bg']], ['accent-text', ['bg-grouped']], ['accent-text', ['bg-cell']], ['accent-text', ['bg-elevated']],
-  ['accent-text', ['bg-cell', 'fill-2']], ['accent-text', ['bg-grouped', 'fill-2']],
-  ['accent-text', ['bg', 'glass-bg']], ['accent-text', ['bg-grouped', 'glass-bg']],
-  ['red-text', ['bg-cell']], ['red-text', ['bg-grouped']], ['red-text', ['bg-cell', 'fill-2']],
-  ['on-accent', ['accent-fill']], ['on-accent', ['red-fill']],
-  ['label', ['segment-selected']], ['label', ['bg-grouped', 'segment-track']], ['label', ['bg-cell', 'segment-track']],
+// Porcelain & Sapphire (user, 2026-12-26). The light colours are the guide's; the dark ones were chosen for this app
+// because the guide has no dark theme, and are checked here the same way.
+const PAIRS = () => [
+  ['ink', ['canvas']], ['ink', ['card']], ['ink', ['track']], ['ink', ['slot-fill']],
+  ['ink-2', ['canvas']], ['ink-2', ['card']], ['ink-2', ['track']], ['ink-2', ['slot-fill']],
+  ['ink-3', ['canvas']], ['ink-3', ['card']], ['ink-3', ['track']], ['ink-3', ['slot-fill']],
+  ['sapphire-text', ['canvas']], ['sapphire-text', ['card']], ['sapphire-text', ['card', 'sapphire-wash']],
+  ['danger-text', ['canvas']], ['danger-text', ['card']],
+  ['on-action', ['action']], ['on-action', ['action-hover']],
+  ['on-sapphire', ['sapphire-fill']],
+]
+// Non-text parts (focus ring, filled controls) need 3:1 against what they sit on (WCAG 1.4.11).
+const NON_TEXT = () => [
+  ['sapphire-text', ['canvas']], ['sapphire-text', ['card']],
+  ['action', ['canvas']], ['action', ['card']],
 ]
 
 for (const [scheme, t] of [['light', light], ['dark', dark]]) {
-  describe(`text contrast, ${scheme} mode (web-build > Verify: 4.5:1 for all text)`, () => {
-    for (const [fg, layers] of PAIRS(t)) {
+  describe(`text contrast, ${scheme} mode (4.5:1 for all text)`, () => {
+    for (const [fg, layers] of PAIRS()) {
       it(`${fg} on ${layers.join(' + ')}`, () => {
         const bg = flatten(...layers.map((l) => t[l]))
         const text = flatten(...layers.map((l) => t[l]), t[fg])
@@ -73,7 +77,26 @@ for (const [scheme, t] of [['light', light], ['dark', dark]]) {
       })
     }
   })
+  describe(`non-text contrast, ${scheme} mode (3:1 for the focus ring and filled controls)`, () => {
+    for (const [fg, layers] of NON_TEXT()) {
+      it(`${fg} on ${layers.join(' + ')}`, () => {
+        const bg = flatten(...layers.map((l) => t[l]))
+        expect(ratio(flatten(t[fg]), bg)).toBeGreaterThanOrEqual(3)
+      })
+    }
+  })
 }
+
+// Guide section 2: these light colours are fixed by the user's design reference.
+describe('the light palette matches the style guide (docs/design-reference/01_STYLE_GUIDE.md)', () => {
+  it('uses the named colours', () => {
+    expect(light).toMatchObject({
+      canvas: '#f4f5f7', card: '#ffffff', hairline: '#e2e5eb', track: '#eceef2', backing: '#e5e8ef',
+      'slot-fill': '#fafbfd', 'slot-border': '#cbd1dc', action: '#141619', 'action-hover': '#252930',
+      ink: '#181b20', 'ink-2': '#4b5262', 'ink-3': '#5f6778', 'sapphire-fill': '#2563eb',
+    })
+  })
+})
 
 describe('the stylesheet', () => {
   it('has no manual theme switch (dark-mode > Best practices)', () => {

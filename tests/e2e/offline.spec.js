@@ -25,6 +25,21 @@ test('the app opens offline and never contacts another website', async ({ page, 
   expect([...origins]).toEqual([new URL(baseURL).origin])
 })
 
+// User, 2026-12-26: Inter and Newsreader ship inside the app (OFL), so the fonts also load with no network.
+test('the Inter and Newsreader fonts load from the app with the network off', async ({ page, context }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Tessora' })).toBeVisible()
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replaceAll('"', '')} ${f.weight}`).sort()
+  })
+  expect(loaded).toEqual(['Inter 400', 'Inter 500', 'Inter 600', 'Newsreader 500'])
+})
+
 test('the manifest is scoped to /Tessora/ (D33, D37)', async ({ page }) => {
   await page.goto('./')
   const manifest = await page.evaluate(() => fetch('manifest.webmanifest').then((r) => r.json()))
@@ -36,7 +51,7 @@ test('the manifest is scoped to /Tessora/ (D33, D37)', async ({ page }) => {
 test('first run: New user reaches the app and the backup reminder asks for a first export (D36)', async ({ page }) => {
   await page.goto('./')
   await startAsNewUser(page)
-  await expect(page.getByText('Last exported: never')).toBeVisible()
+  await expect(page.getByText('Not exported yet')).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: 'No backup yet. Export now.' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'New User', exact: true })).toHaveCount(0) // asked once
@@ -46,7 +61,7 @@ test('export downloads a Tessora backup and importing it again works offline', a
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await startAsNewUser(page)
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   await context.setOffline(true)
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Backup' })).toHaveCount(0) // backup lives in Settings now
   await expect(page.getByText(/^Storage: /)).toBeVisible()
@@ -57,7 +72,7 @@ test('export downloads a Tessora backup and importing it again works offline', a
   const file = await download
   expect(file.suggestedFilename()).toMatch(/^tessora-export-\d{4}-\d{2}-\d{2}-\d{6}\.json$/)
   await expect(page.getByRole('status')).toHaveText('Backup file downloaded.')
-  await expect(page.getByText(/^Last exported: \d{4}-\d{2}-\d{2}$/)).toBeVisible()
+  await expect(page.getByText(/^Exported: [A-Z][a-z]{2} \d{1,2}$/)).toBeVisible()
 
   await page.locator('input[type=file]').setInputFiles(await file.path())
   await expect(page.getByRole('status')).toHaveText('Imported: 0 added, 0 updated, 0 removed, 0 unchanged.')
@@ -226,7 +241,7 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   })
 
-  await nav('Dashboard')
+  await nav('Today')
   await expect(page.getByText('No habits yet.')).toBeVisible()
   await expect(page.getByText('No money entries this month.')).toBeVisible()
 
@@ -243,7 +258,7 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await page.getByRole('button', { name: 'Expense', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Expense saved.')
 
-  await nav('Dashboard')
+  await nav('Today')
   await expect(page.getByText('Overall: 100%')).toBeVisible()
   await expect(page.getByText('Daily average: 100%')).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Gym: 100%' })).toBeVisible()
@@ -277,7 +292,7 @@ test('desktop: the Android folder hint is not shown (user, 2026-12-13: Android o
   await expect(page.getByRole('button', { name: 'New User', exact: true })).toBeVisible()
   await expect(page.getByText(HINT)).toHaveCount(0)
   await startAsNewUser(page)
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(page.getByText(HINT)).toHaveCount(0)
 })
@@ -289,7 +304,7 @@ test.describe('on Android', () => {
     await page.goto('./')
     await expect(page.getByText(HINT)).toBeVisible()
     await startAsNewUser(page)
-    await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
     await expect(page.getByText(HINT)).toBeVisible()
   })
 })
@@ -381,7 +396,7 @@ const damagedBackup = () => {
 test('Import File: a file with a bad row can be restored after a confirm, or refused on Cancel (D72)', async ({ page }) => {
   await page.goto('./')
   await startAsNewUser(page)
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   const file = { name: 'damaged.json', mimeType: 'application/json', buffer: Buffer.from(damagedBackup()) }
 
   const cancelled = new Promise((resolve) => page.once('dialog', (d) => { resolve(d.message()); d.dismiss() }))
@@ -399,7 +414,7 @@ test('Import File: a file with a bad row can be restored after a confirm, or ref
 test('Import File: a file that is not JSON is refused and recovery is not offered (D72)', async ({ page }) => {
   await page.goto('./')
   await startAsNewUser(page)
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   page.on('dialog', () => { throw new Error('no confirm expected') })
   await page.locator('input[type=file]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{half a file') })
   await expect(page.getByRole('status')).toHaveText('This file could not be read.')
@@ -430,7 +445,7 @@ test('Existing User with a damaged folder file: cancel keeps the damaged message
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
 
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Restore Readable Entries' }).click()
   await expect(page.getByRole('status')).toHaveText(
@@ -455,7 +470,7 @@ test('Choose Folder in Settings: a damaged file there gets the same confirm (D72
   await page.goto('./')
   await startAsNewUser(page)
   await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Choose Folder' }).click()
   await expect(page.getByRole('status')).toContainText('Restored 1 entry. Skipped 1 damaged entry.')
@@ -469,7 +484,7 @@ test('Settings: restoring when the folder permission has lapsed shows Reconnect 
   await page.getByRole('button', { name: 'Existing User' }).click()
   await page.getByLabel('Where are you from?').selectOption({ label: 'Bangladesh (BDT)' })
   await page.getByRole('button', { name: 'Save' }).click()
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('button', { name: 'Restore Readable Entries' })).toBeVisible()
   // Let the automatic backup finish first (it runs 2 seconds after a change), or it would notice the lapse by itself.
   await expect.poll(() => page.evaluate(() => new Promise((resolve) => {
@@ -492,7 +507,7 @@ test('Restore a Copy says another tab is saving while another tab holds the back
   // Held until this tab closes; resolves once the lock is granted. The app's own automatic save may still be queued behind it, which must not matter.
   await other.evaluate(() => new Promise((granted) => navigator.locks.request('tessora-backup', () => (granted(), new Promise(() => {})))))
   page.on('dialog', (dialog) => dialog.accept())
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
   await expect(page.getByRole('status')).toHaveText('Another Tessora tab is saving. Try again in a moment.')
 })

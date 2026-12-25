@@ -8,11 +8,11 @@ import { BackupBanner } from './components/BackupBanner.jsx'
 import { CountryPicker } from './components/CountryPicker.jsx'
 import { HomeScreenHint } from './components/HomeScreenHint.jsx'
 import { MessageArea } from './components/MessageArea.jsx'
-import { NavBar } from './components/NavBar.jsx'
+import { NavBar, SettingsButton } from './components/NavBar.jsx'
 import { ReconnectButton } from './components/ReconnectButton.jsx'
 import { StorageWarning } from './components/StorageWarning.jsx'
 import { UpdateNotice } from './components/UpdateNotice.jsx'
-import { backupReminder, lastExportedLine } from './lib/backup-reminder.js'
+import { backupReminder, exportedPill } from './lib/backup-reminder.js'
 import { currencyFor } from './lib/currencies.js'
 import { checkPersistence, markWarningShown } from './lib/persist.js'
 import { shouldShowHomeScreenHint } from './lib/platform.js'
@@ -108,38 +108,45 @@ export function App() {
   })
 
   return (
-    <main>
-      {showStorageWarning && <StorageWarning />}
-      {showHint && <HomeScreenHint />}
-      {needRefresh && <UpdateNotice onUpdate={() => updateServiceWorker(true)} />}
-      <h1>{__APP_NAME__}</h1>
+    <>
+      <header className="top">
+        <h1 className="wordmark">{__APP_NAME__}</h1>
+        {ready && <NavBar page={page} onPage={setPage} />}
+        <div className="top-right">
+          {ready && <span className="status-pill">{exportedPill(lastExportAt)}</span>}
+          {ready && <SettingsButton page={page} onPage={setPage} />}
+        </div>
+      </header>
       <MessageArea message={message} />
-      {firstRunDone === false && <FirstRunPage onDone={finishFirstRun} show={setMessage} />}
-      {firstRunDone && country === null && <CountryPicker current={null} onSaved={(r) => setCountry(r.country)} show={setMessage} />}
-      {firstRunDone && country !== undefined && country !== null && (
-        <>
-          {backupReminder(lastExportAt) && (
-            <BackupBanner
-              text={backupReminder(lastExportAt)}
-              onExport={async () => {
-                setMessage((await exportBackup()).message)
-                readLastExport()
-              }}
-            />
-          )}
-          <p>{lastExportedLine(lastExportAt)}</p>
-          {needsReconnect && page === 'habits' && <ReconnectButton onResult={onFolderResult} />}
-          {page === 'habits' && <HabitsPage show={setMessage} />}
-          {page === 'notes' && <NotesPage show={setMessage} />}
-          {page === 'tasks' && <TasksPage show={setMessage} />}
-          {page === 'dashboard' && <DashboardPage />}
-          {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} />}
-          {page === 'settings' && (
-            <SettingsPage country={country} onSaved={(r) => setCountry(r.country)} needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} show={setMessage} />
-          )}
-          <NavBar page={page} onPage={setPage} />
-        </>
-      )}
-    </main>
+      <main>
+        {showStorageWarning && <StorageWarning />}
+        {showHint && <HomeScreenHint />}
+        {needRefresh && <UpdateNotice onUpdate={() => updateServiceWorker(true)} />}
+        {firstRunDone === false && <FirstRunPage onDone={finishFirstRun} show={setMessage} />}
+        {firstRunDone && country === null && <CountryPicker current={null} onSaved={(r) => setCountry(r.country)} show={setMessage} />}
+        {firstRunDone && country !== undefined && country !== null && (
+          <>
+            {backupReminder(lastExportAt) && (
+              <BackupBanner
+                text={backupReminder(lastExportAt)}
+                onExport={async () => {
+                  setMessage((await exportBackup()).message)
+                  readLastExport()
+                }}
+              />
+            )}
+            {needsReconnect && page === 'habits' && <ReconnectButton onResult={onFolderResult} />}
+            {page === 'habits' && <HabitsPage show={setMessage} />}
+            {page === 'notes' && <NotesPage show={setMessage} />}
+            {page === 'tasks' && <TasksPage show={setMessage} />}
+            {page === 'dashboard' && <DashboardPage />}
+            {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} />}
+            {page === 'settings' && (
+              <SettingsPage country={country} onSaved={(r) => setCountry(r.country)} needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} show={setMessage} />
+            )}
+          </>
+        )}
+      </main>
+    </>
   )
 }

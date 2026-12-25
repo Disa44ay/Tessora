@@ -54,7 +54,7 @@ export function DashboardPage() {
 
   return (
     <section>
-      <h2>Dashboard</h2>
+      <h2>Today</h2>
       <ChartsSection today={today} onDay={openDay} />
       {shown && (
         <>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backupReminder, lastExportedLine } from '../../src/lib/backup-reminder.js'
+import { backupReminder, exportedPill } from '../../src/lib/backup-reminder.js'
 
 const NOW = new Date('2026-12-10T12:00:00.000Z')
 const DAY = 86_400_000
@@ -21,9 +21,12 @@ describe('backupReminder', () => {
   })
 })
 
-describe('lastExportedLine', () => {
-  it('says never, or the local date of the last export', () => {
-    expect(lastExportedLine(undefined)).toBe('Last exported: never')
-    expect(lastExportedLine(new Date(2026, 11, 8, 9).toISOString())).toBe('Last exported: 2026-12-08')
+// User, 2026-12-26 (design reference): the header pill says "Exported: Dec 14" or "Not exported yet".
+describe('exportedPill', () => {
+  it('says not exported yet, or the local day of the last export as month and day', () => {
+    expect(exportedPill(undefined)).toBe('Not exported yet')
+    expect(exportedPill(null)).toBe('Not exported yet')
+    expect(exportedPill(new Date(2026, 11, 8, 9).toISOString())).toBe('Exported: Dec 8')
+    expect(exportedPill(new Date(2026, 11, 14, 23, 30).toISOString())).toBe('Exported: Dec 14')
   })
 })
