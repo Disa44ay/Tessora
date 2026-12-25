@@ -163,6 +163,19 @@ describe('loadMonth', () => {
     expect(month.habits.map((h) => h.name)).toEqual(['Gym'])
     expect([...month.ticks.get(habit.id)]).toEqual(['2026-12-01'])
   })
+  // User, 2026-12-26: the grid shows a habit only from the month it starts; earlier months do not list it.
+  it('leaves a habit out of the months before its start month and lists it from that month on', async () => {
+    await add('habits', { name: 'Late', start_date: '2026-12-10' })
+    await add('habits', { name: 'Old', ...dates })
+    expect((await loadMonth(2026, 11)).habits.map((h) => h.name)).toEqual(['Old'])
+    expect((await loadMonth(2026, 12)).habits.map((h) => h.name)).toEqual(['Late', 'Old'])
+    expect((await loadMonth(2027, 1)).habits.map((h) => h.name)).toEqual(['Late', 'Old'])
+  })
+  it('lists a habit that starts on the last day of the month, and not one that starts the day after', async () => {
+    await add('habits', { name: 'Edge', start_date: '2026-11-30' })
+    await add('habits', { name: 'Next', start_date: '2026-12-01' })
+    expect((await loadMonth(2026, 11)).habits.map((h) => h.name)).toEqual(['Edge'])
+  })
   it('lists habits in the order they were created', async () => {
     await add('habits', { name: 'B', ...dates })
     await add('habits', { name: 'A', ...dates })

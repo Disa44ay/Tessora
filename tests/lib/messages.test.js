@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -176,6 +176,12 @@ describe('percentText', () => {
   })
   it('says no data when there is nothing to count, which is not 0%', () => {
     expect(percentText(null)).toBe('no data')
+  })
+})
+
+describe('NO_HABITS_THIS_MONTH', () => {
+  it('says no habit is listed for the month shown', () => {
+    expect(NO_HABITS_THIS_MONTH).toBe('No habits in this month.')
   })
 })
 

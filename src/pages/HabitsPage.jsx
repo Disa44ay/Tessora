@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks'
 import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../controllers/habits.js'
 import { localDate } from '../lib/date.js'
-import { habitMessage, tickMessage } from '../lib/messages.js'
+import { inHabitDates } from '../lib/habits.js'
+import { habitMessage, NO_HABITS_THIS_MONTH, tickMessage } from '../lib/messages.js'
 
 // Name and start date (user, 2026-12-26: no end date). A new habit starts today; Edit shows the start date.
 function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
@@ -107,12 +108,14 @@ export function HabitsPage({ show }) {
               <th scope="row">{habit.name}</th>
               {data.days.map((day) => (
                 <td key={day}>
-                  <input
-                    type="checkbox"
-                    aria-label={`${habit.name} ${day}`}
-                    checked={data.ticks.get(habit.id)?.has(day) ?? false}
-                    onChange={(e) => tick(habit, day, e.target.checked)}
-                  />
+                  {inHabitDates(habit, day) && (
+                    <input
+                      type="checkbox"
+                      aria-label={`${habit.name} ${day}`}
+                      checked={data.ticks.get(habit.id)?.has(day) ?? false}
+                      onChange={(e) => tick(habit, day, e.target.checked)}
+                    />
+                  )}
                 </td>
               ))}
               <td>
@@ -123,6 +126,7 @@ export function HabitsPage({ show }) {
         </tbody>
       </table>
       </div>
+      {data.habits.length === 0 && <p>{NO_HABITS_THIS_MONTH}</p>}
       {editing && (
         <HabitForm key={editing.id} habit={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />
       )}

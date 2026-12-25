@@ -123,6 +123,9 @@ const EMPTY_DASHBOARD = {
 }
 export const emptyDashboardMessage = (kind) => EMPTY_DASHBOARD[kind]
 
+// Habits screen: shown in place of the grid rows when no habit has started by the end of the month (user, 2026-12-26: wording taken as the recommended option).
+export const NO_HABITS_THIS_MONTH = 'No habits in this month.'
+
 // Charts (user, 2026-12-13). What a tap on a bar or slice says, and what an empty chart says. kind is 'bars', 'money' or 'pie'.
 export const barTapText = (bar) => `${bar.label}: ${percentText(bar.percent)}`
 export const moneyBarTapText = (bar, currency) =>

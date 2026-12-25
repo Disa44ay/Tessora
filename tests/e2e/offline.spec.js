@@ -322,6 +322,27 @@ test('two habits that differ only in capitals are joined when the app opens, wit
   await expect(page.getByLabel(/^walk \d{4}-\d{2}-01$/)).toHaveCount(0)
 })
 
+// User, 2026-12-26: the grid starts at the habit's start date. Earlier days in its first month have no box, and earlier months do not list it.
+test('habits: the grid starts at the start date, and an earlier month says no habit is listed', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByLabel('Habit').fill('Gym')
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+  const today = await page.evaluate(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  const firstOfMonth = `${today.slice(0, 8)}01`
+  await expect(page.getByLabel(`Gym ${today}`)).toHaveCount(1)
+  await expect(page.getByLabel(`Gym ${firstOfMonth}`)).toHaveCount(today === firstOfMonth ? 1 : 0)
+  await page.getByRole('button', { name: 'Previous Month' }).click()
+  await expect(page.getByText('No habits in this month.')).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Gym' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Next Month' }).click()
+  await expect(page.getByLabel(`Gym ${today}`)).toHaveCount(1)
+})
+
 // User, 2026-12-13 (changed 2026-12-26: no end date): an edit that clears the start date is not saved, shows a message, and the date stays as it was.
 // Written after the behaviour existed (the controller already refused it), so it was not red first.
 test('habits: clearing the start date in Edit is refused with a message and the date stays as it was', async ({ page }) => {

@@ -78,9 +78,10 @@ export async function setTick(habitId, day, done, today) {
 // Live habits in creation order, and for each the set of ticked days this month that count (inside the habit's dates).
 export async function loadMonth(year, month) {
   const days = daysOfMonth(year, month)
-  const habits = (await list('habits')).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
   const first = days[0]
   const last = days[days.length - 1]
+  // A habit is listed from the month it starts; earlier months do not show it (user, 2026-12-26).
+  const habits = (await list('habits', (h) => h.start_date <= last)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
   const logs = await list('habit_logs', (r) => r.date >= first && r.date <= last)
   const latest = new Map()
   for (const r of logs) {
