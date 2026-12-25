@@ -21,7 +21,7 @@ The five sections and the dashboard work. The screens are plain on purpose: the 
 - [ ] 2-week daily-use gate
 
 ## What it does
-- **Habits and goals:** a grid of habit rows by day for one month, with Previous and Next month. A tick is one tap. A habit has a start and an end date, and a day outside them, or a day that has not come yet, cannot be ticked. Two habits cannot share a name, ignoring capitals.
+- **Habits and goals:** a grid of habit rows by day for one month, with Previous and Next month. A tick is one tap. A habit has a start date and no end date, and a day before it, or a day that has not come yet, cannot be ticked. Two habits cannot share a name, ignoring capitals.
 - **Money:** type an amount and a description, pick a category and a date, then tap Income or Expense. Built-in categories come with the app and you can add your own. The month list and totals are per currency, and different currencies are never added together.
 - **To-dos:** text, date and time, all required. Pending to-dos come first by earliest due time, then "not done" ones, then done ones. A to-do that is still unticked 24 hours after its time shows "not done". When the app opens, it tells you how many pending to-dos are due.
 - **Notes:** an optional title and a body. Search finds text in either, ignores capital letters, and matches part of a word.

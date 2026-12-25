@@ -26,7 +26,7 @@ deleted_at  ISO datetime | null   // soft delete
 | notes | title (optional), body |
 | money | kind (expense/income), amount_minor (int), currency (ISO 4217 code, e.g. "BDT"), description, category (name), occurred_at |
 | categories | name, kind (expense/income); custom entries only |
-| habits | name, start_date, end_date (both required, D71) |
+| habits | name, start_date (required; an old `end_date` may be stored but is ignored, D75) |
 | habit_logs | habit_id, date, done |
 | snapshots | taken_at, data (full export blob) |
 | meta | key, value. Device-only settings (`last_export_at`, `persist_granted`, `persist_warning_shown`, `storage_folder`, `backup_pending`, `backup_written_at`, `backup_day`, `country`, `currency`). Not exported, except `country` and `currency`, which export as `settings` (D28) |
