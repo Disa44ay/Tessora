@@ -155,7 +155,9 @@ Optional title and body; add, search, edit, delete.
 ### Task 10: Design (skin)
 Give the plain screens from Tasks 4 to 9 their visual design: colours, spacing and type, with the app's own look and the bottom bar on phones (D23). Until this task, every screen is a plain skeleton (D29).
 
-**Done when:** you approve the look on your phone.
+Built: the Porcelain & Sapphire look from `docs/design-reference` (D76), with the floating edit box, the habit grid from the start day (D75) and the rebuilt Today screen.
+
+**Done when:** you approve the look on your phone, light and dark.
 
 ### Task 11: Release hardening
 - [ ] Playwright smoke test: load app, go offline, add an entry, reload, entry still there.
