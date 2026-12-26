@@ -17,7 +17,27 @@ export function EditDialog({ title, show, onClose, children }) {
     show('') // an older message belongs to an older action, so the box starts empty
     box.current.showModal()
     box.current.focus() // D77: the box takes focus itself, so a phone does not raise the keyboard over Save
-    return () => box.current?.close()
+    // D79: a phone keyboard shrinks the visible area, not the page. While it is smaller than the page, fit the box inside it (it scrolls), so Save stays reachable.
+    const vv = window.visualViewport
+    function fit() {
+      const d = box.current
+      if (!d) return
+      const shrunk = vv && vv.height < window.innerHeight - 1
+      d.style.top = shrunk ? `${vv.offsetTop}px` : ''
+      d.style.bottom = shrunk ? `${window.innerHeight - vv.offsetTop - vv.height}px` : ''
+      d.style.maxHeight = shrunk ? `${vv.height - 16}px` : ''
+    }
+    if (vv) {
+      vv.addEventListener('resize', fit)
+      vv.addEventListener('scroll', fit)
+    }
+    return () => {
+      if (vv) {
+        vv.removeEventListener('resize', fit)
+        vv.removeEventListener('scroll', fit)
+      }
+      box.current?.close()
+    }
   }, [])
 
   function close() {

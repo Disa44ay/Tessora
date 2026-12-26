@@ -672,6 +672,45 @@ test('the edit box focuses the box itself, not its first field, and its Save but
   await expect(box.getByRole('button', { name: 'Save Changes' })).toBeInViewport()
 })
 
+// User, 2026-12-27 (D79 Q1): a phone keyboard shrinks the visible area, so the open edit box fits inside it and scrolls, and Save stays reachable.
+// The test stubs window.visualViewport, which is what Chrome on Android changes when the keyboard opens (headless Chromium has no keyboard).
+test('the edit box fits the visible area when a keyboard shrinks it, and Save Changes can be scrolled into that area', async ({ page }) => {
+  await page.addInitScript(() => {
+    const vv = new EventTarget()
+    Object.assign(vv, { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    window.__keyboard = (height, offsetTop) => {
+      vv.height = height
+      vv.offsetTop = offsetTop
+      vv.dispatchEvent(new Event('resize'))
+    }
+  })
+  await page.setViewportSize({ width: 390, height: 707 })
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await page.getByLabel('Note', { exact: true }).fill('milk')
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const box = page.getByRole('dialog')
+  await expect(box).toBeVisible()
+  const normalHeight = (await box.boundingBox()).height
+  for (const offsetTop of [0, 120]) {
+    await page.evaluate(([h, top]) => window.__keyboard(h, top), [340, offsetTop])
+    await expect.poll(async () => (await box.boundingBox()).height, `box shrinks with the visible area (offset ${offsetTop})`).toBeLessThanOrEqual(340)
+    const rect = await box.boundingBox()
+    expect(rect.y, `box starts inside the visible area (offset ${offsetTop})`).toBeGreaterThanOrEqual(offsetTop - 0.5)
+    expect(rect.y + rect.height, `box ends inside the visible area (offset ${offsetTop})`).toBeLessThanOrEqual(offsetTop + 340 + 0.5)
+    const save = box.getByRole('button', { name: 'Save Changes' })
+    await save.scrollIntoViewIfNeeded()
+    const at = await save.boundingBox()
+    expect(at.y, `Save Changes is above the keyboard (offset ${offsetTop})`).toBeGreaterThanOrEqual(offsetTop - 0.5)
+    expect(at.y + at.height, `Save Changes is above the keyboard (offset ${offsetTop})`).toBeLessThanOrEqual(offsetTop + 340 + 0.5)
+  }
+  await page.evaluate(() => window.__keyboard(window.innerHeight, 0)) // the keyboard closes: the box returns to its normal size
+  await expect.poll(async () => (await box.boundingBox()).height, 'box returns to its normal height').toBeCloseTo(normalHeight, 0)
+})
+
 // User, 2026-12-27 (D77, mockup 01): Welcome is a Start Fresh card (country and Get Started) beside a Restore Data card.
 test('welcome: Start Fresh asks for the country and Get Started needs one, with the offline pill and no overflow', async ({ page }) => {
   await page.goto('./')
