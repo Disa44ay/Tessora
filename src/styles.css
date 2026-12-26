@@ -235,7 +235,7 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .card li { padding-inline: 0; }
 .subtitle { margin: -8px 0 20px; color: var(--ink-2); }
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0 0 16px; }
-.cards .card { margin: 0; padding: 16px; }
+.cards .card { min-width: 0; margin: 0; padding: 16px; }
 .figure { margin: 0; font: 600 1.75rem / 36px var(--font-ui); }
 .figure-lines { display: grid; gap: 2px; margin: 0; font: 600 1rem / 24px var(--font-ui); }
 .meta { margin: 2px 0 0; font-size: 0.8125rem; line-height: 18px; color: var(--ink-3); }
@@ -247,6 +247,8 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .dot[data-today="true"][data-ticked="true"] { background: var(--sapphire-fill); border-color: var(--sapphire-fill); }
 .month-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 @media (min-width: 900px) { .cards { grid-template-columns: repeat(4, 1fr); } }
+/* A 320 px phone has no room for seven day names; the strip keeps its dots and its text label. */
+@media (max-width: 359px) { .dot-day { font-size: 0; } }
 
 /* Two columns on wide screens: the form on the left, the list on the right. Settings uses two columns of cards. */
 .split, .grid2 { display: grid; gap: 24px; align-items: start; }
