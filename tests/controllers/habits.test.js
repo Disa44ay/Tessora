@@ -171,6 +171,12 @@ describe('loadMonth', () => {
     expect((await loadMonth(2026, 12)).habits.map((h) => h.name)).toEqual(['Late', 'Old'])
     expect((await loadMonth(2027, 1)).habits.map((h) => h.name)).toEqual(['Late', 'Old'])
   })
+  // A row with no start date (old data) must stay visible so its Edit button can fix it; D55 blocks backups while it exists.
+  it('still lists a habit that has no start date, in every month', async () => {
+    await db.habits.add({ id: 'old', name: 'Old', start_date: null, created_at: '2026-01-01T08:00:00.000Z', updated_at: '2026-01-01T08:00:00.000Z', deleted_at: null })
+    expect((await loadMonth(2026, 12)).habits.map((h) => h.name)).toEqual(['Old'])
+    expect((await loadMonth(2020, 1)).habits.map((h) => h.name)).toEqual(['Old'])
+  })
   it('lists a habit that starts on the last day of the month, and not one that starts the day after', async () => {
     await add('habits', { name: 'Edge', start_date: '2026-11-30' })
     await add('habits', { name: 'Next', start_date: '2026-12-01' })

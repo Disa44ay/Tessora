@@ -114,7 +114,7 @@ body {
 main {
   max-width: 1040px;
   margin: 0 auto;
-  padding: 24px clamp(16px, 4vw, 32px) calc(env(safe-area-inset-bottom) + 104px);
+  padding: 24px clamp(16px, 4vw, 32px) 0;
 }
 h2 { margin: 0 0 16px; font: 500 2rem / 40px var(--font-display); letter-spacing: -0.01em; }
 h3 { margin: 24px 0 8px; font: 600 1rem / 24px var(--font-ui); color: var(--ink); }
@@ -122,6 +122,9 @@ h4 { margin: 16px 0 8px; font: 600 0.875rem / 20px var(--font-ui); color: var(--
 section > h2 + * { margin-top: 0; }
 p { margin: 8px 0; }
 [role="alert"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 16px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+
+/* Footer: the licence line. On a phone it leaves room for the fixed tab bar. */
+.site-footer { margin: 0; padding: 32px 16px calc(env(safe-area-inset-bottom) + 84px); text-align: center; font-size: 0.8125rem; line-height: 18px; color: var(--ink-3); }
 
 /* Buttons: outlined by default, Obsidian for the main action, red text for delete. */
 button {
@@ -216,12 +219,13 @@ nav svg { width: 24px; height: 24px; flex-shrink: 0; }
   nav button:hover { background: var(--hairline); }
   nav button[aria-current="page"] { background: var(--action); color: var(--on-action); }
   nav svg { display: none; }
-  main { padding-bottom: 32px; }
+  .site-footer { padding-bottom: 24px; }
   html { scroll-padding-bottom: 24px; }
 }
 
 /* Edit box: a native modal dialog centred over a dimmed page (user, 2026-12-26). */
-dialog { width: min(92vw, 480px); max-height: 90vh; overflow: auto; padding: 20px; border: 1px solid var(--hairline); border-radius: var(--radius-card); background: var(--card); color: var(--ink); }
+dialog { width: min(92vw, 480px); max-height: 90vh; overflow: auto; padding: 0; border: 1px solid var(--hairline); border-radius: var(--radius-card); background: var(--card); color: var(--ink); }
+dialog .dialog-body { padding: 20px; }
 dialog::backdrop { background: rgba(20, 22, 25, 0.45); }
 dialog h3 { margin: 0 0 12px; font: 500 1.375rem / 28px var(--font-display); }
 dialog form { margin: 0; padding: 0; border: 0; }
@@ -261,9 +265,10 @@ dialog form { margin: 0; padding: 0; border: 0; }
   .grid2 { grid-template-columns: 1fr 1fr; }
 }
 
-/* Welcome: the two ways in, in one calm card. */
-.welcome { max-width: 480px; margin: 48px auto 0; text-align: center; }
-.welcome .actions { justify-content: center; }
+/* Welcome: New User, and a Restore Data card. */
+.welcome { max-width: 480px; margin: 48px auto 0; }
+.welcome .card { margin-top: 16px; }
+.welcome .actions { margin: 12px 0 0; }
 
 /* Charts sit in cards. */
 canvas { max-width: 100%; }

@@ -25,6 +25,29 @@ test('the app opens offline and never contacts another website', async ({ page, 
   expect([...origins]).toEqual([new URL(baseURL).origin])
 })
 
+// User, 2026-12-26 (design reference): Welcome has a Restore Data card with Choose Backup File and, where the browser can
+// pick a folder, Choose Folder; every page ends with the licence footer.
+test('welcome: the Restore Data card offers a backup file and a folder, and the footer shows on every page', async ({ page }) => {
+  await page.addInitScript(() => { window.showDirectoryPicker = async () => { throw new DOMException('closed', 'AbortError') } })
+  await page.goto('./')
+  const card = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Restore Data' }) })
+  await expect(card.getByLabel('Choose Backup File')).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Choose Folder' })).toBeVisible()
+  const footer = page.getByRole('contentinfo')
+  await expect(footer).toHaveText('MIT Licensed · github.com/Disa44ay/Tessora')
+  await startAsNewUser(page)
+  await expect(footer).toBeVisible()
+  await footer.scrollIntoViewIfNeeded()
+  // Whatever is on top at the middle of the footer's text must be the footer: on a phone the fixed tab bar must not cover it.
+  const onTop = await footer.evaluate((el) => {
+    const r = document.createRange()
+    r.selectNodeContents(el)
+    const t = r.getBoundingClientRect()
+    return document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2) === el
+  })
+  expect(onTop).toBe(true)
+})
+
 // User, 2026-12-26: Inter and Newsreader ship inside the app (OFL), so the fonts also load with no network.
 test('the Inter and Newsreader fonts load from the app with the network off', async ({ page, context }) => {
   await page.goto('./')
@@ -304,7 +327,7 @@ test('desktop: the Android folder hint is not shown (user, 2026-12-13: Android o
 test.describe('on Android', () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 12; Infinix X663) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36' })
 
-  test('the hint shows on the Existing User step and in Settings', async ({ page }) => {
+  test('the hint shows on the Welcome step and in Settings', async ({ page }) => {
     await page.goto('./')
     await expect(page.getByText(HINT)).toBeVisible()
     await startAsNewUser(page)
@@ -358,6 +381,9 @@ test('notes: Edit opens a floating box, an untouched close is silent, a changed 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(box).toBeVisible()
   await expect(box.getByRole('button', { name: 'Save Changes' })).toBeVisible()
+  await box.click({ position: { x: 4, y: 4 } }) // the edge of the box is part of the box, not the backdrop
+  await expect(box).toBeVisible()
+  expect(asked).toEqual([])
   await page.keyboard.press('Escape')
   await expect(box).toHaveCount(0)
   expect(asked).toEqual([]) // nothing was changed, so nothing was asked
@@ -486,7 +512,7 @@ test('Existing User with a damaged folder file: cancel keeps the damaged message
   await page.goto('./')
   await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
   const asked = new Promise((resolve) => page.once('dialog', (d) => { resolve(d.message()); d.dismiss() }))
-  await page.getByRole('button', { name: 'Existing User' }).click()
+  await page.getByRole('button', { name: 'Choose Folder' }).click()
   expect(await asked).toBe(RECOVER_CONFIRM)
   await expect(page.getByRole('status')).toContainText('The backup file is damaged.')
   await page.getByLabel('Where are you from?').selectOption({ label: 'Bangladesh (BDT)' }) // an empty app asks for the country once (F21)
@@ -508,7 +534,7 @@ test('Existing User with a damaged folder file: accepting the confirm restores a
   await page.goto('./')
   await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
   page.once('dialog', (d) => d.accept())
-  await page.getByRole('button', { name: 'Existing User' }).click()
+  await page.getByRole('button', { name: 'Choose Folder' }).click()
   await expect(page.getByRole('status')).toHaveText(
     'Restored 1 entry. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
   )
@@ -529,7 +555,7 @@ test('Settings: restoring when the folder permission has lapsed shows Reconnect 
   await page.goto('./')
   await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
   page.once('dialog', (d) => d.dismiss())
-  await page.getByRole('button', { name: 'Existing User' }).click()
+  await page.getByRole('button', { name: 'Choose Folder' }).click()
   await page.getByLabel('Where are you from?').selectOption({ label: 'Bangladesh (BDT)' })
   await page.getByRole('button', { name: 'Save' }).click()
   await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()

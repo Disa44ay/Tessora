@@ -34,14 +34,16 @@ export function EditDialog({ title, show, onClose, children }) {
         close()
       }}
       onClick={(e) => {
-        if (e.target === box.current) close() // a tap on the dimmed area behind the box
+        if (e.target === box.current) close() // a tap on the dimmed area behind the box (the box has no padding of its own, so its edge is not this)
       }}
     >
-      <h3 id="edit-title">{title}</h3>
-      {children(close)}
-      <p className="dialog-message" aria-live="polite">
-        {message}
-      </p>
+      <div className="dialog-body">
+        <h3 id="edit-title">{title}</h3>
+        {children(close)}
+        <p className="dialog-message" aria-live="polite">
+          {message}
+        </p>
+      </div>
     </dialog>
   )
 }

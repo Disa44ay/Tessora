@@ -148,6 +148,7 @@ export function App() {
           </>
         )}
       </main>
+      <footer className="site-footer">MIT Licensed · github.com/Disa44ay/Tessora</footer>
     </MessageContext.Provider>
   )
 }

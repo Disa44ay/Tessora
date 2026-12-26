@@ -2,7 +2,7 @@ import { recoverFromFile, recoverFromFolder, startFromFile, startFromFolder } fr
 import { FolderPromptHint } from '../components/FolderPromptHint.jsx'
 import { RECOVER_CONFIRM } from '../lib/messages.js'
 
-// D36: two buttons. Where the browser can pick a folder, "Existing User" reads it; otherwise it asks for a backup file.
+// D36: New User, or restore data. Restore Data takes a backup file, and a folder where the browser can pick one (labels from the design reference, user 2026-12-26).
 export function FirstRunPage({ onDone, show }) {
   const canPickFolder = Boolean(globalThis.showDirectoryPicker)
 
@@ -26,17 +26,19 @@ export function FirstRunPage({ onDone, show }) {
   return (
     <section className="welcome">
       <h2>Welcome</h2>
-      <div className="actions">
-        <button onClick={onDone}>New User</button>
-        {canPickFolder && <button onClick={fromFolder}>Existing User</button>}
-      </div>
-      {canPickFolder ? (
-        <FolderPromptHint />
-      ) : (
+      <button className="prominent" onClick={onDone}>New User</button>
+      <div className="card">
+        <h3>Restore Data</h3>
         <label>
-          Existing User: Choose Your Backup File <input type="file" accept=".json,application/json" onChange={fromFile} />
+          Choose Backup File <input type="file" accept=".json,application/json" onChange={fromFile} />
         </label>
-      )}
+        {canPickFolder && (
+          <div className="actions">
+            <button onClick={fromFolder}>Choose Folder</button>
+          </div>
+        )}
+        {canPickFolder && <FolderPromptHint />}
+      </div>
     </section>
   )
 }
