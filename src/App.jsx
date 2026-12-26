@@ -121,6 +121,12 @@ export function App() {
         {ready && <NavBar page={page} onPage={goTo} />}
         <div className="top-right">
           {ready && <span className="status-pill">{exportedPill(lastExportAt)}</span>}
+          {firstRunDone === false && (
+            <span className="status-pill">
+              <span className="pill-long">100% Offline · Private by Design</span>
+              <span className="pill-short">Offline</span>
+            </span>
+          )}
           {ready && <SettingsButton page={page} onPage={goTo} />}
         </div>
       </header>

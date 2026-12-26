@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test'
 
-// F21: after "New user" the app asks for the country once.
+// D77: the Start Fresh card on Welcome takes the country and Get Started in one step.
 async function startAsNewUser(page, country = 'Bangladesh') {
-  await page.getByRole('button', { name: 'New User', exact: true }).click()
-  await page.getByLabel('Where are you from?').selectOption({ label: `${country} (${{ Bangladesh: 'BDT' }[country]})` })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('Region & Currency').selectOption({ label: `${country} (${{ Bangladesh: 'BDT' }[country]})` })
+  await page.getByRole('button', { name: 'Get Started', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
 }
 
@@ -71,13 +70,13 @@ test('the manifest is scoped to /Tessora/ (D33, D37)', async ({ page }) => {
   expect(manifest.id).toBe('/Tessora/')
 })
 
-test('first run: New user reaches the app and the backup reminder asks for a first export (D36)', async ({ page }) => {
+test('first run: Get Started reaches the app and the backup reminder asks for a first export (D36)', async ({ page }) => {
   await page.goto('./')
   await startAsNewUser(page)
   await expect(page.getByText('Not exported yet')).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: 'No backup yet. Export now.' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'New User', exact: true })).toHaveCount(0) // asked once
+  await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toHaveCount(0) // asked once
 })
 
 test('export downloads a Tessora backup and importing it again works offline', async ({ page, context }) => {
@@ -316,7 +315,7 @@ const HINT = 'Android asks twice. Tap Allow both times.'
 
 test('desktop: the Android folder hint is not shown (user, 2026-12-13: Android only)', async ({ page }) => {
   await page.goto('./')
-  await expect(page.getByRole('button', { name: 'New User', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toBeVisible()
   await expect(page.getByText(HINT)).toHaveCount(0)
   await startAsNewUser(page)
   await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
@@ -671,4 +670,26 @@ test('the edit box focuses the box itself, not its first field, and its Save but
   await expect(box).toBeVisible()
   expect(await page.evaluate(() => document.activeElement.tagName)).toBe('DIALOG')
   await expect(box.getByRole('button', { name: 'Save Changes' })).toBeInViewport()
+})
+
+// User, 2026-12-27 (D77, mockup 01): Welcome is a Start Fresh card (country and Get Started) beside a Restore Data card.
+test('welcome: Start Fresh asks for the country and Get Started needs one, with the offline pill and no overflow', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.getByRole('heading', { name: 'Start Fresh' })).toBeVisible()
+  const wide = page.viewportSize().width >= 900 // mockup 01: the phone view has the picture and the cards, no tagline lines
+  for (const line of ['A quiet, local-first companion for your habits, money, to-dos, and notes.', 'No accounts. No cloud. No tracking. Everything stays privately on your device.']) {
+    await expect(page.getByText(line)).toBeVisible({ visible: wide })
+  }
+  await expect(page.getByRole('banner').locator('.status-pill')).toBeVisible()
+  await expect(page.getByRole('banner').locator('.status-pill')).toContainText('Offline')
+  await expect(page.getByRole('button', { name: 'New User' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Get Started', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Choose a country from the list.')
+  await expect(page.getByRole('heading', { name: 'Start Fresh' })).toBeVisible() // still on Welcome
+  for (const width of [320, 360, 390, 412, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    const outside = await page.evaluate(() => [...document.querySelectorAll('.welcome *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length)
+    expect(outside, `nothing sticks out at ${width}`).toBe(0)
+  }
 })
