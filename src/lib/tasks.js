@@ -14,6 +14,13 @@ export function sortTasks(tasks, now) {
   return [...tasks].sort((a, b) => rank[statusOf(a, now)] - rank[statusOf(b, now)] || Date.parse(a.due) - Date.parse(b.due))
 }
 
+// D79: Today's Focus is the first three of today's pending to-dos, earliest due first. Pending is D22's; "today" is the local date of the due time.
+export function focusTasks(tasks, now) {
+  const today = localDate(now)
+  const pending = tasks.filter((t) => statusOf(t, now) === 'pending' && localDate(new Date(t.due)) === today)
+  return sortTasks(pending, now).slice(0, 3)
+}
+
 // The reminder on open counts pending to-dos whose due time has come. Not-done ones are not counted (user, 2026-12-11).
 export function reminderCount(tasks, now) {
   return tasks.filter((t) => statusOf(t, now) === 'pending' && Date.parse(t.due) <= now.getTime()).length
