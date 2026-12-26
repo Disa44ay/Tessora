@@ -3,7 +3,7 @@ import { EditDialog } from '../components/EditDialog.jsx'
 import { addCategory, addEntry, deleteEntry, editEntry, loadMoney } from '../controllers/money.js'
 import { DEFAULT_CATEGORY, categoriesFor } from '../lib/categories.js'
 import { localDate } from '../lib/date.js'
-import { categoryMessage, moneyMessage } from '../lib/messages.js'
+import { categoryMessage, DELETE_CANCELLED, moneyMessage } from '../lib/messages.js'
 import { formatMoney, typedAmount } from '../lib/money.js'
 
 // Every name a user can pick on the add form, once: the buttons decide Income or Expense.
@@ -95,7 +95,7 @@ export function MoneyPage({ currency, show }) {
   }
 
   async function remove(entry) {
-    if (!confirm('Confirm delete?')) return
+    if (!confirm('Confirm delete?')) return show(DELETE_CANCELLED)
     show(moneyMessage(await deleteEntry(entry.id), 'delete'))
     refresh()
   }

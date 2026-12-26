@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
 import { addTask, deleteTask, editTask, loadTasks, setDone } from '../controllers/tasks.js'
-import { taskMessage } from '../lib/messages.js'
+import { DELETE_CANCELLED, taskMessage } from '../lib/messages.js'
 import { localParts } from '../lib/tasks.js'
 
 // Text, date and time. Used to add a to-do and to edit one; all three are required.
@@ -72,7 +72,7 @@ export function TasksPage({ show }) {
   }
 
   async function remove(task) {
-    if (!confirm('Confirm delete?')) return
+    if (!confirm('Confirm delete?')) return show(DELETE_CANCELLED)
     show(taskMessage(await deleteTask(task.id), 'delete'))
     refresh()
   }

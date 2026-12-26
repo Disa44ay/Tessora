@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
 import { addNote, deleteNote, editNote, loadNotes } from '../controllers/notes.js'
-import { emptyNotesMessage, noteMessage } from '../lib/messages.js'
+import { DELETE_CANCELLED, emptyNotesMessage, noteMessage } from '../lib/messages.js'
 
 // Optional title and a required body. Used to add a note and to edit one.
 function NoteForm({ note, submitLabel, onSubmit, onCancel }) {
@@ -72,7 +72,7 @@ export function NotesPage({ show }) {
   }
 
   async function remove(note) {
-    if (!confirm('Confirm delete?')) return
+    if (!confirm('Confirm delete?')) return show(DELETE_CANCELLED)
     show(noteMessage(await deleteNote(note.id), 'delete'))
     refresh()
   }

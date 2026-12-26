@@ -16,6 +16,7 @@ export function EditDialog({ title, show, onClose, children }) {
   useEffect(() => {
     show('') // an older message belongs to an older action, so the box starts empty
     box.current.showModal()
+    box.current.focus() // D77: the box takes focus itself, so a phone does not raise the keyboard over Save
     return () => box.current?.close()
   }, [])
 
@@ -27,6 +28,7 @@ export function EditDialog({ title, show, onClose, children }) {
   return (
     <dialog
       ref={box}
+      tabIndex={-1}
       aria-labelledby="edit-title"
       onInput={() => setChanged(true)}
       onCancel={(e) => {

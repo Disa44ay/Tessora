@@ -605,3 +605,70 @@ test('a real browser lists the locks of one tab under one client id and another 
   expect(theirs).not.toBe(first)
 })
 
+// User, 2026-12-27 (D77): a cancelled delete says so on every screen that has Delete.
+test('a cancelled delete says "Delete cancelled." on Habits, Money, To-dos and Notes, and nothing is deleted', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const nav = page.getByRole('navigation')
+  page.on('dialog', (d) => d.dismiss())
+
+  await page.getByLabel('Habit', { exact: true }).fill('Walk')
+  await page.getByRole('button', { name: 'Add Habit' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
+  await expect(page.getByText('Walk', { exact: true })).toBeVisible()
+
+  await nav.getByRole('button', { name: 'Money' }).click()
+  await page.getByLabel('Amount (BDT)').fill('50')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(1)
+
+  await nav.getByRole('button', { name: 'To-dos' }).click()
+  await page.getByLabel('To-do', { exact: true }).fill('Pay rent')
+  await page.getByLabel('Date').fill('2026-12-30')
+  await page.getByLabel('Time').fill('09:00')
+  await page.getByRole('button', { name: 'Add To-Do' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
+  await expect(page.getByText('Pay rent')).toBeVisible()
+
+  await nav.getByRole('button', { name: 'Notes' }).click()
+  await page.getByLabel('Note', { exact: true }).fill('milk')
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
+  await expect(page.getByText('milk')).toBeVisible()
+})
+
+// User, 2026-12-27 (D77): a message clears only when the user taps a tab or the gear.
+test('a message stays through saves and clears on a tab tap or the gear', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await expect(page.getByRole('status')).toHaveText('Country set to Bangladesh. New entries use BDT.') // the Welcome message survives the step to Habits
+  await page.getByLabel('Habit', { exact: true }).fill('Walk')
+  await page.getByRole('button', { name: 'Add Habit' }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+  await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+  await expect(page.getByRole('status')).toHaveText('')
+  await page.getByLabel('Amount (BDT)').fill('50')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Expense saved.')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('status')).toHaveText('')
+})
+
+// User, 2026-12-27 (D77): the edit box focuses itself, so a phone does not raise the keyboard over Save.
+test('the edit box focuses the box itself, not its first field, and its Save button can be reached', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await page.getByLabel('Note', { exact: true }).fill('milk')
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const box = page.getByRole('dialog')
+  await expect(box).toBeVisible()
+  expect(await page.evaluate(() => document.activeElement.tagName)).toBe('DIALOG')
+  await expect(box.getByRole('button', { name: 'Save Changes' })).toBeInViewport()
+})

@@ -3,7 +3,7 @@ import { EditDialog } from '../components/EditDialog.jsx'
 import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../controllers/habits.js'
 import { localDate } from '../lib/date.js'
 import { inHabitDates } from '../lib/habits.js'
-import { habitMessage, NO_HABITS_THIS_MONTH, tickMessage } from '../lib/messages.js'
+import { DELETE_CANCELLED, habitMessage, NO_HABITS_THIS_MONTH, tickMessage } from '../lib/messages.js'
 
 // Name and start date (user, 2026-12-26: no end date). A new habit starts today; Edit shows the start date.
 function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
@@ -74,7 +74,7 @@ export function HabitsPage({ show }) {
   }
 
   async function remove(habit) {
-    if (!confirm('Confirm delete?')) return
+    if (!confirm('Confirm delete?')) return show(DELETE_CANCELLED)
     show(habitMessage(await deleteHabit(habit.id), 'delete'))
     refresh()
   }

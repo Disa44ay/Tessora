@@ -101,6 +101,12 @@ export function App() {
         setFirstRunDone(true)
       })
 
+  // D77: a message clears only when the user taps a tab or the gear.
+  const goTo = (next) => {
+    setMessage('')
+    setPage(next)
+  }
+
   const showHint = shouldShowHomeScreenHint({
     userAgent: navigator.userAgent,
     maxTouchPoints: navigator.maxTouchPoints,
@@ -112,10 +118,10 @@ export function App() {
     <MessageContext.Provider value={message}>
       <header className="top">
         <h1 className="wordmark">{__APP_NAME__}</h1>
-        {ready && <NavBar page={page} onPage={setPage} />}
+        {ready && <NavBar page={page} onPage={goTo} />}
         <div className="top-right">
           {ready && <span className="status-pill">{exportedPill(lastExportAt)}</span>}
-          {ready && <SettingsButton page={page} onPage={setPage} />}
+          {ready && <SettingsButton page={page} onPage={goTo} />}
         </div>
       </header>
       <MessageArea message={message} />
