@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { ChartsSection } from '../components/ChartsSection.jsx'
 import { DailyHabits } from '../components/DailyHabits.jsx'
+import { MoneySnapshot } from '../components/MoneySnapshot.jsx'
 import { loadDay, loadHabitDashboard, loadMoneyDashboard, loadTodaySummary } from '../controllers/dashboard.js'
 import { localDate } from '../lib/date.js'
 import { emptyDashboardMessage, percentText } from '../lib/messages.js'
@@ -10,7 +11,7 @@ const totalsText = (totals) =>
   totals.length === 0 ? 'no entries' : totals.map((t) => `Income: ${formatMoney(t.income, t.currency)}. Expense: ${formatMoney(t.expense, t.currency)}.`).join(' ')
 
 // Read-only. Editing an entry stays on the Money screen.
-export function DashboardPage({ currency, show }) {
+export function DashboardPage({ currency, show, onPage }) {
   const now = new Date()
   const today = localDate(now)
   const [year, setYear] = useState(now.getFullYear())
@@ -87,7 +88,12 @@ export function DashboardPage({ currency, show }) {
           </article>
         </div>
       )}
-      {summary && <DailyHabits habits={summary.habits} today={today} show={show} onChanged={() => setVersion((v) => v + 1)} />}
+      {summary && (
+        <div className="today-grid">
+          <DailyHabits habits={summary.habits} today={today} show={show} onChanged={() => setVersion((v) => v + 1)} />
+          <MoneySnapshot money={summary.money} hasMoney={summary.hasMoney} currency={currency} onLog={() => onPage('money')} />
+        </div>
+      )}
       <ChartsSection today={today} onDay={openDay} version={version} />
       {shown && (
         <div className="card">

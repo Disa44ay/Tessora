@@ -177,6 +177,7 @@ describe('loadTodaySummary', () => {
     expect(out).toEqual({
       habits: { ticked: 0, total: 0, rows: [], names: [], week: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((day) => ({ day, ticked: false })) },
       money: [],
+      hasMoney: false,
       todos: 0,
       notes: 0,
     })
@@ -190,6 +191,17 @@ describe('loadTodaySummary', () => {
     const out = (await loadTodaySummary(NOW)).habits
     expect([out.ticked, out.total]).toEqual([1, 2])
     expect(out.week.filter((d) => d.ticked).map((d) => d.day)).toEqual(['2026-12-02', '2026-12-04'])
+  })
+  // User, 2026-12-27 (D80): the Money Snapshot card shows the button only while there is no live money entry at all, in any month.
+  it('hasMoney is false with no entries and with only deleted ones, and true for an entry in another month while the month totals stay empty', async () => {
+    expect((await loadTodaySummary(NOW)).hasMoney).toBe(false)
+    const gone = (await addEntry({ kind: 'expense', amount: '5', day: '2026-12-02' })).entry
+    await deleteEntry(gone.id)
+    expect((await loadTodaySummary(NOW)).hasMoney).toBe(false)
+    await addEntry({ kind: 'income', amount: '9', day: '2026-11-15' })
+    const out = await loadTodaySummary(NOW)
+    expect(out.hasMoney).toBe(true)
+    expect(out.money).toEqual([])
   })
   // User, 2026-12-27 (D79, mockup 02): the Daily Habits card has one row per started habit, with the last 7 days ending today.
   it('gives one row per started habit with 7 days, and marks only the days inside the habit dates as counted', async () => {

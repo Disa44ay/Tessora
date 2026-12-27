@@ -262,6 +262,15 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .daily-head .daily-cell { min-height: 0; }
 .daily-empty-box { width: 28px; height: 28px; box-sizing: border-box; border-radius: 6px; background: var(--track); border: 1px dashed var(--slot-border); }
 .daily-hint { margin: 0; }
+.today-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 16px; }
+.today-grid .card { min-width: 0; margin: 0; }
+@media (min-width: 1100px) { .today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.money-rows { display: grid; gap: 8px; margin-top: 4px; }
+.money-line { display: grid; gap: 4px; margin: 0; overflow-wrap: anywhere; }
+.bar { display: block; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 999px; }
+.bar-income { background: var(--sapphire-fill); }
+.bar-expense { background: var(--ink-3); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .chip { max-width: 100%; border-radius: 999px; background: var(--card); color: var(--ink); border: 1px solid var(--hairline); font-weight: 500; overflow-wrap: anywhere; }
 @media (min-width: 600px) {

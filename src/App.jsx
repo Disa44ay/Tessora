@@ -152,7 +152,7 @@ export function App() {
             {page === 'habits' && <HabitsPage show={setMessage} />}
             {page === 'notes' && <NotesPage show={setMessage} />}
             {page === 'tasks' && <TasksPage show={setMessage} />}
-            {page === 'dashboard' && <DashboardPage currency={currencyFor(country)} show={setMessage} />}
+            {page === 'dashboard' && <DashboardPage currency={currencyFor(country)} show={setMessage} onPage={goTo} />}
             {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} />}
             {page === 'settings' && (
               <SettingsPage country={country} onSaved={(r) => setCountry(r.country)} needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} show={setMessage} />

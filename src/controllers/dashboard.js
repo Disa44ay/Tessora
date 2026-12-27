@@ -4,6 +4,7 @@ import { localDate } from '../lib/date.js'
 import { daysOfMonth, inHabitDates } from '../lib/habits.js'
 import { categoryTotals, dailyTotals, entriesOn, periodTotals, weeklyTotals } from '../lib/money-stats.js'
 import { list } from '../models/repo.js'
+import { db } from '../models/schema.js'
 import { newest } from './habits.js'
 import { loadMoney } from './money.js'
 import { loadNotes } from './notes.js'
@@ -104,6 +105,8 @@ export async function loadTodaySummary(now) {
       names: effective.map((h) => h.name),
     },
     money: periodTotals(entries, days[0], days[days.length - 1]),
+    // D80: any live money entry in any month, so the Money Snapshot button hides once the user has started. One first-match read, not a count (D14).
+    hasMoney: (await db.money.filter((m) => m.deleted_at === null).first()) !== undefined,
     todos: (await loadTasks(now)).tasks.filter((t) => t.status === 'pending').length,
     notes: (await loadNotes('')).length,
   }
