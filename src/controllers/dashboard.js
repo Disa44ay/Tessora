@@ -91,7 +91,18 @@ export async function loadTodaySummary(now) {
   const days = daysOfMonth(now.getFullYear(), now.getMonth() + 1)
   const { entries } = await loadMoney(now.getFullYear(), now.getMonth() + 1)
   return {
-    habits: { ticked: started.filter((h) => ticks.get(h.id)?.has(today)).length, total: started.length, week },
+    habits: {
+      ticked: started.filter((h) => ticks.get(h.id)?.has(today)).length,
+      total: started.length,
+      week,
+      // D79: the Daily Habits card. One row per started habit, the same set as the stat card; `names` is every live habit, so a starter chip hides once its habit exists (D78).
+      rows: started.map((h) => ({
+        id: h.id,
+        name: h.name,
+        days: week.map(({ day }) => ({ day, counted: inHabitDates(h, day), ticked: ticks.get(h.id)?.has(day) ?? false })),
+      })),
+      names: effective.map((h) => h.name),
+    },
     money: periodTotals(entries, days[0], days[days.length - 1]),
     todos: (await loadTasks(now)).tasks.filter((t) => t.status === 'pending').length,
     notes: (await loadNotes('')).length,

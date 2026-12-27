@@ -711,6 +711,85 @@ test('the edit box fits the visible area when a keyboard shrinks it, and Save Ch
   await expect.poll(async () => (await box.boundingBox()).height, 'box returns to its normal height').toBeCloseTo(normalHeight, 0)
 })
 
+// User, 2026-12-27 (D77): the 7-day strip on Today was cut off at the edge of its card on a 360 px phone. Each day must sit inside the card.
+// User, 2026-12-27 (D79, mockup 02): below 900 px the Habits stat card shows the count and today's dot only; the 7 days live on the Daily Habits card. From 900 px the strip fits its card.
+test('the Habits stat card shows only the count and today\'s dot below 900 px, and the 7-day strip fits its card from 900 px', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(page.locator('.cards .card').first()).toBeVisible()
+  for (const width of [320, 360, 390, 412, 600, 899, 900, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const r = await page.evaluate(() => {
+      const card = document.querySelector('.cards .card')
+      const box = card.getBoundingClientRect()
+      const visible = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'
+      const strip = card.querySelector('.dots')
+      const dot = card.querySelector('.today-dot')
+      const days = [...strip.querySelectorAll('.dot-day')].filter(visible).map((d) => d.getBoundingClientRect())
+      return {
+        stripShown: visible(strip),
+        dotShown: visible(dot),
+        dayCount: days.length,
+        overCard: days.filter((d) => d.right > box.right - 0.5 || d.left < box.left).length,
+        scrolls: strip.scrollWidth - strip.clientWidth,
+        page: document.documentElement.scrollWidth - innerWidth,
+      }
+    })
+    const phone = width < 900
+    expect(r.stripShown, `strip shown at ${width}`).toBe(!phone)
+    expect(r.dotShown, `today's dot shown at ${width}`).toBe(phone)
+    expect(r.dayCount, `visible day cells at ${width}`).toBe(phone ? 0 : 7)
+    expect(r.overCard, `every day sits inside its card at ${width}`).toBe(0)
+    expect(r.scrolls, `the strip does not overflow itself at ${width}`).toBeLessThanOrEqual(0)
+    expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+  }
+})
+
+// User, 2026-12-27 (D78, D79, mockup 02): the Daily Habits card has the four starter chips, then one row per started habit with the last 7 days, and a day can be ticked there.
+test('Today Daily Habits: a starter chip adds the habit, today can be ticked and unticked there, days before the start cannot', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.daily-card')
+  await expect(card.getByRole('heading', { name: 'Daily Habits' })).toBeVisible()
+  for (const name of ['Morning Hydration', 'Read 20 Pages', '15m Walk', 'No Late Screens']) await expect(card.getByRole('button', { name })).toBeVisible()
+  await card.getByRole('button', { name: 'Morning Hydration' }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+  await expect(card.getByRole('button', { name: 'Morning Hydration' })).toHaveCount(0) // D78: the chip hides once the habit exists
+  await expect(card.getByRole('button', { name: 'Read 20 Pages' })).toBeVisible()
+  await expect(card.locator('.daily-row')).toHaveCount(1)
+  await expect(card.locator('.daily-row .daily-cell')).toHaveCount(7)
+  await expect(card.getByRole('checkbox')).toHaveCount(1) // started today: the 6 days before the start have no box, as on the Habits grid
+  await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('0 / 1')
+  await card.getByRole('checkbox').check()
+  await expect(page.getByRole('status')).toHaveText(/^Ticked \d{4}-\d{2}-\d{2}\.$/)
+  await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('1 / 1')
+  await card.getByRole('checkbox').uncheck()
+  await expect(page.getByRole('status')).toHaveText(/^Unticked \d{4}-\d{2}-\d{2}\.$/)
+  await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('0 / 1')
+})
+
+test('Today Daily Habits: nothing sticks out at phone and desktop widths, even with a long habit name', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByLabel('Habit', { exact: true }).fill('A very long habit name that keeps going and going past the edge')
+  await page.getByRole('button', { name: 'Add Habit' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.daily-card')
+  await expect(card.locator('.daily-row')).toHaveCount(1)
+  for (const width of [320, 360, 390, 412, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const r = await page.evaluate(() => {
+      const c = document.querySelector('.daily-card').getBoundingClientRect()
+      const out = [...document.querySelectorAll('.daily-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
+      return { out, page: document.documentElement.scrollWidth - innerWidth }
+    })
+    expect(r.out, `nothing leaves the card at ${width}`).toBe(0)
+    expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+  }
+})
+
 // User, 2026-12-27 (D77, mockup 01): Welcome is a Start Fresh card (country and Get Started) beside a Restore Data card.
 test('welcome: Start Fresh asks for the country and Get Started needs one, with the offline pill and no overflow', async ({ page }) => {
   await page.goto('./')

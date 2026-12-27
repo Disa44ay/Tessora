@@ -15,7 +15,7 @@ const VIEWS = [
 const moneyTick = (currency) => (value) => (Number.isInteger(value) ? formatMoney(value, currency) : '')
 
 // Daily and weekly show one month, monthly shows one year, yearly shows every year (user, 2026-12-13).
-export function ChartsSection({ today, onDay }) {
+export function ChartsSection({ today, onDay, version = 0 }) {
   const now = new Date()
   const [view, setView] = useState('daily')
   const [year, setYear] = useState(now.getFullYear())
@@ -31,7 +31,7 @@ export function ChartsSection({ today, onDay }) {
     return () => {
       current = false
     }
-  }, [view, year, month, today])
+  }, [view, year, month, today, version])
 
   const step = (n) => {
     if (view === 'monthly') return setYear(year + n)

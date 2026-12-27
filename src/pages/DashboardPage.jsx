@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { ChartsSection } from '../components/ChartsSection.jsx'
+import { DailyHabits } from '../components/DailyHabits.jsx'
 import { loadDay, loadHabitDashboard, loadMoneyDashboard, loadTodaySummary } from '../controllers/dashboard.js'
 import { localDate } from '../lib/date.js'
 import { emptyDashboardMessage, percentText } from '../lib/messages.js'
@@ -9,7 +10,7 @@ const totalsText = (totals) =>
   totals.length === 0 ? 'no entries' : totals.map((t) => `Income: ${formatMoney(t.income, t.currency)}. Expense: ${formatMoney(t.expense, t.currency)}.`).join(' ')
 
 // Read-only. Editing an entry stays on the Money screen.
-export function DashboardPage({ currency }) {
+export function DashboardPage({ currency, show }) {
   const now = new Date()
   const today = localDate(now)
   const [year, setYear] = useState(now.getFullYear())
@@ -19,11 +20,12 @@ export function DashboardPage({ currency }) {
   const [shown, setShown] = useState(null)
   const [dayEntries, setDayEntries] = useState([])
   const [summary, setSummary] = useState(null)
+  const [version, setVersion] = useState(0) // bumped after a tick or a new habit here, so the cards, progress and charts reload
 
   useEffect(() => {
     loadHabitDashboard(today).then(setHabits)
     loadTodaySummary(new Date()).then(setSummary)
-  }, [today])
+  }, [today, version])
   useEffect(() => {
     setShown(null)
     loadMoneyDashboard(year, month).then(setMoney)
@@ -46,7 +48,10 @@ export function DashboardPage({ currency }) {
       {summary && (
         <div className="cards">
           <article className="card">
-            <h3>Habits</h3>
+            <h3>
+              Habits
+              <span className="dot today-dot" data-ticked={summary.habits.week[6]?.ticked === true} data-today="true" aria-hidden="true" />
+            </h3>
             <p className="figure">
               {summary.habits.ticked} / {summary.habits.total}
             </p>
@@ -82,7 +87,8 @@ export function DashboardPage({ currency }) {
           </article>
         </div>
       )}
-      <ChartsSection today={today} onDay={openDay} />
+      {summary && <DailyHabits habits={summary.habits} today={today} show={show} onChanged={() => setVersion((v) => v + 1)} />}
+      <ChartsSection today={today} onDay={openDay} version={version} />
       {shown && (
         <div className="card">
           <h3>Entries on {shown}</h3>

@@ -9,6 +9,9 @@ export function daysOfMonth(year, month) {
   return Array.from({ length: count }, (_, i) => `${prefix}-${String(i + 1).padStart(2, '0')}`)
 }
 
+// D78: the starter chips, used everywhere a chip set shows.
+export const STARTER_HABITS = ['Morning Hydration', 'Read 20 Pages', '15m Walk', 'No Late Screens']
+
 export function inHabitDates(habit, day) {
   return day >= habit.start_date // no end date (user, 2026-12-26); an end date stored by older data is ignored
 }

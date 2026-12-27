@@ -175,7 +175,7 @@ describe('loadTodaySummary', () => {
   it('is all zero with nothing saved, and the strip has the last 7 days ending today', async () => {
     const out = await loadTodaySummary(NOW)
     expect(out).toEqual({
-      habits: { ticked: 0, total: 0, week: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((day) => ({ day, ticked: false })) },
+      habits: { ticked: 0, total: 0, rows: [], names: [], week: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((day) => ({ day, ticked: false })) },
       money: [],
       todos: 0,
       notes: 0,
@@ -190,6 +190,32 @@ describe('loadTodaySummary', () => {
     const out = (await loadTodaySummary(NOW)).habits
     expect([out.ticked, out.total]).toEqual([1, 2])
     expect(out.week.filter((d) => d.ticked).map((d) => d.day)).toEqual(['2026-12-02', '2026-12-04'])
+  })
+  // User, 2026-12-27 (D79, mockup 02): the Daily Habits card has one row per started habit, with the last 7 days ending today.
+  it('gives one row per started habit with 7 days, and marks only the days inside the habit dates as counted', async () => {
+    const a = (await addHabit({ name: 'Gym', start_date: '2026-12-04' })).habit // starts today
+    const b = (await addHabit({ name: 'Read', start_date: '2026-11-20' })).habit // started before the week
+    await setTick(a.id, '2026-12-04', true, TODAY)
+    await setTick(b.id, '2026-12-02', true, TODAY)
+    const { rows } = (await loadTodaySummary(NOW)).habits
+    expect(rows.map((r) => r.name)).toEqual(['Gym', 'Read'])
+    const gym = rows[0]
+    expect(gym.days).toHaveLength(7)
+    expect(gym.days.map((d) => d.day)).toEqual(['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'])
+    expect(gym.days.filter((d) => d.counted).map((d) => d.day)).toEqual(['2026-12-04'])
+    expect(gym.days.filter((d) => d.ticked).map((d) => d.day)).toEqual(['2026-12-04'])
+    const read = rows[1]
+    expect(read.days.every((d) => d.counted)).toBe(true)
+    expect(read.days.filter((d) => d.ticked).map((d) => d.day)).toEqual(['2026-12-02'])
+  })
+  it('leaves a habit that has not started and a deleted habit out of the rows, and lists live names for the starter chips', async () => {
+    await addHabit({ name: 'Later', start_date: '2026-12-20' })
+    const gone = (await addHabit({ name: 'Gone', start_date: '2026-12-01' })).habit
+    await addHabit({ name: 'Gym', start_date: '2026-12-01' })
+    await deleteHabit(gone.id)
+    const { rows, names } = (await loadTodaySummary(NOW)).habits
+    expect(rows.map((r) => r.name)).toEqual(['Gym'])
+    expect(names.sort()).toEqual(['Gym', 'Later']) // a habit not started yet still hides its chip (D78); a deleted one does not
   })
   it('totals this month income and expense per currency and ignores other months', async () => {
     await addEntry({ kind: 'income', amount: '300', currency: 'BDT', category: 'salary', description: '', day: '2026-12-02' })
