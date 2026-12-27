@@ -254,17 +254,19 @@ dialog form { margin: 0; padding: 0; border: 0; }
 @media (min-width: 900px) { .cards { grid-template-columns: repeat(4, 1fr); } }
 /* D79, mockup 02: Daily Habits. Below 600 px a habit's name sits on its own line above the 7 boxes; from 600 px it shares the row. */
 .daily-grid { display: grid; gap: 8px; margin-top: 4px; }
-.daily-head, .daily-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.daily-head, .daily-row, .daily-empty { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; }
 .daily-head { font-size: 0.6875rem; line-height: 14px; color: var(--ink-3); text-align: center; }
-.daily-head .daily-name { display: none; }
+.daily-head .daily-name, .daily-empty .daily-name { display: none; }
 .daily-name { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .daily-cell { display: grid; place-items: center; min-height: 32px; min-width: 0; }
 .daily-head .daily-cell { min-height: 0; }
+.daily-empty-box { width: 28px; height: 28px; box-sizing: border-box; border-radius: 6px; background: var(--track); border: 1px dashed var(--slot-border); }
+.daily-hint { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .chip { max-width: 100%; border-radius: 999px; background: var(--card); color: var(--ink); border: 1px solid var(--hairline); font-weight: 500; overflow-wrap: anywhere; }
 @media (min-width: 600px) {
-  .daily-head, .daily-row { grid-template-columns: minmax(0, 1.6fr) repeat(7, minmax(0, 1fr)); }
-  .daily-head .daily-name { display: block; }
+  .daily-head, .daily-row, .daily-empty { grid-template-columns: minmax(0, 1.6fr) repeat(7, minmax(0, 1fr)); }
+  .daily-head .daily-name, .daily-empty .daily-name { display: block; }
   .daily-name { grid-column: auto; }
 }
 /* D79, mockup 02: below 900 px the Habits stat card keeps the count and today's dot; the 7 days live on the Daily Habits card. */

@@ -754,8 +754,17 @@ test('Today Daily Habits: a starter chip adds the habit, today can be ticked and
   const card = page.locator('.daily-card')
   await expect(card.getByRole('heading', { name: 'Daily Habits' })).toBeVisible()
   for (const name of ['Morning Hydration', 'Read 20 Pages', '15m Walk', 'No Late Screens']) await expect(card.getByRole('button', { name })).toBeVisible()
+  // Mockup 02, user 2026-12-27: with no habits the card draws the 7 days over 7 empty boxes (decorative, not ticks) and the line below. D79: the days are the last 7 ending today, not a fixed week.
+  const emptyDays = await card.locator('.daily-head .daily-cell').allTextContents()
+  expect(emptyDays).toHaveLength(7)
+  await expect(card.locator('.daily-empty-box')).toHaveCount(7)
+  await expect(card.getByRole('checkbox')).toHaveCount(0)
+  await expect(card.getByText('Start with one gentle daily ritual', { exact: true })).toBeVisible()
   await card.getByRole('button', { name: 'Morning Hydration' }).click()
   await expect(page.getByRole('status')).toHaveText('Habit saved.')
+  await expect(card.locator('.daily-empty-box')).toHaveCount(0)
+  await expect(card.getByText('Start with one gentle daily ritual')).toHaveCount(0)
+  expect(await card.locator('.daily-head .daily-cell').allTextContents()).toEqual(emptyDays) // the same header with or without rows
   await expect(card.getByRole('button', { name: 'Morning Hydration' })).toHaveCount(0) // D78: the chip hides once the habit exists
   await expect(card.getByRole('button', { name: 'Read 20 Pages' })).toBeVisible()
   await expect(card.locator('.daily-row')).toHaveCount(1)
@@ -773,21 +782,28 @@ test('Today Daily Habits: a starter chip adds the habit, today can be ticked and
 test('Today Daily Habits: nothing sticks out at phone and desktop widths, even with a long habit name', async ({ page }) => {
   await page.goto('./')
   await startAsNewUser(page)
+  const card = page.locator('.daily-card')
+  const fits = async (state) => {
+    for (const width of [320, 360, 390, 412, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const r = await page.evaluate(() => {
+        const c = document.querySelector('.daily-card').getBoundingClientRect()
+        const out = [...document.querySelectorAll('.daily-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
+        return { out, page: document.documentElement.scrollWidth - innerWidth }
+      })
+      expect(r.out, `nothing leaves the card at ${width}, ${state}`).toBe(0)
+      expect(r.page, `no sideways scroll at ${width}, ${state}`).toBeLessThanOrEqual(0)
+    }
+  }
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(card.locator('.daily-empty-box')).toHaveCount(7)
+  await fits('empty card')
+  await page.getByRole('navigation').getByRole('button', { name: 'Habits' }).click()
   await page.getByLabel('Habit', { exact: true }).fill('A very long habit name that keeps going and going past the edge')
   await page.getByRole('button', { name: 'Add Habit' }).click()
   await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
-  const card = page.locator('.daily-card')
   await expect(card.locator('.daily-row')).toHaveCount(1)
-  for (const width of [320, 360, 390, 412, 1280]) {
-    await page.setViewportSize({ width, height: 800 })
-    const r = await page.evaluate(() => {
-      const c = document.querySelector('.daily-card').getBoundingClientRect()
-      const out = [...document.querySelectorAll('.daily-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
-      return { out, page: document.documentElement.scrollWidth - innerWidth }
-    })
-    expect(r.out, `nothing leaves the card at ${width}`).toBe(0)
-    expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
-  }
+  await fits('long habit name')
 })
 
 // User, 2026-12-27 (D77, mockup 01): Welcome is a Start Fresh card (country and Get Started) beside a Restore Data card.

@@ -24,17 +24,29 @@ export function DailyHabits({ habits, today, show, onChanged }) {
   return (
     <article className="card daily-card">
       <h3>Daily Habits</h3>
-      {habits.rows.length > 0 && (
-        <div className="daily-grid">
-          <div className="daily-head" aria-hidden="true">
-            <span className="daily-name" />
-            {habits.week.map((d) => (
-              <span key={d.day} className="daily-cell">
-                {weekday(d.day)}
-              </span>
-            ))}
-          </div>
-          {habits.rows.map((row) => (
+      <div className="daily-grid">
+        <div className="daily-head" aria-hidden="true">
+          <span className="daily-name" />
+          {habits.week.map((d) => (
+            <span key={d.day} className="daily-cell">
+              {weekday(d.day)}
+            </span>
+          ))}
+        </div>
+        {habits.rows.length === 0 && (
+          <>
+            <div className="daily-empty" aria-hidden="true">
+              <span className="daily-name" />
+              {habits.week.map((d) => (
+                <span key={d.day} className="daily-cell">
+                  <span className="daily-empty-box" />
+                </span>
+              ))}
+            </div>
+            <p className="meta daily-hint">Start with one gentle daily ritual</p>
+          </>
+        )}
+        {habits.rows.map((row) => (
             <div key={row.id} className="daily-row" role="group" aria-label={row.name}>
               <span className="daily-name">{row.name}</span>
               {row.days.map((d) => (
@@ -43,9 +55,8 @@ export function DailyHabits({ habits, today, show, onChanged }) {
                 </span>
               ))}
             </div>
-          ))}
-        </div>
-      )}
+        ))}
+      </div>
       {chips.length > 0 && (
         <div className="chips">
           {chips.map((name) => (
