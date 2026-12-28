@@ -826,8 +826,8 @@ test('Today Money Snapshot: the button while empty, then the month totals with t
   await page.getByRole('button', { name: 'Income', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Income saved.')
   await nav.getByRole('button', { name: 'Today' }).click()
+  await expect(card.getByText('Income BDT 0', { exact: true })).toBeVisible() // first, so the card is loaded before the button's absence means anything
   await expect(card.getByRole('button', { name: 'Log First Transaction' })).toHaveCount(0)
-  await expect(card.getByText('Income BDT 0', { exact: true })).toBeVisible()
   await expect(card.getByText('Expense BDT 0', { exact: true })).toBeVisible()
   expect(await card.locator('.bar-fill').evaluateAll((els) => els.map((e) => e.style.width))).toEqual(['0%', '0%'])
   // An entry this month: the text and the bars follow it, the larger side is the full bar.
@@ -881,6 +881,7 @@ test('Today never shows a balance, net or savings figure or the taka symbol', as
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+    await expect(page.locator('.money-card')).toBeVisible() // read the page only after the card is there, or the check would read nothing
     const text = await page.locator('main').innerText()
     expect(text, `no balance, net, savings or ৳ at ${width}`).not.toMatch(/Balance|\bNet\b|Savings|৳/)
   }
@@ -891,6 +892,8 @@ test('Today: Daily Habits and Money Snapshot sit side by side from 1100 px and s
   await page.goto('./')
   await startAsNewUser(page)
   await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(page.locator('.money-card')).toBeVisible() // the cards load after the tap; measure only once both are there
+  await expect(page.locator('.daily-card')).toBeVisible()
   const tops = () => page.evaluate(() => ['.daily-card', '.money-card'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)))
   for (const [width, side] of [[390, false], [900, false], [1024, false], [1099, false], [1100, true], [1280, true]]) {
     await page.setViewportSize({ width, height: 800 })
