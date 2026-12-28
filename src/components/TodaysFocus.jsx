@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 import { addTask, setDone } from '../controllers/tasks.js'
 import { taskMessage } from '../lib/messages.js'
-import { unsaved } from '../lib/unsaved.js'
+import { useUnsavedGuard } from './useUnsavedGuard.js'
 
 const EMPTY_SLOTS = ['Primary Focus', 'Secondary Task', 'Quick Errand'] // mockup 02 text, D80: decorative while empty
 
@@ -12,11 +12,7 @@ export function TodaysFocus({ focus, today, show, onChanged }) {
   const [time, setTime] = useState('')
 
   // Typed text must survive an app update (the banner waits), and a draft is dropped when the user leaves Today (D80).
-  useEffect(() => {
-    if (title || time) unsaved.mark('today-focus')
-    else unsaved.clear('today-focus')
-  }, [title, time])
-  useEffect(() => () => unsaved.clear('today-focus'), [])
+  useUnsavedGuard('today-focus', Boolean(title || time))
 
   async function add(e) {
     e.preventDefault()

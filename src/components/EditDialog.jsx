@@ -1,5 +1,6 @@
 import { createContext } from 'preact'
 import { useContext, useEffect, useRef, useState } from 'preact/hooks'
+import { useUnsavedGuard } from './useUnsavedGuard.js'
 
 // The newest message, so a box that covers the status bar can show it too.
 export const MessageContext = createContext('')
@@ -12,6 +13,7 @@ export function EditDialog({ title, show, onClose, children }) {
   const message = useContext(MessageContext)
   const box = useRef(null)
   const [changed, setChanged] = useState(false)
+  useUnsavedGuard('edit-dialog', changed) // the same flag that asks "Discard changes?", so the banner and the prompt agree
 
   useEffect(() => {
     show('') // an older message belongs to an older action, so the box starts empty

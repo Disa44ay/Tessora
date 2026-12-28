@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
+import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addTask, deleteTask, editTask, loadTasks, setDone } from '../controllers/tasks.js'
 import { DELETE_CANCELLED, taskMessage } from '../lib/messages.js'
 import { localParts } from '../lib/tasks.js'
@@ -10,6 +11,7 @@ function TaskForm({ task, submitLabel, onSubmit, onCancel }) {
   const [title, setTitle] = useState(task?.title ?? '')
   const [day, setDay] = useState(parts.day)
   const [time, setTime] = useState(parts.time)
+  useUnsavedGuard(task ? 'todo-edit-form' : 'todo-add', !task && Boolean(title || day || time)) // an Edit box is guarded by the box
   return (
     <form
       onSubmit={(e) => {

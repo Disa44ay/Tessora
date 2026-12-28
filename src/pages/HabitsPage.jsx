@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
+import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../controllers/habits.js'
 import { localDate } from '../lib/date.js'
 import { inHabitDates } from '../lib/habits.js'
@@ -9,6 +10,7 @@ import { DELETE_CANCELLED, habitMessage, NO_HABITS_THIS_MONTH, tickMessage } fro
 function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
   const [name, setName] = useState(habit?.name ?? '')
   const [start, setStart] = useState(habit?.start_date ?? localDate(new Date()))
+  useUnsavedGuard(habit ? 'habit-edit-form' : 'habit-add', !habit && Boolean(name)) // the start date begins as today, so it does not count
   return (
     <form
       onSubmit={(e) => {

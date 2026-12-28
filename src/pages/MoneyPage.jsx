@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
+import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addCategory, addEntry, deleteEntry, editEntry, loadMoney } from '../controllers/money.js'
 import { DEFAULT_CATEGORY, categoriesFor } from '../lib/categories.js'
 import { localDate } from '../lib/date.js'
@@ -55,6 +56,9 @@ export function MoneyPage({ currency, show }) {
   const [newName, setNewName] = useState('')
   const [newKind, setNewKind] = useState('expense')
   const [editing, setEditing] = useState(null)
+  // The date and category begin filled in (today, the default), so only typed text counts.
+  useUnsavedGuard('money-add', Boolean(amount || description))
+  useUnsavedGuard('money-category', Boolean(newName))
 
   const refresh = () => loadMoney(year, month).then(setData)
   useEffect(() => {

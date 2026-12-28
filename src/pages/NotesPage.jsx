@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
+import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addNote, deleteNote, editNote, loadNotes } from '../controllers/notes.js'
 import { DELETE_CANCELLED, emptyNotesMessage, noteMessage } from '../lib/messages.js'
 
@@ -7,6 +8,7 @@ import { DELETE_CANCELLED, emptyNotesMessage, noteMessage } from '../lib/message
 function NoteForm({ note, submitLabel, onSubmit, onCancel }) {
   const [title, setTitle] = useState(note?.title ?? '')
   const [body, setBody] = useState(note?.body ?? '')
+  useUnsavedGuard(note ? 'note-edit-form' : 'note-add', !note && Boolean(title || body))
   return (
     <form
       onSubmit={(e) => {
