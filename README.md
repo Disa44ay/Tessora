@@ -72,7 +72,7 @@ An import never changes anything until the file passes every check. After that, 
 ```
 npm install
 npm run dev        # development server
-npm test           # unit and integration tests (Vitest)
+npm test           # unit, integration and component tests (Vitest)
 npm run test:e2e   # offline smoke and flow tests (Playwright)
 npm run build      # production build
 npm run size       # reports the bundle size
