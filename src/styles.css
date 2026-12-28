@@ -271,6 +271,12 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .bar-fill { display: block; height: 100%; border-radius: 999px; }
 .bar-income { background: var(--sapphire-fill); }
 .bar-expense { background: var(--ink-3); }
+/* D79, mockup 02: Today's Focus. Three numbered slots with a dashed edge; an empty slot is faint text, not a control. */
+.focus-card form { margin: 0; padding: 0; border: 0; background: none; }
+.focus-slots { counter-reset: slot; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; border: 0; background: none; }
+.focus-card .focus-slot { counter-increment: slot; min-width: 0; overflow-wrap: anywhere; padding: 8px 12px; border: 1px dashed var(--slot-border); border-radius: 6px; background: var(--track); }
+.focus-slot::before { content: counter(slot) "."; min-width: 1.25em; color: var(--ink-3); }
+.focus-empty { color: var(--ink-3); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .chip { max-width: 100%; border-radius: 999px; background: var(--card); color: var(--ink); border: 1px solid var(--hairline); font-weight: 500; overflow-wrap: anywhere; }
 @media (min-width: 600px) {

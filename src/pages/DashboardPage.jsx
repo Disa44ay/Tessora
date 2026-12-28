@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ChartsSection } from '../components/ChartsSection.jsx'
 import { DailyHabits } from '../components/DailyHabits.jsx'
 import { MoneySnapshot } from '../components/MoneySnapshot.jsx'
+import { TodaysFocus } from '../components/TodaysFocus.jsx'
 import { loadDay, loadHabitDashboard, loadMoneyDashboard, loadTodaySummary } from '../controllers/dashboard.js'
 import { localDate } from '../lib/date.js'
 import { emptyDashboardMessage, percentText } from '../lib/messages.js'
@@ -92,6 +93,7 @@ export function DashboardPage({ currency, show, onPage }) {
         <div className="today-grid">
           <DailyHabits habits={summary.habits} today={today} show={show} onChanged={() => setVersion((v) => v + 1)} />
           <MoneySnapshot money={summary.money} hasMoney={summary.hasMoney} currency={currency} onLog={() => onPage('money')} />
+          <TodaysFocus focus={summary.focus} today={today} show={show} onChanged={() => setVersion((v) => v + 1)} />
         </div>
       )}
       <ChartsSection today={today} onDay={openDay} version={version} />

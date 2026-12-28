@@ -929,3 +929,62 @@ test('welcome: Start Fresh asks for the country and Get Started needs one, with 
     expect(outside, `nothing sticks out at ${width}`).toBe(0)
   }
 })
+
+// User, 2026-12-28 (D79, D80, mockup 02): Today's Focus shows the first three of today's pending to-dos in numbered slots, adds a to-do for today, and a tick takes the item out.
+test("Today's Focus: empty slots, a to-do added for today, each rejected case with its message, and a tick that moves the next one up", async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.focus-card')
+  await expect(card.getByRole('heading', { name: "Today's Focus" })).toBeVisible()
+  const slots = card.locator('.focus-slot')
+  await expect(slots).toHaveText(['Primary Focus', 'Secondary Task', 'Quick Errand'])
+  await expect(card.getByRole('checkbox')).toHaveCount(0) // the empty slots are decorative, not controls
+  const todo = card.getByLabel('To-do')
+  const time = card.getByLabel('Time')
+  await expect(todo).toHaveAttribute('placeholder', 'Add a task for today...')
+  await card.getByRole('button', { name: 'Add To-Do' }).click() // nothing entered: the text is checked first
+  await expect(page.getByRole('status')).toHaveText('Enter text for the to-do.')
+  await todo.fill('Pay rent')
+  await card.getByRole('button', { name: 'Add To-Do' }).click()
+  await expect(page.getByRole('status')).toHaveText('Choose a time.')
+  await expect(todo).toHaveValue('Pay rent') // a rejected add keeps what was typed
+  for (const [name, at] of [['Pay rent', '09:00'], ['Call bank', '10:00'], ['Buy milk', '11:00'], ['Fourth job', '12:00']]) {
+    await todo.fill(name)
+    await time.fill(at)
+    await card.getByRole('button', { name: 'Add To-Do' }).click()
+    await expect(page.getByRole('status')).toHaveText('To-do saved.')
+    await expect(todo).toHaveValue('')
+  }
+  await expect(slots).toHaveText(['Pay rent', 'Call bank', 'Buy milk']) // the 4th is saved but is not in Focus
+  await expect(page.locator('.cards .card').filter({ hasText: 'To-dos' }).locator('.figure')).toHaveText('4') // the stat card counts all four
+  await card.getByLabel('Done: Pay rent').check()
+  await expect(page.getByRole('status')).toHaveText('To-do ticked.')
+  await expect(slots).toHaveText(['Call bank', 'Buy milk', 'Fourth job']) // the 4th moves up
+  await expect(card.getByLabel('Done: Pay rent')).toHaveCount(0)
+  await expect(page.locator('.cards .card').filter({ hasText: 'To-dos' }).locator('.figure')).toHaveText('3')
+  await page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
+  await expect(page.getByText('Fourth job')).toBeVisible() // it was never lost: it is on To-dos
+})
+
+test("Today's Focus: nothing sticks out at phone and desktop widths", async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.focus-card')
+  await expect(card).toBeVisible()
+  await card.getByLabel('To-do').fill('A very long to-do name that keeps going and going well past the edge of the card')
+  await card.getByLabel('Time').fill('09:00')
+  await card.getByRole('button', { name: 'Add To-Do' }).click()
+  await expect(page.getByRole('status')).toHaveText('To-do saved.')
+  for (const width of [320, 360, 390, 412, 900, 1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const r = await page.evaluate(() => {
+      const c = document.querySelector('.focus-card').getBoundingClientRect()
+      const out = [...document.querySelectorAll('.focus-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
+      return { out, page: document.documentElement.scrollWidth - innerWidth }
+    })
+    expect(r.out, `nothing leaves the card at ${width}`).toBe(0)
+    expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+  }
+})

@@ -3,6 +3,7 @@ import { dailyAverage, periodsOf, spanOf, statsFor } from '../lib/habit-stats.js
 import { localDate } from '../lib/date.js'
 import { daysOfMonth, inHabitDates } from '../lib/habits.js'
 import { categoryTotals, dailyTotals, entriesOn, periodTotals, weeklyTotals } from '../lib/money-stats.js'
+import { focusTasks } from '../lib/tasks.js'
 import { list } from '../models/repo.js'
 import { db } from '../models/schema.js'
 import { newest } from './habits.js'
@@ -91,6 +92,7 @@ export async function loadTodaySummary(now) {
   }))
   const days = daysOfMonth(now.getFullYear(), now.getMonth() + 1)
   const { entries } = await loadMoney(now.getFullYear(), now.getMonth() + 1)
+  const { tasks } = await loadTasks(now)
   return {
     habits: {
       ticked: started.filter((h) => ticks.get(h.id)?.has(today)).length,
@@ -107,7 +109,8 @@ export async function loadTodaySummary(now) {
     money: periodTotals(entries, days[0], days[days.length - 1]),
     // D80: any live money entry in any month, so the Money Snapshot button hides once the user has started. One first-match read, not a count (D14).
     hasMoney: (await db.money.filter((m) => m.deleted_at === null).first()) !== undefined,
-    todos: (await loadTasks(now)).tasks.filter((t) => t.status === 'pending').length,
+    focus: focusTasks(tasks, now).map((t) => ({ id: t.id, title: t.title })), // D79: Today's Focus
+    todos: tasks.filter((t) => t.status === 'pending').length,
     notes: (await loadNotes('')).length,
   }
 }

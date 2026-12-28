@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addEntry, deleteEntry } from '../../src/controllers/money.js'
 import { addNote } from '../../src/controllers/notes.js'
-import { addTask } from '../../src/controllers/tasks.js'
+import { addTask, deleteTask, setDone } from '../../src/controllers/tasks.js'
 import { loadCharts, loadDay, loadHabitDashboard, loadMoneyDashboard, loadTodaySummary } from '../../src/controllers/dashboard.js'
 import { addHabit, deleteHabit, setTick } from '../../src/controllers/habits.js'
 import { localDate } from '../../src/lib/date.js'
@@ -178,6 +178,7 @@ describe('loadTodaySummary', () => {
       habits: { ticked: 0, total: 0, rows: [], names: [], week: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((day) => ({ day, ticked: false })) },
       money: [],
       hasMoney: false,
+      focus: [],
       todos: 0,
       notes: 0,
     })
@@ -235,6 +236,30 @@ describe('loadTodaySummary', () => {
     await addEntry({ kind: 'expense', amount: '999', currency: 'BDT', category: 'food', description: '', day: '2026-11-30' })
     const { money } = await loadTodaySummary(NOW)
     expect(money).toEqual([{ currency: 'BDT', income: 30000, expense: 10050 }])
+  })
+  // User, 2026-12-28 (D79): Today's Focus is the first three of today's pending to-dos, earliest due first; ticked, deleted, other-day and not-done ones stay out.
+  it('focus lists at most three of today\'s pending to-dos, earliest first, without ticked, deleted or other-day ones', async () => {
+    const at = async (title, day, time) => (await addTask({ title, day, time })).task
+    await at('Fourth', '2026-12-04', '20:00')
+    await at('First', '2026-12-04', '09:00')
+    await at('Tomorrow', '2026-12-05', '09:00')
+    const done = await at('Done', '2026-12-04', '08:00')
+    const gone = await at('Gone', '2026-12-04', '08:30')
+    await at('Third', '2026-12-04', '15:00')
+    await at('Second', '2026-12-04', '12:00')
+    await setDone(done.id, true)
+    await deleteTask(gone.id)
+    const out = await loadTodaySummary(NOW)
+    expect(out.focus.map((t) => t.title)).toEqual(['First', 'Second', 'Third'])
+    expect(out.focus[0]).toEqual({ id: expect.any(String), title: 'First' })
+    expect(out.todos).toBe(5) // the stat card still counts every pending to-do
+  })
+  it('focus moves the next pending to-do up once one is ticked', async () => {
+    const first = (await addTask({ title: 'A', day: '2026-12-04', time: '09:00' })).task
+    for (const [t, h] of [['B', '10:00'], ['C', '11:00'], ['D', '12:00']]) await addTask({ title: t, day: '2026-12-04', time: h })
+    expect((await loadTodaySummary(NOW)).focus.map((t) => t.title)).toEqual(['A', 'B', 'C'])
+    await setDone(first.id, true)
+    expect((await loadTodaySummary(NOW)).focus.map((t) => t.title)).toEqual(['B', 'C', 'D'])
   })
   it('counts pending to-dos only, and live notes', async () => {
     await addTask({ title: 'Pay rent', day: '2026-12-10', time: '09:00' })
