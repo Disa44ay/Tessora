@@ -116,7 +116,8 @@ test('habits: add, tick today offline, it survives a reload, then delete asks fi
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   })
-  await page.getByLabel(`Gym ${today}`).check()
+  // click(), not check(): the box follows the saved state a moment after the tap, and check() reads it at once. The status message that follows is the wait.
+  await page.getByLabel(`Gym ${today}`).click()
   await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
   await page.reload()
   await expect(page.getByLabel(`Gym ${today}`)).toBeChecked()
@@ -192,7 +193,7 @@ test('to-dos: each missing field gets its own message, a due to-do is reminded o
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('1 to-do is due.')
   await nav()
-  await page.getByLabel('Done: Pay rent').check()
+  await page.getByLabel('Done: Pay rent').click()
   await expect(page.getByRole('status')).toHaveText('To-do ticked.')
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('') // ticked, so no reminder
@@ -270,7 +271,7 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await nav('Habits')
   await page.getByLabel('Habit').fill('Gym')
   await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
-  await page.getByLabel(`Gym ${today}`).check()
+  await page.getByLabel(`Gym ${today}`).click()
   await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
 
   await nav('Money')
@@ -771,10 +772,10 @@ test('Today Daily Habits: a starter chip adds the habit, today can be ticked and
   await expect(card.locator('.daily-row .daily-cell')).toHaveCount(7)
   await expect(card.getByRole('checkbox')).toHaveCount(1) // started today: the 6 days before the start have no box, as on the Habits grid
   await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('0 / 1')
-  await card.getByRole('checkbox').check()
+  await card.getByRole('checkbox').click()
   await expect(page.getByRole('status')).toHaveText(/^Ticked \d{4}-\d{2}-\d{2}\.$/)
   await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('1 / 1')
-  await card.getByRole('checkbox').uncheck()
+  await card.getByRole('checkbox').click()
   await expect(page.getByRole('status')).toHaveText(/^Unticked \d{4}-\d{2}-\d{2}\.$/)
   await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('0 / 1')
 })
@@ -958,7 +959,7 @@ test("Today's Focus: empty slots, a to-do added for today, each rejected case wi
   }
   await expect(slots).toHaveText(['Pay rent', 'Call bank', 'Buy milk']) // the 4th is saved but is not in Focus
   await expect(page.locator('.cards .card').filter({ hasText: 'To-dos' }).locator('.figure')).toHaveText('4') // the stat card counts all four
-  await card.getByLabel('Done: Pay rent').check()
+  await card.getByLabel('Done: Pay rent').click()
   await expect(page.getByRole('status')).toHaveText('To-do ticked.')
   await expect(slots).toHaveText(['Call bank', 'Buy milk', 'Fourth job']) // the 4th moves up
   await expect(card.getByLabel('Done: Pay rent')).toHaveCount(0)
@@ -1046,6 +1047,7 @@ test('Today card headings are bold and dark (D84) in light and dark, and the sta
   await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme })
+    await expect(page.locator('.today-grid .card h3')).toHaveCount(4) // the cards load a moment after the screen opens
     const r = await page.evaluate(() => {
       const probe = (token) => {
         const el = document.createElement('span')
