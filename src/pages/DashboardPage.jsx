@@ -47,7 +47,7 @@ export function DashboardPage({ currency, show, onPage }) {
   return (
     <section>
       <h2>Today</h2>
-      <p className="subtitle">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</p>
+      <p className="subtitle">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       {summary && (
         <div className="cards">
           <article className="card">

@@ -1074,3 +1074,23 @@ test('Today card headings are bold and dark (D84) in light and dark, and the sta
     }
   }
 })
+
+test.describe('Today date line (D84, user 2026-12-29)', () => {
+  test.use({ locale: 'en-GB', timezoneId: 'UTC' })
+  test('shows the weekday, day, month name and year in the browser language, with no extra text, and fits narrow screens', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+    await expect(page.locator('.subtitle')).toHaveText('Tuesday, 29 December 2026')
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const r = await page.evaluate(() => {
+        const s = document.querySelector('.subtitle').getBoundingClientRect()
+        return { right: s.right, view: innerWidth, page: document.documentElement.scrollWidth - innerWidth }
+      })
+      expect(r.right, `the date line stays inside the screen at ${width}`).toBeLessThanOrEqual(r.view)
+      expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    }
+  })
+})
