@@ -1039,3 +1039,38 @@ test('Quick Scratchpad: nothing sticks out at phone and desktop widths, and it s
     expect(r.sideBySide, `beside Focus at ${width}`).toBe(width >= 1100)
   }
 })
+
+test('Today card headings are bold and dark (D84) in light and dark, and the stat-card labels stay small and grey', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme })
+    const r = await page.evaluate(() => {
+      const probe = (token) => {
+        const el = document.createElement('span')
+        el.style.color = `var(${token})`
+        document.body.append(el)
+        const c = getComputedStyle(el).color
+        el.remove()
+        return c
+      }
+      const read = (selector) => [...document.querySelectorAll(selector)].map((h) => {
+        const s = getComputedStyle(h)
+        return { text: h.textContent.trim(), weight: s.fontWeight, size: s.fontSize, color: s.color }
+      })
+      return { content: read('.today-grid .card h3'), stat: read('.cards .card h3'), ink: probe('--ink'), ink2: probe('--ink-2') }
+    })
+    expect(r.content.map((h) => h.text), `the four Today cards in ${scheme}`).toEqual(['Daily Habits', 'Money Snapshot', "Today's Focus", 'Quick Scratchpad'])
+    for (const h of r.content) {
+      expect(h.weight, `${h.text} weight in ${scheme}`).toBe('600')
+      expect(h.size, `${h.text} size in ${scheme}`).toBe('16px')
+      expect(h.color, `${h.text} colour in ${scheme}`).toBe(r.ink)
+    }
+    for (const h of r.stat) {
+      expect(h.weight, `${h.text} label weight in ${scheme}`).toBe('500')
+      expect(h.size, `${h.text} label size in ${scheme}`).toBe('14px')
+      expect(h.color, `${h.text} label colour in ${scheme}`).toBe(r.ink2)
+    }
+  }
+})
