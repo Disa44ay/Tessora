@@ -292,7 +292,7 @@ dialog form { margin: 0; padding: 0; border: 0; }
 /* D79, mockup 02: below 900 px the Habits stat card keeps the count and today's dot; the 7 days live on the Daily Habits card. */
 .card h3:has(.today-dot) { display: flex; align-items: center; justify-content: space-between; }
 .today-dot { display: none; }
-@media (max-width: 899px) { .today-dot { display: inline-block; } .cards .dots { display: none; } }
+@media (max-width: 899.98px) { .today-dot { display: inline-block; } .cards .dots { display: none; } }
 
 /* Two columns on wide screens: the form on the left, the list on the right. Settings uses two columns of cards. */
 .split, .grid2 { display: grid; gap: 24px; align-items: start; }
