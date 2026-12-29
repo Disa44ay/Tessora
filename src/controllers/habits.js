@@ -18,10 +18,10 @@ function problem(fields, habits, exceptId) {
   return null
 }
 
-export async function addHabit({ name, start_date, end_date }) {
-  const reason = problem({ name }, await list('habits')) ?? datesProblem(start_date, end_date)
+export async function addHabit({ name, start_date }) {
+  const reason = problem({ name }, await list('habits')) ?? datesProblem(start_date)
   if (reason) return rejected(reason)
-  return { status: 'saved', habit: await add('habits', { name, start_date, end_date }) }
+  return { status: 'saved', habit: await add('habits', { name, start_date }) }
 }
 
 export async function editHabit(id, patch) {
@@ -29,7 +29,7 @@ export async function editHabit(id, patch) {
   const current = habits.find((h) => h.id === id)
   if (!current) return rejected('no_habit')
   const merged = { ...current, ...patch }
-  const reason = problem(patch, habits, id) ?? datesProblem(merged.start_date, merged.end_date)
+  const reason = problem(patch, habits, id) ?? datesProblem(merged.start_date)
   if (reason) return rejected(reason)
   try {
     return { status: 'saved', habit: await update('habits', id, patch) }
@@ -75,12 +75,23 @@ export async function setTick(habitId, day, done, today) {
   return { status: 'saved' }
 }
 
+// User, 2026-12-30: the edit box of a habit with no start date suggests the day of its earliest tick, so saving it as is keeps every tick counted.
+// Reads every log of the habit, not only the month on screen. Null when no day is ticked.
+export async function firstTickDate(habitId) {
+  const rows = await list('habit_logs', (r) => r.habit_id === habitId)
+  const latest = new Map()
+  for (const r of rows) latest.set(r.date, latest.has(r.date) ? newest(latest.get(r.date), r) : r)
+  const days = [...latest.values()].filter((r) => r.done).map((r) => r.date).sort()
+  return days[0] ?? null
+}
+
 // Live habits in creation order, and for each the set of ticked days this month that count (inside the habit's dates).
 export async function loadMonth(year, month) {
   const days = daysOfMonth(year, month)
-  const habits = (await list('habits')).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
   const first = days[0]
   const last = days[days.length - 1]
+  // A habit is listed from the month it starts; earlier months do not show it (user, 2026-12-26).
+  const habits = (await list('habits', (h) => !h.start_date || h.start_date <= last)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
   const logs = await list('habit_logs', (r) => r.date >= first && r.date <= last)
   const latest = new Map()
   for (const r of logs) {

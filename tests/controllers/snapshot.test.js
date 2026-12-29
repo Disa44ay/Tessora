@@ -1,12 +1,14 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listSnapshots, restoreSnapshot, snapshotOnOpen, takeSnapshot } from '../../src/controllers/snapshot.js'
 import { getMeta, setMeta } from '../../src/models/meta.js'
 import { add, list, update } from '../../src/models/repo.js'
 import { db } from '../../src/models/schema.js'
 
+const bodies = (rows) => rows.map((r) => r.body).sort()
 const day = (d, h = 9) => new Date(2026, 11, d, h)
 
+afterEach(() => vi.unstubAllGlobals())
 beforeEach(async () => {
   vi.restoreAllMocks()
   await Promise.all(db.tables.map((t) => t.clear()))
@@ -36,12 +38,24 @@ describe('listSnapshots', () => {
 })
 
 describe('restoreSnapshot', () => {
+  // Q5 (user, 2026-12-24): a restore does not run beside a folder sync.
+  it('takes the backup lock while it replaces the data', async () => {
+    const note = await add('notes', { body: 'before' })
+    await takeSnapshot(day(7))
+    const request = vi.fn(async (_name, _options, run) => run({}))
+    vi.stubGlobal('navigator', { locks: { request } })
+    await restoreSnapshot('2026-12-07', day(8))
+    vi.unstubAllGlobals()
+    expect(request).toHaveBeenCalledWith('tessora-backup', { ifAvailable: true }, expect.any(Function))
+    expect(await list('notes')).toEqual([note])
+  })
+
   it('replaces the data: later entries go and edits are undone', async () => {
     const note = await add('notes', { body: 'before' })
     await takeSnapshot(day(7))
     await update('notes', note.id, { body: 'after' })
     await add('notes', { body: 'added later' })
-    await add('habits', { name: 'gym', start_date: null, end_date: null })
+    await add('habits', { name: 'gym', start_date: '2026-01-01', end_date: '2027-12-31' })
     await restoreSnapshot('2026-12-07', day(8))
     expect(await list('notes')).toEqual([note])
     expect(await db.habits.count()).toBe(0)
@@ -95,5 +109,35 @@ describe('restoreSnapshot', () => {
     full.name = 'QuotaExceededError'
     vi.spyOn(db.snapshots, 'put').mockRejectedValue(full)
     await expect(restoreSnapshot('2026-12-07', day(8))).rejects.toThrow('The device is out of space. Free some space and try again.')
+  })
+})
+
+describe('restoreSnapshot goldfish review (Q5)', () => {
+  it('restores the snapshot as it stands once the lock is granted, not as it stood before the wait', async () => {
+    await add('notes', { body: 'old' })
+    await takeSnapshot(day(7))
+    await db.notes.clear()
+    await add('notes', { body: 'newer' })
+    await takeSnapshot(day(6))
+    const newer = (await db.snapshots.get('2026-12-06')).data
+    const request = async (_name, _options, run) => {
+      const snap = await db.snapshots.get('2026-12-07') // a sync replaces this snapshot while the restore waits
+      await db.snapshots.put({ ...snap, data: newer })
+      return run({})
+    }
+    vi.stubGlobal('navigator', { locks: { request } })
+    await restoreSnapshot('2026-12-07', day(8))
+    vi.unstubAllGlobals()
+    expect((await list('notes')).map((n) => n.body)).toEqual(['newer'])
+  })
+  it('says another tab is saving instead of waiting (answer 1)', async () => {
+    await add('notes', { body: 'kept' })
+    await takeSnapshot(day(7))
+    await add('notes', { body: 'later' })
+    const request = async (_name, _options, run) => run(null)
+    vi.stubGlobal('navigator', { locks: { request } })
+    await expect(restoreSnapshot('2026-12-07', day(8))).rejects.toMatchObject({ reason: 'busy', message: 'Another Tessora tab is saving. Try again in a moment.' })
+    expect(await db.snapshots.count()).toBe(1) // no safety copy was taken
+    expect(bodies(await list('notes'))).toEqual(['kept', 'later'])
   })
 })

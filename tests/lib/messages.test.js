@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -9,7 +9,7 @@ describe('habitMessage', () => {
     [{ status: 'deleted' }, 'delete', 'Habit deleted.'],
     [{ status: 'rejected', reason: 'blank_name' }, 'add', 'Enter a name for the habit.'],
     [{ status: 'rejected', reason: 'name_taken' }, 'add', 'You already have a habit with that name.'],
-    [{ status: 'rejected', reason: 'end_before_start' }, 'add', 'The end date is before the start date.'],
+    [{ status: 'rejected', reason: 'no_start_date' }, 'add', 'Choose a start date for the habit.'],
     [{ status: 'rejected', reason: 'no_habit' }, 'edit', 'That habit no longer exists.'],
   ]
   it.each(cases)('%j (%s) says %j', (result, verb, text) => {
@@ -179,6 +179,12 @@ describe('percentText', () => {
   })
 })
 
+describe('NO_HABITS_THIS_MONTH', () => {
+  it('says no habit is listed for the month shown', () => {
+    expect(NO_HABITS_THIS_MONTH).toBe('No habits in this month.')
+  })
+})
+
 describe('emptyDashboardMessage', () => {
   it('gives each empty list its own message', () => {
     const texts = ['habits', 'month', 'day'].map(emptyDashboardMessage)
@@ -225,5 +231,60 @@ describe('usageLine', () => {
   it('shows the days used, the window and the goal', () => {
     expect(usageLine({ used: 9, window: 14 }, 12)).toBe('Used on 9 of the last 14 days. Goal: 12.')
     expect(usageLine({ used: 0, window: 14 }, 12)).toBe('Used on 0 of the last 14 days. Goal: 12.')
+  })
+})
+
+// D67 (user, 2026-12-13): approved wording for same-name items that were joined.
+describe('joinedText', () => {
+  it('says nothing when nothing was joined', () => {
+    expect(joinedText(0)).toBe('')
+  })
+  it.each([
+    [1, 'Joined 1 item with the same name.'],
+    [2, 'Joined 2 items with the same name.'],
+  ])('says how many were joined (%i)', (n, text) => {
+    expect(joinedText(n)).toBe(text)
+  })
+})
+
+// D67 (user, 2026-12-13): approved wording, shown near Choose Folder on Android.
+it('words the Android folder hint as approved', () => {
+  expect(FOLDER_PROMPT_HINT).toBe('Android asks twice. Tap Allow both times.')
+})
+
+// D70 (user, 2026-12-13): shown after a merge changed a habit's dates. Nothing when none changed.
+describe('datesText', () => {
+  it('is empty when no dates changed', () => {
+    expect(datesText([])).toBe('')
+    expect(datesText(undefined)).toBe('')
+  })
+  it('names the habit and its new start date when one changed', () => {
+    expect(datesText([{ name: 'Walk', start_date: '2026-12-05' }])).toBe('Walk now starts on 2026-12-05. You can edit its start date.')
+  })
+  it('counts the habits when several changed', () => {
+    const one = { name: 'Walk', start_date: '2026-12-05' }
+    expect(datesText([one, { ...one, name: 'Read' }])).toBe('Start dates changed for 2 habits. You can edit them on the Habits screen.')
+  })
+})
+
+describe('recoveredText (D72)', () => {
+  it('says how many entries came back and how many were skipped', () => {
+    expect(recoveredText({ restored: 118, skipped: 4 })).toBe('Restored 118 entries. Skipped 4 damaged entries.')
+  })
+  it('uses the singular for one', () => {
+    expect(recoveredText({ restored: 1, skipped: 1 })).toBe('Restored 1 entry. Skipped 1 damaged entry.')
+  })
+  it('leaves out the skipped sentence when nothing was skipped', () => {
+    expect(recoveredText({ restored: 3, skipped: 0 })).toBe('Restored 3 entries.')
+  })
+  it('says when a whole list or the settings were skipped', () => {
+    expect(recoveredText({ restored: 2, skipped: 0, tablesSkipped: 1, settingsIgnored: true })).toBe(
+      'Restored 2 entries. A whole list could not be read and was skipped. Some settings in the file were ignored.',
+    )
+  })
+  it('names the kept file only when asked', () => {
+    expect(recoveredText({ restored: 2, skipped: 1, kept: true })).toBe(
+      'Restored 2 entries. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
+    )
   })
 })

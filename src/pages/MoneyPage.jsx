@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'preact/hooks'
+import { EditDialog } from '../components/EditDialog.jsx'
+import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addCategory, addEntry, deleteEntry, editEntry, loadMoney } from '../controllers/money.js'
 import { DEFAULT_CATEGORY, categoriesFor } from '../lib/categories.js'
 import { localDate } from '../lib/date.js'
-import { categoryMessage, moneyMessage } from '../lib/messages.js'
+import { categoryMessage, DELETE_CANCELLED, moneyMessage } from '../lib/messages.js'
 import { formatMoney, typedAmount } from '../lib/money.js'
 
 // Every name a user can pick on the add form, once: the buttons decide Income or Expense.
@@ -37,7 +39,7 @@ function EditForm({ entry, custom, onSave, onCancel }) {
       <label>
         Date <input type="date" value={day} onInput={(e) => setDay(e.target.value)} />
       </label>
-      <button type="submit">Save changes</button> <button type="button" onClick={onCancel}>Cancel</button>
+      <button type="submit">Save Changes</button> <button type="button" onClick={onCancel}>Cancel</button>
     </form>
   )
 }
@@ -54,6 +56,9 @@ export function MoneyPage({ currency, show }) {
   const [newName, setNewName] = useState('')
   const [newKind, setNewKind] = useState('expense')
   const [editing, setEditing] = useState(null)
+  // The date and category begin filled in (today, the default), so only typed text counts.
+  useUnsavedGuard('money-add', Boolean(amount || description))
+  useUnsavedGuard('money-category', Boolean(newName))
 
   const refresh = () => loadMoney(year, month).then(setData)
   useEffect(() => {
@@ -94,7 +99,7 @@ export function MoneyPage({ currency, show }) {
   }
 
   async function remove(entry) {
-    if (!confirm('Confirm delete?')) return
+    if (!confirm('Confirm delete?')) return show(DELETE_CANCELLED)
     show(moneyMessage(await deleteEntry(entry.id), 'delete'))
     refresh()
   }
@@ -102,6 +107,8 @@ export function MoneyPage({ currency, show }) {
   return (
     <section>
       <h2>Money</h2>
+      <div className="split">
+      <div>
       <form onSubmit={(e) => e.preventDefault()}>
         <label>
           Amount ({currency}) <input inputMode="decimal" value={amount} onInput={(e) => setAmount(e.target.value)} />
@@ -120,10 +127,10 @@ export function MoneyPage({ currency, show }) {
         <label>
           Date <input type="date" value={day} onInput={(e) => setDay(e.target.value)} />
         </label>
-        <button type="button" onClick={() => save('income')}>
+        <button type="button" className="prominent" onClick={() => save('income')}>
           Income
         </button>
-        <button type="button" onClick={() => save('expense')}>
+        <button type="button" className="prominent" onClick={() => save('expense')}>
           Expense
         </button>
       </form>
@@ -135,11 +142,13 @@ export function MoneyPage({ currency, show }) {
           <option value="expense">Expense</option>
           <option value="income">Income</option>
         </select>
-        <button type="submit">Add category</button>
+        <button type="submit">Add Category</button>
       </form>
-      <p>
-        <button onClick={() => moveMonth(-1)}>Previous month</button> {year}-{String(month).padStart(2, '0')}{' '}
-        <button onClick={() => moveMonth(1)}>Next month</button>
+      </div>
+      <div>
+      <p className="month-switch">
+        <button onClick={() => moveMonth(-1)}>Previous Month</button> {year}-{String(month).padStart(2, '0')}{' '}
+        <button onClick={() => moveMonth(1)}>Next Month</button>
       </p>
       {data.totals.map((t) => (
         <p key={t.currency}>
@@ -151,11 +160,17 @@ export function MoneyPage({ currency, show }) {
           <li key={entry.id}>
             {localDate(new Date(entry.occurred_at))} {entry.kind} {formatMoney(entry.amount_minor, entry.currency)} {entry.category}
             {entry.description && ` ${entry.description}`} <button onClick={() => setEditing(entry)}>Edit</button>{' '}
-            <button onClick={() => remove(entry)}>Delete</button>
+            <button className="danger" onClick={() => remove(entry)}>Delete</button>
           </li>
         ))}
       </ul>
-      {editing && <EditForm key={editing.id} entry={editing} custom={data.custom} onSave={(fields) => saveEdit(editing, fields)} onCancel={() => setEditing(null)} />}
+      </div>
+      </div>
+      {editing && (
+        <EditDialog title="Edit entry" show={show} onClose={() => setEditing(null)}>
+          {(close) => <EditForm key={editing.id} entry={editing} custom={data.custom} onSave={(fields) => saveEdit(editing, fields)} onCancel={close} />}
+        </EditDialog>
+      )}
     </section>
   )
 }

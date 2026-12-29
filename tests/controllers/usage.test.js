@@ -28,7 +28,7 @@ describe('loadUsage', () => {
   })
 
   it('counts today once for rows from several tables', async () => {
-    const h = (await addHabit({ name: 'Gym', start_date: null, end_date: null })).habit
+    const h = (await addHabit({ name: 'Gym', start_date: '2026-01-01', end_date: '2027-12-31' })).habit
     await setTick(h.id, today, true, today)
     await addEntry({ kind: 'expense', amount: '5', day: today })
     await addNote({ title: '', body: 'hello' })
@@ -41,7 +41,7 @@ describe('loadUsage', () => {
   })
 
   it('still counts a day whose only row was deleted, because it was a day of use', async () => {
-    const h = (await addHabit({ name: 'Gym', start_date: null, end_date: null })).habit
+    const h = (await addHabit({ name: 'Gym', start_date: '2026-01-01', end_date: '2027-12-31' })).habit
     await deleteHabit(h.id)
     expect((await loadUsage(today)).used).toBe(1)
   })

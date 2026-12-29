@@ -1,0 +1,356 @@
+/*!
+ * Tessora styles. Tokens and components are adapted from an MIT-licensed Apple-style
+ * stylesheet (github.com/dickwu/apple-design-skill, assets/apple-style.css).
+ *
+ * MIT License
+ * 
+ * Copyright (c) 2026 Peilin Wu
+ * 
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ * 
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ * 
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/* Porcelain & Sapphire (user, 2026-12-26; docs/design-reference/01_STYLE_GUIDE.md). The light colours are the guide's.
+   The dark colours are this app's own (the guide has none). Every text pair is checked at 4.5:1 by tests/lib/styles-contrast.test.js. */
+:root {
+  color-scheme: light dark;
+  --canvas: #f4f5f7;
+  --card: #ffffff;
+  --hairline: #e2e5eb;
+  --track: #eceef2;
+  --backing: #e5e8ef;
+  --slot-fill: #fafbfd;
+  --slot-border: #cbd1dc;
+  --action: #141619;
+  --action-hover: #252930;
+  --ink: #181b20;
+  --ink-2: #4b5262;
+  --ink-3: #5f6778;
+  --sapphire-fill: #2563eb;
+  --sapphire-text: #2563eb;
+  --sapphire-wash: rgba(37, 99, 235, 0.08);
+  --danger-text: #b42318;
+  --on-action: #ffffff;
+  --on-sapphire: #ffffff;
+  --radius-card: 14px;
+  --radius-slot: 10px;
+  --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: Newsreader, Georgia, "Times New Roman", serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0f1114;
+    --card: #171a1f;
+    --hairline: #2a2f38;
+    --track: #20242b;
+    --backing: #232831;
+    --slot-fill: #13161a;
+    --slot-border: #3a404b;
+    --action: #f4f5f7;
+    --action-hover: #dde0e6;
+    --ink: #f1f3f6;
+    --ink-2: #b7becb;
+    --ink-3: #9aa2b1;
+    --sapphire-text: #7ba3ff;
+    --sapphire-wash: rgba(123, 163, 255, 0.12);
+    --danger-text: #ff8a80;
+    --on-action: #141619;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; font-size: 100%; scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+body {
+  margin: 0;
+  font: 400 1rem / 24px var(--font-ui);
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Header: wordmark on the left, the five tabs in the middle (desktop), export pill and Settings gear on the right. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) clamp(16px, 4vw, 32px) 12px;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--hairline);
+}
+.wordmark { margin: 0; font: 500 1.5rem / 32px var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
+.top-right { display: flex; align-items: center; gap: 8px; }
+.status-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--track); color: var(--ink-2); font: 500 0.8125rem / 1 var(--font-ui); white-space: nowrap; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; padding: 0; background: none; border: 1px solid transparent; color: var(--ink-2); }
+.icon-button:hover { background: var(--track); }
+.icon-button[aria-current="page"] { background: var(--track); color: var(--ink); }
+.icon-button svg { width: 22px; height: 22px; }
+
+/* Status bar: where the app says what just happened (D42). It takes no room while empty. */
+[role="status"] { margin: 0; font-size: 0.9375rem; line-height: 22px; color: var(--ink); }
+[role="status"]:empty { height: 0; padding: 0; overflow: hidden; }
+[role="status"]:not(:empty) { padding: 10px clamp(16px, 4vw, 32px); background: var(--card); border-bottom: 1px solid var(--hairline); }
+
+/* Page column */
+main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px clamp(16px, 4vw, 32px) 0;
+}
+h2 { margin: 0 0 16px; font: 500 2rem / 40px var(--font-display); letter-spacing: -0.01em; }
+h3 { margin: 24px 0 8px; font: 600 1rem / 24px var(--font-ui); color: var(--ink); }
+h4 { margin: 16px 0 8px; font: 600 0.875rem / 20px var(--font-ui); color: var(--ink-2); }
+section > h2 + * { margin-top: 0; }
+p { margin: 8px 0; }
+[role="alert"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 16px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+
+/* Footer: the licence line. On a phone it leaves room for the fixed tab bar. */
+.site-footer { margin: 0; padding: 32px 16px calc(env(safe-area-inset-bottom) + 84px); text-align: center; font-size: 0.8125rem; line-height: 18px; color: var(--ink-3); }
+
+/* Buttons: outlined by default, Obsidian for the main action, red text for delete. */
+button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-slot);
+  background: var(--card);
+  color: var(--ink);
+  font: 600 0.9375rem / 1 var(--font-ui);
+  cursor: pointer;
+  transition: transform 0.15s ease-out, background-color 0.15s ease-out;
+}
+button:hover { background: var(--track); }
+button:active { transform: scale(0.98); }
+button[type="submit"], button.prominent { background: var(--action); border-color: var(--action); color: var(--on-action); }
+button[type="submit"]:hover, button.prominent:hover { background: var(--action-hover); border-color: var(--action-hover); }
+button.danger { background: none; border-color: transparent; color: var(--danger-text); font-weight: 500; }
+:focus-visible { outline: 2px solid var(--sapphire-text); outline-offset: 2px; border-radius: 6px; }
+
+/* Forms: a white card with hairline edge, tall fields. */
+form { margin: 0 0 16px; padding: 20px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); display: grid; gap: 12px; }
+label { display: grid; gap: 4px; font: 500 0.875rem / 20px var(--font-ui); color: var(--ink-2); }
+input:not([type="checkbox"]), select, textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-slot);
+  background: var(--card);
+  color: var(--ink);
+  font: 400 1rem / 24px var(--font-ui);
+}
+textarea { min-height: 96px; resize: vertical; }
+::placeholder { color: var(--ink-3); }
+input[type="checkbox"] { width: 28px; height: 28px; margin: 0; accent-color: var(--action); vertical-align: middle; }
+form > p, form > div { margin: 0; }
+
+/* Lists: one white card, hairline rows. */
+ul { list-style: none; margin: 0 0 24px; padding: 0; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); overflow: hidden; }
+ul:empty { display: none; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 48px; padding: 12px 16px; }
+li + li { border-top: 1px solid var(--hairline); }
+li pre, li span { white-space: pre-wrap; }
+section > p:has(> button) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* Habit grid: scrolls sideways, habit name pinned on the left, 44 px tap cells. */
+.grid { overflow-x: auto; margin: 0 0 24px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); scroll-padding-left: 120px; }
+table { border-collapse: separate; border-spacing: 0; font-size: 0.9375rem; }
+th, td { padding: 0; text-align: center; font-weight: 400; }
+thead th { min-width: 44px; height: 36px; color: var(--ink-3); font-size: 0.8125rem; }
+tbody td { min-width: 44px; height: 44px; border-top: 1px solid var(--hairline); }
+th:first-child, th[scope="row"] { position: sticky; left: 0; z-index: 1; width: 120px; min-width: 120px; padding: 0 12px; text-align: left; background: var(--card); font-weight: 600; }
+tbody th { border-top: 1px solid var(--hairline); }
+td:last-child { min-width: 168px; white-space: nowrap; }
+
+/* Tabs: one element. A segmented pill in the header from 900 px, a fixed bar with line icons on narrow screens. */
+nav {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  display: flex;
+  padding: 4px 8px calc(env(safe-area-inset-bottom) + 4px);
+  background: var(--card);
+  border-top: 1px solid var(--hairline);
+}
+nav button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 0.6875rem / 13px var(--font-ui);
+}
+nav button:hover { background: none; }
+nav button[aria-current="page"] { color: var(--sapphire-text); }
+nav svg { width: 24px; height: 24px; flex-shrink: 0; }
+
+@media (min-width: 900px) {
+  .top { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .top-right { grid-column: 3; justify-self: end; }
+  nav { position: static; padding: 4px; border: 0; border-radius: 999px; background: var(--track); }
+  nav button { flex: none; flex-direction: row; min-height: 36px; padding: 0 16px; border-radius: 999px; font: 500 0.9375rem / 1 var(--font-ui); }
+  nav button:hover { background: var(--hairline); }
+  nav button[aria-current="page"] { background: var(--action); color: var(--on-action); }
+  nav svg { display: none; }
+  .site-footer { padding-bottom: 24px; }
+  html { scroll-padding-bottom: 24px; }
+}
+
+/* Edit box: a native modal dialog centred over a dimmed page (user, 2026-12-26). */
+dialog { width: min(92vw, 480px); max-height: 90vh; overflow: auto; padding: 0; border: 1px solid var(--hairline); border-radius: var(--radius-card); background: var(--card); color: var(--ink); }
+dialog:focus-visible { outline: none; }
+dialog .dialog-body { padding: 20px; }
+dialog::backdrop { background: rgba(20, 22, 25, 0.45); }
+dialog h3 { margin: 0 0 12px; font: 500 1.375rem / 28px var(--font-display); }
+dialog form { margin: 0; padding: 0; border: 0; }
+.dialog-message { margin: 12px 0 0; font-size: 0.9375rem; line-height: 22px; }
+.dialog-message:empty { display: none; }
+
+/* Cards on Today and elsewhere: white, hairline edge, soft corners. */
+.card { margin: 0 0 16px; padding: 20px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+.card h3 { margin: 0 0 8px; font: 500 0.875rem / 20px var(--font-ui); color: var(--ink-2); }
+.card ul { margin: 8px 0 0; border: 0; border-radius: 0; background: none; }
+.card li { padding-inline: 0; }
+.subtitle { margin: -8px 0 20px; color: var(--ink-2); }
+.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0 0 16px; }
+.cards .card { min-width: 0; margin: 0; padding: 16px; }
+.figure { margin: 0; font: 600 1.75rem / 36px var(--font-ui); }
+.figure-lines { display: grid; gap: 2px; margin: 0; font: 600 1rem / 24px var(--font-ui); }
+.meta { margin: 2px 0 0; font-size: 0.8125rem; line-height: 18px; color: var(--ink-3); }
+.dots { display: flex; justify-content: space-between; gap: 4px; margin-top: 12px; }
+.dot-day { display: grid; justify-items: center; gap: 4px; font-size: 0.6875rem; line-height: 14px; color: var(--ink-3); }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--track); border: 1px solid var(--slot-border); }
+.dot[data-ticked="true"] { background: var(--ink-2); border-color: var(--ink-2); }
+.dot[data-today="true"] { border-color: var(--sapphire-text); }
+.dot[data-today="true"][data-ticked="true"] { background: var(--sapphire-fill); border-color: var(--sapphire-fill); }
+.month-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+@media (min-width: 900px) { .cards { grid-template-columns: repeat(4, 1fr); } }
+/* D79, mockup 02: Daily Habits. Below 600 px a habit's name sits on its own line above the 7 boxes; from 600 px it shares the row. */
+.daily-grid { display: grid; gap: 8px; margin-top: 4px; }
+.daily-head, .daily-row, .daily-empty { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.daily-head { font-size: 0.6875rem; line-height: 14px; color: var(--ink-3); text-align: center; }
+.daily-head .daily-name, .daily-empty .daily-name { display: none; }
+.daily-name { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.daily-cell { display: grid; place-items: center; min-height: 32px; min-width: 0; }
+.daily-head .daily-cell { min-height: 0; }
+.daily-empty-box { width: 28px; height: 28px; box-sizing: border-box; border-radius: 6px; background: var(--track); border: 1px dashed var(--slot-border); }
+.daily-hint { margin: 0; }
+.today-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 16px; }
+.today-grid .card { min-width: 0; margin: 0; }
+.today-grid .card h3 { font: 600 1rem / 24px var(--font-ui); color: var(--ink); }
+@media (min-width: 1100px) { .today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.money-rows { display: grid; gap: 8px; margin-top: 4px; }
+.money-line { display: grid; gap: 4px; margin: 0; overflow-wrap: anywhere; }
+.bar { display: block; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 999px; }
+.bar-income { background: var(--sapphire-fill); }
+.bar-expense { background: var(--ink-3); }
+/* D78, mockup 02: Quick Scratchpad. A quiet writing card: the box fills the card and wraps long text. */
+.scratchpad-card form { margin: 0; padding: 0; border: 0; background: none; }
+.scratchpad-card textarea { width: 100%; min-height: 8em; box-sizing: border-box; overflow-wrap: anywhere; line-height: 1.6; background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.6em - 1px), var(--slot-border) calc(1.6em - 1px), var(--slot-border) 1.6em) local content-box; } /* mockup 02: ruled lines; the button is the quiet outlined one, like Log First Transaction */
+
+/* D79, mockup 02: Today's Focus. Three numbered slots with a dashed edge; an empty slot is faint text, not a control. */
+.focus-card form { margin: 0; padding: 0; border: 0; background: none; }
+.focus-slots { counter-reset: slot; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; border: 0; background: none; }
+.focus-card .focus-slot { counter-increment: slot; min-width: 0; overflow-wrap: anywhere; padding: 8px 12px; border: 1px dashed var(--slot-border); border-radius: 6px; background: var(--track); }
+.focus-slot::before { content: counter(slot) "."; min-width: 1.25em; color: var(--ink-3); }
+.focus-empty { color: var(--ink-3); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chip { max-width: 100%; border-radius: 999px; background: var(--card); color: var(--ink); border: 1px solid var(--hairline); font-weight: 500; overflow-wrap: anywhere; }
+@media (min-width: 600px) {
+  .daily-head, .daily-row, .daily-empty { grid-template-columns: minmax(0, 1.6fr) repeat(7, minmax(0, 1fr)); }
+  .daily-head .daily-name, .daily-empty .daily-name { display: block; }
+  .daily-name { grid-column: auto; }
+}
+/* D79, mockup 02: below 900 px the Habits stat card keeps the count and today's dot; the 7 days live on the Daily Habits card. */
+.card h3:has(.today-dot) { display: flex; align-items: center; justify-content: space-between; }
+.today-dot { display: none; }
+@media (max-width: 899.98px) { .today-dot { display: inline-block; } .cards .dots { display: none; } }
+
+/* Two columns on wide screens: the form on the left, the list on the right. Settings uses two columns of cards. */
+.split, .grid2 { display: grid; gap: 24px; align-items: start; }
+.grid2 { gap: 16px; }
+.grid2 > .card, .grid2 > form { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.card label { margin-top: 8px; }
+@media (min-width: 900px) {
+  .split { grid-template-columns: minmax(300px, 380px) 1fr; }
+  .grid2 { grid-template-columns: 1fr 1fr; }
+}
+
+/* Welcome: New User, and a Restore Data card. */
+.welcome { display: grid; gap: 16px; max-width: 960px; margin: 16px auto 0; }
+.welcome .card { margin: 0; }
+.welcome-cards { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.welcome-hero { display: grid; gap: 12px; justify-items: center; text-align: center; min-width: 0; }
+.hero-title { display: none; margin: 0; font: 500 3rem / 1.1 var(--font-display); }
+.hero-tagline, .hero-note { display: none; margin: 0; color: var(--ink-2); } /* mockup 01: the phone view shows only the picture and the cards */
+.hero-note { font-size: 0.875rem; }
+.welcome-art { width: min(100%, 280px); height: auto; color: var(--ink); }
+.welcome .card h3 { margin: 0 0 12px; font: 600 1.0625rem / 24px var(--font-ui); color: var(--ink); }
+.welcome .card input[type="file"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+.file-button { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1px solid var(--hairline); border-radius: var(--radius-slot); background: var(--card); color: var(--ink); font: 600 0.9375rem / 1 var(--font-ui); cursor: pointer; }
+.file-button:hover { background: var(--track); }
+.file-button:focus-within { outline: 2px solid var(--sapphire-text); outline-offset: 2px; }
+.hero-tagline { text-wrap: balance; }
+.welcome .helper { margin: 8px 0 0; color: var(--ink-3); font-size: 0.8125rem; }
+.welcome .actions { margin: 8px 0 0; }
+.welcome .actions button { width: 100%; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.pill-short { display: inline; }
+.pill-long { display: none; }
+@media (min-width: 900px) {
+  .welcome { grid-template-columns: 1fr 1fr; align-items: center; gap: 48px; margin-top: 40px; }
+  .hero-title { display: block; }
+  .hero-tagline, .hero-note { display: block; }
+  .pill-short { display: none; }
+  .pill-long { display: inline; }
+}
+
+/* Charts sit in cards. */
+canvas { max-width: 100%; }
+.chart { margin: 0 0 16px; padding: 12px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+
+/* View switcher: a segmented control. The pressed segment is the Obsidian pill (aria-pressed stays for screen readers). */
+p.segmented { display: flex; justify-content: flex-start; padding: 4px; gap: 2px; border-radius: 999px; background: var(--track); }
+.segmented button { position: relative; flex: 1; min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font-weight: 500; font-size: 0.9375rem; }
+.segmented button:hover { background: var(--hairline); }
+.segmented button::before { content: ""; position: absolute; inset: -4px -2px; }
+.segmented button[aria-pressed="true"] { background: var(--action); color: var(--on-action); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+@media (prefers-contrast: more) {
+  :root { --ink-2: #353b48; --ink-3: #454c5b; --hairline: #8a92a3; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --ink-2: #d2d7e0; --ink-3: #c0c6d2; --hairline: #7a8294; }
+}

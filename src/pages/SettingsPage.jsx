@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'preact/hooks'
-import { exportBackup, restoreFromSnapshot, startFromFile, startFromFolder } from '../controllers/actions.js'
+import { exportBackup, recoverFromFile, recoverFromFolder, restoreFromSnapshot, startFromFile, startFromFolder } from '../controllers/actions.js'
 import { listSnapshots } from '../controllers/snapshot.js'
 import { loadUsage } from '../controllers/usage.js'
 import { CountryPicker } from '../components/CountryPicker.jsx'
+import { FolderPromptHint } from '../components/FolderPromptHint.jsx'
 import { ReconnectButton } from '../components/ReconnectButton.jsx'
 import { localDate } from '../lib/date.js'
-import { storageLine, usageLine } from '../lib/messages.js'
+import { RECOVER_BUTTON, RECOVER_CONFIRM, storageLine, usageLine } from '../lib/messages.js'
 import { GATE_GOAL } from '../lib/usage.js'
 import { getMeta } from '../models/meta.js'
 
@@ -14,10 +15,12 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
   const [snapshots, setSnapshots] = useState([])
   const [granted, setGranted] = useState(undefined)
   const [usage, setUsage] = useState(null)
+  const [recoverable, setRecoverable] = useState(false)
   const refresh = () => listSnapshots().then(setSnapshots)
   useEffect(() => {
     refresh()
     getMeta('persist_granted').then(setGranted)
+    getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
     loadUsage(localDate(new Date())).then(setUsage)
   }, [])
 
@@ -29,9 +32,27 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
   async function importFromPicker(event) {
     const file = event.target.files[0]
     if (!file) return
-    show((await startFromFile(await file.text())).message)
+    const text = await file.text()
+    let result = await startFromFile(text)
+    if (result.recoverable && confirm(RECOVER_CONFIRM)) result = await recoverFromFile(text) // D72: only when the user agrees
+    show(result.message)
+    getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
     event.target.value = '' // so choosing the same file again still triggers
     refresh()
+  }
+
+  // D72: "Choose Folder" and the button below work on the damaged file kept in the folder.
+  async function chooseFolder() {
+    let result = await startFromFolder()
+    if (result.recoverable && confirm(RECOVER_CONFIRM)) result = await recoverFromFolder()
+    onReconnect(result) // shows the message, and the Reconnect button when the folder permission has lapsed
+    getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
+  }
+
+  async function recoverNow() {
+    if (!confirm(RECOVER_CONFIRM)) return
+    onReconnect(await recoverFromFolder()) // a lapsed folder permission (D57) now offers Reconnect Folder instead of a bare message
+    getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
   }
 
   async function restore(id) {
@@ -43,26 +64,38 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
   return (
     <section>
       <h2>Settings</h2>
-      <CountryPicker current={country} onSaved={onSaved} show={show} />
-      <h3>Backup</h3>
-      <button onClick={exportNow}>Export</button>
-      <label>
-        Import file <input type="file" accept=".json,application/json" onChange={importFromPicker} />
-      </label>
-      {globalThis.showDirectoryPicker && <button onClick={async () => show((await startFromFolder()).message)}>Choose folder</button>}
-      {needsReconnect && <ReconnectButton onResult={onReconnect} />}
-      <h4>Copies from the last 7 days</h4>
-      <ul>
-        {snapshots.map(({ id }) => (
-          <li key={id}>
-            {id} <button onClick={() => restore(id)}>Restore</button>
-          </li>
-        ))}
-      </ul>
-      <h3>Storage</h3>
-      <p>{storageLine(granted)}</p>
-      <h3>Usage</h3>
-      {usage && <p>{usageLine(usage, GATE_GOAL)}</p>}
+      <div className="grid2">
+        <CountryPicker current={country} onSaved={onSaved} show={show} />
+        <div className="card">
+          <h3>Backup</h3>
+          <div className="actions">
+            <button onClick={exportNow}>Export</button>
+            {globalThis.showDirectoryPicker && <button onClick={chooseFolder}>Choose Folder</button>}
+            {recoverable && <button onClick={recoverNow}>{RECOVER_BUTTON}</button>}
+            {needsReconnect && <ReconnectButton onResult={onReconnect} />}
+          </div>
+          <label>
+            Import File <input type="file" accept=".json,application/json" onChange={importFromPicker} />
+          </label>
+          <FolderPromptHint />
+        </div>
+        <div className="card">
+          <h3>Copies from the last 7 days</h3>
+          <ul>
+            {snapshots.map(({ id }) => (
+              <li key={id}>
+                {id} <button onClick={() => restore(id)}>Restore</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="card">
+          <h3>Storage</h3>
+          <p>{storageLine(granted)}</p>
+          <h3>Usage</h3>
+          {usage && <p>{usageLine(usage, GATE_GOAL)}</p>}
+        </div>
+      </div>
     </section>
   )
 }

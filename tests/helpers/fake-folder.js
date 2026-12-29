@@ -7,10 +7,12 @@ export function fakeFolder() {
     files,
     permission: 'granted',
     fail: null,
+    ghosts: [], // names that are listed but gone when read, like a file removed by a sync tool
     put(name, text) {
       files.set(name, { text, lastModified: ++clock })
     },
     json: (name = 'tessora-backup.json') => JSON.parse(files.get(name).text),
+    isSameEntry: async (other) => other === folder,
     queryPermission: async () => folder.permission,
     requestPermission: async () => (folder.permission = 'granted'),
     async getFileHandle(name, { create } = {}) {
@@ -25,10 +27,11 @@ export function fakeFolder() {
       }
     },
     async removeEntry(name) {
+      if (!files.has(name)) throw notFound() // like the real API
       files.delete(name)
     },
     async *values() {
-      for (const name of [...files.keys()]) yield { kind: 'file', name }
+      for (const name of [...files.keys(), ...folder.ghosts]) yield { kind: 'file', name }
     },
   }
   return folder

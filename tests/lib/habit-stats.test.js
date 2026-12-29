@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dailyAverage, firstCountedDay, periodsOf, statsFor } from '../../src/lib/habit-stats.js'
+import { dailyAverage, periodsOf, statsFor } from '../../src/lib/habit-stats.js'
 
-const habit = (id, start = null, end = null, created = '2026-12-01T10:00:00.000Z') => ({ id, start_date: start, end_date: end, created_at: created })
+const habit = (id, start = '2026-12-01', created = '2026-12-01T10:00:00.000Z') => ({ id, start_date: start, created_at: created })
 const ticks = (obj) => new Map(Object.entries(obj).map(([id, days]) => [id, new Set(days)]))
 const days = (a, b) => {
   const out = []
@@ -25,10 +25,10 @@ describe('statsFor', () => {
     const out = statsFor(h, ticks({ a: ['2026-12-10', '2026-12-11'] }), days('2026-12-08', '2026-12-12'), today)
     expect(out.perHabit.get('a')).toEqual({ countable: 3, ticked: 1, percent: (1 / 3) * 100 })
   })
-  it('ignores days outside the habit dates, and a tick outside them', () => {
-    const h = [habit('a', '2026-12-03', '2026-12-05')]
+  it('ignores days before the start date, and a tick before it (no end date: user, 2026-12-26)', () => {
+    const h = [habit('a', '2026-12-03')]
     const out = statsFor(h, ticks({ a: ['2026-12-02', '2026-12-04'] }), days('2026-12-01', '2026-12-08'), today)
-    expect(out.perHabit.get('a')).toEqual({ countable: 3, ticked: 1, percent: (1 / 3) * 100 })
+    expect(out.perHabit.get('a')).toEqual({ countable: 6, ticked: 1, percent: (1 / 6) * 100 })
   })
   it('gives percent null, not 0, when no day counts (user, 2026-12-12)', () => {
     const h = [habit('a', '2026-12-20')]
@@ -45,19 +45,6 @@ describe('statsFor', () => {
     const out = statsFor([], ticks({}), days('2026-12-01', '2026-12-02'), today)
     expect(out.overall).toEqual({ countable: 0, ticked: 0, percent: null })
     expect(out.perHabit.size).toBe(0)
-  })
-})
-
-// A habit with no start date counts from its first day: the earlier of the day it was created and its first tick (user to confirm).
-describe('firstCountedDay', () => {
-  it('is the start date when there is one', () => {
-    expect(firstCountedDay(habit('a', '2026-12-05'), ['2026-12-01'])).toBe('2026-12-05')
-  })
-  it('is the creation day when there is no start date and no earlier tick', () => {
-    expect(firstCountedDay(habit('a', null, null, new Date(2026, 11, 3, 9).toISOString()), [])).toBe('2026-12-03')
-  })
-  it('is the first tick when it is before the creation day', () => {
-    expect(firstCountedDay(habit('a', null, null, new Date(2026, 11, 3, 9).toISOString()), ['2026-12-01', '2026-12-02'])).toBe('2026-12-01')
   })
 })
 

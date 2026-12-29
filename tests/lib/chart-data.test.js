@@ -4,7 +4,7 @@ import { buildCharts } from '../../src/lib/chart-data.js'
 // ROADMAP Task 8 (charts, user 2026-12-13): daily = days of a month, weekly = Monday-Sunday weeks of a month,
 // monthly = months of a year, yearly = every year with data. Currencies are never summed (D38).
 const TODAY = '2026-12-04' // a Friday
-const habit = (id, start, end = null) => ({ id, name: id, start_date: start, end_date: end })
+const habit = (id, start, end = '2027-12-31') => ({ id, name: id, start_date: start, end_date: end })
 const ticks = (obj) => new Map(Object.entries(obj).map(([id, days]) => [id, new Set(days)]))
 const entry = (kind, minor, day, currency = 'BDT', category = 'food') => ({
   kind,

@@ -1,5 +1,8 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { underBackupLock } from '../../src/lib/backup-lock.js'
+import { fakeLocks } from '../helpers/locks.js'
+import { syncFolder } from '../../src/controllers/folder.js'
 import { exportBackup, reconnect, restoreFromSnapshot, startFromFile, startFromFolder } from '../../src/controllers/actions.js'
 import { exportAll } from '../../src/controllers/export.js'
 import { takeSnapshot } from '../../src/controllers/snapshot.js'
@@ -47,6 +50,18 @@ describe('startFromFile (Existing user, no folder access)', () => {
     expect(await startFromFile(text)).toEqual({ status: 'imported', message: 'Imported: 1 added, 0 updated, 0 removed, 0 unchanged.' })
     expect(bodies(await list('notes'))).toEqual(['hello'])
   })
+  // D67 (user, 2026-12-13): the message says how many same-name items were joined; the approved text is "Joined N item(s) with the same name."
+  it.each([
+    [1, 'Imported: 2 added, 0 updated, 0 removed, 0 unchanged. Joined 1 item with the same name.'],
+    [2, 'Imported: 3 added, 0 updated, 0 removed, 0 unchanged. Joined 2 items with the same name.'],
+  ])('adds how many items it joined (%i)', async (extra, message) => {
+    await wipe()
+    await add('habits', { name: 'Walk', start_date: '2026-01-01', end_date: '2027-12-31' })
+    for (let i = 0; i < extra; i++) await add('habits', { name: i ? 'WALK' : 'walk', start_date: '2026-01-01', end_date: '2027-12-31' })
+    const text = JSON.stringify(await exportAll())
+    await wipe()
+    expect(await startFromFile(text)).toEqual({ status: 'imported', message })
+  })
   it('says why a file was refused and changes nothing', async () => {
     expect(await startFromFile('{half')).toEqual({ status: 'rejected', message: 'This file could not be read.' })
     expect(await startFromFile('')).toEqual({ status: 'rejected', message: 'This file is empty.' })
@@ -59,6 +74,17 @@ describe('startFromFile (Existing user, no folder access)', () => {
     vi.spyOn(db, 'transaction').mockRejectedValue(new TypeError('boom'))
     expect(await startFromFile(text)).toEqual({ status: 'error', message: 'Something went wrong. Your data in the app is safe.' })
     expect(log).toHaveBeenCalled()
+  })
+})
+
+// D70 (user, 2026-12-13): the import message also says when a habit's dates changed.
+describe('startFromFile dates', () => {
+  it('adds the new dates after the counts', async () => {
+    await add('habits', { name: 'Walk', start_date: '2026-12-10' })
+    const file = JSON.parse(JSON.stringify(await exportAll()))
+    file.data.habits[0].start_date = '2026-12-05'
+    file.data.habits[0].updated_at = '2999-01-01T00:00:00.000Z'
+    expect(await startFromFile(JSON.stringify(file))).toEqual({ status: 'imported', message: 'Imported: 0 added, 1 updated, 0 removed, 0 unchanged. Walk now starts on 2026-12-05. You can edit its start date.' })
   })
 })
 
@@ -83,6 +109,28 @@ describe('startFromFolder (Existing user on Chromium)', () => {
     vi.stubGlobal('showDirectoryPicker', async () => fakeFolder())
     expect(await startFromFolder()).toEqual({ status: 'empty', message: 'No backup was found there.' })
   })
+  // User, 2026-12-13 (D52): a damaged file is not "no backup". The app stays empty and the message says how to restore.
+  it('says the file is damaged and how to restore, not "no backup", when the only file is damaged', async () => {
+    const folder = fakeFolder()
+    folder.put('tessora-backup.json', '{half a file')
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    const result = await startFromFolder()
+    expect(result).toEqual({ status: 'damaged', message: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.' })
+    expect(await db.notes.count()).toBe(0) // the app stays empty
+    expect(folder.files.get('tessora-backup-damaged.json').text).toBe('{half a file')
+  })
+  // D72: an earlier copy that holds nothing leaves the app empty, but the damaged file's readable entries can still be offered.
+  it('still offers recovery when the earlier copy used was empty', async () => {
+    const folder = fakeFolder()
+    folder.put('tessora-backup-previous.json', JSON.stringify(await exportAll())) // a valid backup with no entries
+    const damaged = JSON.parse(await backupWith('one'))
+    damaged.data.notes.push({ ...damaged.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })
+    folder.put('tessora-backup.json', JSON.stringify(damaged))
+    vi.stubGlobal('showDirectoryPicker', async () => folder)
+    const result = await startFromFolder()
+    expect(result.recoverable).toBe(true)
+    expect(result.status).not.toBe('empty')
+  })
   it('shows the file’s own message for a file that must not be overwritten, not "no backup"', async () => {
     const folder = fakeFolder()
     folder.put('tessora-backup.json', '{"app":"tessora","schema_version":9,"data":{}}')
@@ -97,6 +145,87 @@ describe('restoreFromSnapshot', () => {
     await takeSnapshot(new Date(2026, 11, 8, 9))
     await add('notes', { body: 'later' })
     expect(await restoreFromSnapshot('2026-12-08')).toEqual({ status: 'restored', message: 'Restored the copy from 2026-12-08.' })
+    expect(bodies(await list('notes'))).toEqual(['then'])
+  })
+  it('says another tab is saving instead of waiting (answer 1, 2026-12-24)', async () => {
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    vi.stubGlobal('navigator', { locks: { request: async (_name, _options, run) => run(null) } })
+    expect(await restoreFromSnapshot('2026-12-08')).toEqual({ status: 'busy', message: 'Another Tessora tab is saving. Try again in a moment.' })
+  })
+  it('waits for this tab’s own save that was just asked for, and does not say busy (D74)', async () => {
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    vi.stubGlobal('navigator', { locks: fakeLocks() })
+    const saving = syncFolder() // asked, not granted yet
+    expect(await restoreFromSnapshot('2026-12-08')).toMatchObject({ status: 'restored' })
+    await saving
+  })
+  it('says busy at once when another tab holds the lock and this tab’s own save is queued behind it (D74)', async () => {
+    await add('notes', { body: 'kept' })
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    const locks = fakeLocks({ waitLimit: 5000 })
+    vi.stubGlobal('navigator', { locks })
+    let release
+    const other = locks.request('tessora-backup', () => new Promise((r) => (release = r)))
+    await new Promise((r) => setTimeout(r, 0))
+    const saving = syncFolder() // queued behind the other tab
+    const out = await Promise.race([restoreFromSnapshot('2026-12-08'), new Promise((r) => setTimeout(() => r('hung'), 1000))])
+    expect(out).toMatchObject({ status: 'busy' })
+    release()
+    await other
+    await saving
+  })
+  it('a second tap while another tab holds the lock is busy too, and nothing is restored after it lets go (D74)', async () => {
+    await add('notes', { body: 'then' })
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    await add('notes', { body: 'later' })
+    const locks = fakeLocks({ waitLimit: 5000 })
+    vi.stubGlobal('navigator', { locks })
+    let release
+    const other = locks.request('tessora-backup', () => new Promise((r) => (release = r)))
+    await new Promise((r) => setTimeout(r, 0))
+    const taps = await Promise.all([restoreFromSnapshot('2026-12-08'), restoreFromSnapshot('2026-12-08')])
+    expect(taps.map((t) => t.status)).toEqual(['busy', 'busy'])
+    release()
+    await other
+    await new Promise((r) => setTimeout(r, 50))
+    expect(bodies(await list('notes'))).toEqual(['later', 'then'])
+  })
+  it('after this tab’s own save ends and another tab has taken the lock, a tap is busy and does not hang (D74)', async () => {
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    const locks = fakeLocks({ waitLimit: 5000 })
+    vi.stubGlobal('navigator', { locks })
+    let openOwn
+    const ownDone = new Promise((r) => (openOwn = r))
+    const own = underBackupLock(() => ownDone) // this tab's save, running
+    await new Promise((r) => setTimeout(r, 0))
+    let release
+    const other = locks.request('tessora-backup', () => new Promise((r) => (release = r))) // another tab queues behind it
+    const tap = restoreFromSnapshot('2026-12-08')
+    openOwn()
+    await own
+    const out = await Promise.race([tap, new Promise((r) => setTimeout(() => r('hung'), 1000))])
+    expect(out).toMatchObject({ status: 'busy' })
+    release()
+    await other
+  })
+  it('does not mistake this tab’s own queued save for another tab when the lock moves on during the lookup (D74)', async () => {
+    await add('notes', { body: 'then' })
+    await takeSnapshot(new Date(2026, 11, 8, 9))
+    await add('notes', { body: 'later' })
+    vi.stubGlobal('navigator', { locks: fakeLocks({ waitLimit: 5000, slowQuery: true }) })
+    let openA
+    let openB
+    const first = underBackupLock(() => new Promise((r) => (openA = r))) // this tab's save, holding
+    const second = underBackupLock(() => new Promise((r) => (openB = r))) // this tab's next save, queued
+    await new Promise((r) => setTimeout(r, 0))
+    const tap = restoreFromSnapshot('2026-12-08')
+    await new Promise((r) => setTimeout(r, 5))
+    openA() // the lock passes to the queued save while the tap looks it up
+    await first
+    await new Promise((r) => setTimeout(r, 20))
+    openB()
+    await second
+    expect(await tap).toMatchObject({ status: 'restored' })
     expect(bodies(await list('notes'))).toEqual(['then'])
   })
   it('says when there is no copy for that day', async () => {

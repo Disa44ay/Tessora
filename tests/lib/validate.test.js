@@ -188,6 +188,7 @@ describe('validateFile (row checks, after migrate)', () => {
       ['habits', { start_date: '2026-12-5' }],
       ['habits', { end_date: 'later' }],
       ['habits', { start_date: undefined }],
+      ['habits', { start_date: null }], // a start date is required (user, 2026-12-26: there is no end date)
       ['habit_logs', { habit_id: undefined }],
       ['habit_logs', { habit_id: 5 }],
       ['habit_logs', { date: '2026-12-06T08:00:00Z' }],
@@ -203,8 +204,9 @@ describe('validateFile (row checks, after migrate)', () => {
     it('accepts optional and nullable values', () => {
       const file = fresh()
       file.data.notes[0].title = null
-      file.data.habits[0].start_date = null
       file.data.habits[0].end_date = '2026-12-31'
+      delete file.data.habits[0].end_date // a habit may have no end date (user, 2026-12-26)
+      file.data.habits[0].end_date = null
       file.data.money[0].kind = 'income'
       expect(() => validateFile(file)).not.toThrow()
     })
@@ -396,5 +398,43 @@ describe('checkFields (what a save may pass in)', () => {
 
   it('refuses a field the table does not have, as a developer error', () => {
     expect(() => checkFields('notes', { titel: 'a' })).toThrow('Unknown field: titel')
+  })
+})
+
+// Goldfish review, 2026-12-23.
+describe('the problems report stays small', () => {
+  it('cuts an object value and an object id to a short text', () => {
+    const file = fresh()
+    file.data.tasks[0].title = { big: 'x'.repeat(200000) }
+    file.data.tasks[0].id = { big: 'y'.repeat(200000) }
+    let error
+    try {
+      validateFile(file)
+    } catch (e) {
+      error = e
+    }
+    expect(JSON.stringify(buildProblemsReport(error, 'x')).length).toBeLessThan(20000)
+  })
+})
+
+describe('import refuses what saving refuses', () => {
+  const refused = (change) => {
+    const file = fresh()
+    change(file)
+    return reasonOf(() => validateFile(file))[0]
+  }
+  it.each([
+    ['a day that does not exist in a due time', (f) => (f.data.tasks[0].due = '2026-02-30T00:00:00Z')],
+    ['hour 24 in a due time', (f) => (f.data.tasks[0].due = '2026-12-01T24:00:00Z')],
+    ['a data key that only exists on every object', (f) => (f.data.constructor = [])],
+    ['a toString data key', (f) => (f.data.toString = 5)],
+  ])('refuses %s', (_name, change) => {
+    expect(refused(change)).toBe('invalid_entry')
+  })
+  it('accepts an old habit that ends before it starts, and a normal due time (user, 2026-12-26: end dates are ignored)', () => {
+    const file = fresh()
+    Object.assign(file.data.habits[0], { start_date: '2026-12-01', end_date: '2026-01-01' })
+    file.data.tasks[0].due = '2026-12-31T23:59:59Z'
+    expect(() => validateFile(file)).not.toThrow()
   })
 })

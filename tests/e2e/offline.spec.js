@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test'
 
-// F21: after "New user" the app asks for the country once.
+// D77: the Start Fresh card on Welcome takes the country and Get Started in one step.
 async function startAsNewUser(page, country = 'Bangladesh') {
-  await page.getByRole('button', { name: 'New user' }).click()
-  await page.getByLabel('Where are you from?').selectOption({ label: `${country} (${{ Bangladesh: 'BDT' }[country]})` })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('Region & Currency').selectOption({ label: `${country} (${{ Bangladesh: 'BDT' }[country]})` })
+  await page.getByRole('button', { name: 'Get Started', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
 }
 
@@ -25,6 +24,44 @@ test('the app opens offline and never contacts another website', async ({ page, 
   expect([...origins]).toEqual([new URL(baseURL).origin])
 })
 
+// User, 2026-12-26 (design reference): Welcome has a Restore Data card with Choose Backup File and, where the browser can
+// pick a folder, Choose Folder; every page ends with the licence footer.
+test('welcome: the Restore Data card offers a backup file and a folder, and the footer shows on every page', async ({ page }) => {
+  await page.addInitScript(() => { window.showDirectoryPicker = async () => { throw new DOMException('closed', 'AbortError') } })
+  await page.goto('./')
+  const card = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Restore Data' }) })
+  await expect(card.getByLabel('Choose Backup File')).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Choose Folder' })).toBeVisible()
+  const footer = page.getByRole('contentinfo')
+  await expect(footer).toHaveText('MIT Licensed · github.com/Disa44ay/Tessora')
+  await startAsNewUser(page)
+  await expect(footer).toBeVisible()
+  await footer.scrollIntoViewIfNeeded()
+  // Whatever is on top at the middle of the footer's text must be the footer: on a phone the fixed tab bar must not cover it.
+  const onTop = await footer.evaluate((el) => {
+    const r = document.createRange()
+    r.selectNodeContents(el)
+    const t = r.getBoundingClientRect()
+    return document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2) === el
+  })
+  expect(onTop).toBe(true)
+})
+
+// User, 2026-12-26: Inter and Newsreader ship inside the app (OFL), so the fonts also load with no network.
+test('the Inter and Newsreader fonts load from the app with the network off', async ({ page, context }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Tessora' })).toBeVisible()
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replaceAll('"', '')} ${f.weight}`).sort()
+  })
+  expect(loaded).toEqual(['Inter 400', 'Inter 500', 'Inter 600', 'Newsreader 500'])
+})
+
 test('the manifest is scoped to /Tessora/ (D33, D37)', async ({ page }) => {
   await page.goto('./')
   const manifest = await page.evaluate(() => fetch('manifest.webmanifest').then((r) => r.json()))
@@ -33,20 +70,20 @@ test('the manifest is scoped to /Tessora/ (D33, D37)', async ({ page }) => {
   expect(manifest.id).toBe('/Tessora/')
 })
 
-test('first run: New user reaches the app and the backup reminder asks for a first export (D36)', async ({ page }) => {
+test('first run: Get Started reaches the app and the backup reminder asks for a first export (D36)', async ({ page }) => {
   await page.goto('./')
   await startAsNewUser(page)
-  await expect(page.getByText('Last exported: never')).toBeVisible()
+  await expect(page.getByText('Not exported yet')).toBeVisible()
   await expect(page.getByRole('alert').filter({ hasText: 'No backup yet. Export now.' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'New user' })).toHaveCount(0) // asked once
+  await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toHaveCount(0) // asked once
 })
 
 test('export downloads a Tessora backup and importing it again works offline', async ({ page, context }) => {
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await startAsNewUser(page)
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   await context.setOffline(true)
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Backup' })).toHaveCount(0) // backup lives in Settings now
   await expect(page.getByText(/^Storage: /)).toBeVisible()
@@ -57,7 +94,7 @@ test('export downloads a Tessora backup and importing it again works offline', a
   const file = await download
   expect(file.suggestedFilename()).toMatch(/^tessora-export-\d{4}-\d{2}-\d{2}-\d{6}\.json$/)
   await expect(page.getByRole('status')).toHaveText('Backup file downloaded.')
-  await expect(page.getByText(/^Last exported: \d{4}-\d{2}-\d{2}$/)).toBeVisible()
+  await expect(page.getByText(/^Exported: [A-Z][a-z]{2} \d{1,2}$/)).toBeVisible()
 
   await page.locator('input[type=file]').setInputFiles(await file.path())
   await expect(page.getByRole('status')).toHaveText('Imported: 0 added, 0 updated, 0 removed, 0 unchanged.')
@@ -70,16 +107,17 @@ test('habits: add, tick today offline, it survives a reload, then delete asks fi
   await context.setOffline(true)
 
   await page.getByLabel('Habit').fill('Gym')
-  await page.getByRole('button', { name: 'Add habit' }).click()
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click() // a habit has a start date and no end date (user, 2026-12-26)
   await expect(page.getByRole('status')).toHaveText('Habit saved.')
-  await page.getByRole('button', { name: 'Add habit' }).click()
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter a name for the habit.')
 
   const today = await page.evaluate(() => {
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   })
-  await page.getByLabel(`Gym ${today}`).check()
+  // click(), not check(): the box follows the saved state a moment after the tap, and check() reads it at once. The status message that follows is the wait.
+  await page.getByLabel(`Gym ${today}`).click()
   await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
   await page.reload()
   await expect(page.getByLabel(`Gym ${today}`)).toBeChecked()
@@ -136,26 +174,26 @@ test('to-dos: each missing field gets its own message, a due to-do is reminded o
   const nav = () => page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
   await nav()
 
-  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter text for the to-do.')
   await page.getByLabel('To-do', { exact: true }).fill('Pay rent')
-  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Choose a date.')
   const today = await page.evaluate(() => {
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   })
   await page.getByLabel('Date').fill(today)
-  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Choose a time.')
   await page.getByLabel('Time').fill('00:00')
-  await page.getByRole('button', { name: 'Add to-do' }).click()
+  await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('To-do saved.')
 
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('1 to-do is due.')
   await nav()
-  await page.getByLabel('Done: Pay rent').check()
+  await page.getByLabel('Done: Pay rent').click()
   await expect(page.getByRole('status')).toHaveText('To-do ticked.')
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('') // ticked, so no reminder
@@ -177,14 +215,14 @@ test('notes: a blank body is refused, search finds the title or the body, delete
   await nav()
   await expect(page.getByText('No notes yet.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Add note' }).click()
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter text for the note.')
   await page.getByLabel('Title').fill('Shopping')
   await page.getByLabel('Note', { exact: true }).fill('milk and eggs')
-  await page.getByRole('button', { name: 'Add note' }).click()
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Note saved.')
   await page.getByLabel('Note', { exact: true }).fill('call the bank')
-  await page.getByRole('button', { name: 'Add note' }).click()
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
   await expect(page.getByRole('listitem')).toHaveCount(2) // the second add has finished before the search starts
 
   // Wait for the expected note first, then check nothing else is listed: an old list is still on screen until the search result arrives.
@@ -226,14 +264,14 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   })
 
-  await nav('Dashboard')
+  await nav('Today')
   await expect(page.getByText('No habits yet.')).toBeVisible()
   await expect(page.getByText('No money entries this month.')).toBeVisible()
 
   await nav('Habits')
   await page.getByLabel('Habit').fill('Gym')
-  await page.getByRole('button', { name: 'Add habit' }).click()
-  await page.getByLabel(`Gym ${today}`).check()
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
+  await page.getByLabel(`Gym ${today}`).click()
   await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
 
   await nav('Money')
@@ -243,21 +281,25 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await page.getByRole('button', { name: 'Expense', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Expense saved.')
 
-  await nav('Dashboard')
+  await nav('Today')
   await expect(page.getByText('Overall: 100%')).toBeVisible()
   await expect(page.getByText('Daily average: 100%')).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Gym: 100%' })).toBeVisible()
   await expect(page.getByText('Month: Income: BDT 0. Expense: BDT 100.50.')).toBeVisible()
-  await expect(page.getByRole('listitem').filter({ hasText: 'food: BDT 100.50' })).toBeVisible()
-  await page.getByRole('button', { name: `Show entries ${today}` }).click()
+  // The four cards (user, 2026-12-26): habits ticked today, this month's income and expense, pending to-dos, notes.
+  const cards = page.locator('.cards')
+  await expect(cards.getByText('1 / 1')).toBeVisible()
+  await expect(cards.getByText('Income BDT 0')).toBeVisible()
+  await expect(cards.getByText('Expense BDT 100.50')).toBeVisible()
+  await page.getByRole('button', { name: `Show Entries ${today}`, exact: true }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'expense BDT 100.50 food lunch' })).toBeVisible()
 
-  // Charts (user, 2026-12-13): a tap on a slice says its amount, the view buttons switch, an empty range says so.
+  // Charts (user, 2026-12-13; spending is a row of bars since 2026-12-26): a tap on a bar says its amount, the view buttons switch, an empty range says so.
   const pie = page.getByRole('img', { name: 'Spending by category in BDT' })
   await expect(pie).toBeVisible()
   await expect(page.getByRole('img', { name: 'Habit percentage per bar' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Income and expense in BDT per bar' })).toBeVisible()
-  await pie.click()
+  await pie.click({ position: { x: 120, y: 128 } }) // inside the one bar, which starts at the left axis
   await expect(page.locator('p').filter({ hasText: /^food: BDT 100\.50$/ })).toBeVisible()
   await page.getByRole('button', { name: 'Yearly', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Yearly', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -268,4 +310,817 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await expect(page.getByText('No data to chart yet.')).toBeVisible()
   await expect(page.getByText('No money entries to chart in this range.')).toBeVisible()
   await expect(page.getByText('No spending in this range.')).toBeVisible()
+})
+
+const HINT = 'Android asks twice. Tap Allow both times.'
+
+test('desktop: the Android folder hint is not shown (user, 2026-12-13: Android only)', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toBeVisible()
+  await expect(page.getByText(HINT)).toHaveCount(0)
+  await startAsNewUser(page)
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByText(HINT)).toHaveCount(0)
+})
+
+test.describe('on Android', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 12; Infinix X663) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36' })
+
+  test('the hint shows on the Welcome step and in Settings', async ({ page }) => {
+    await page.goto('./')
+    await expect(page.getByText(HINT)).toBeVisible()
+    await startAsNewUser(page)
+    await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+    await expect(page.getByText(HINT)).toBeVisible()
+  })
+})
+
+// D67: duplicates already on the device (for example from an older backup) are joined when the app opens.
+test('two habits that differ only in capitals are joined when the app opens, with a message (D67)', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('tessora')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const idb = open.result
+          const tx = idb.transaction('habits', 'readwrite')
+          const row = (id, name, day, start) => ({ id, name, start_date: start, created_at: `${day}T10:00:00.000Z`, updated_at: `${day}T10:00:00.000Z`, deleted_at: null })
+          tx.objectStore('habits').put(row('a-first', 'Walk', '2026-12-01', '2026-01-01'))
+          tx.objectStore('habits').put(row('b-second', 'walk', '2026-12-02', '2025-06-01'))
+          tx.oncomplete = () => { idb.close(); resolve() }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+  )
+  await page.reload()
+  // D70 as changed (user, 2026-12-26): the kept habit takes the earlier start date, and the message says so (one message, joined text first).
+  await expect(page.getByText('Joined 1 item with the same name. Walk now starts on 2025-06-01. You can edit its start date.')).toBeVisible()
+  // One habit row is left: its first-day box exists once, under the older spelling "Walk".
+  await expect(page.getByLabel(/^Walk \d{4}-\d{2}-01$/)).toHaveCount(1)
+  await expect(page.getByLabel(/^walk \d{4}-\d{2}-01$/)).toHaveCount(0)
+})
+
+// User, 2026-12-26: Edit opens a floating box (a modal dialog), not a form further down the page. Closing it with unsaved
+// changes asks "Discard changes?"; closing it with none does not.
+test('notes: Edit opens a floating box, an untouched close is silent, a changed close asks Discard changes?', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await page.getByLabel('Note', { exact: true }).fill('milk and eggs')
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Note saved.')
+
+  const asked = []
+  page.on('dialog', (d) => { asked.push(d.message()); d.dismiss() })
+  const box = page.getByRole('dialog')
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(box).toBeVisible()
+  await expect(box.getByRole('button', { name: 'Save Changes' })).toBeVisible()
+  await box.click({ position: { x: 4, y: 4 } }) // the edge of the box is part of the box, not the backdrop
+  await expect(box).toBeVisible()
+  expect(asked).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(box).toHaveCount(0)
+  expect(asked).toEqual([]) // nothing was changed, so nothing was asked
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await box.getByLabel('Note', { exact: true }).fill('milk, eggs and bread')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => asked).toEqual(['Discard changes?'])
+  await expect(box).toBeVisible() // the question was dismissed, so the box stays and keeps the typed text
+  await expect(box.getByLabel('Note', { exact: true })).toHaveValue('milk, eggs and bread')
+
+  page.removeAllListeners('dialog')
+  page.once('dialog', (d) => d.accept())
+  await box.getByRole('button', { name: 'Cancel' }).click()
+  await expect(box).toHaveCount(0)
+  await expect(page.getByText('milk and eggs')).toBeVisible() // the discarded text was not saved
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await box.getByLabel('Note', { exact: true }).fill('milk, eggs and bread')
+  await box.getByRole('button', { name: 'Save Changes' }).click()
+  await expect(box).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('Note updated.')
+  await expect(page.getByText('milk, eggs and bread')).toBeVisible()
+})
+
+// User, 2026-12-26: the grid starts at the habit's start date. Earlier days in its first month have no box, and earlier months do not list it.
+test('habits: the grid starts at the start date, and an earlier month says no habit is listed', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByLabel('Habit').fill('Gym')
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+  const today = await page.evaluate(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  const firstOfMonth = `${today.slice(0, 8)}01`
+  await expect(page.getByLabel(`Gym ${today}`)).toHaveCount(1)
+  await expect(page.getByLabel(`Gym ${firstOfMonth}`)).toHaveCount(today === firstOfMonth ? 1 : 0)
+  await page.getByRole('button', { name: 'Previous Month' }).click()
+  await expect(page.getByText('No habits in this month.')).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Gym' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Next Month' }).click()
+  await expect(page.getByLabel(`Gym ${today}`)).toHaveCount(1)
+})
+
+// User, 2026-12-13 (changed 2026-12-26: no end date): an edit that clears the start date is not saved, shows a message, and the date stays as it was.
+// Written after the behaviour existed (the controller already refused it), so it was not red first.
+test('habits: clearing the start date in Edit is refused with a message and the date stays as it was', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByLabel('Habit').fill('Gym')
+  await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+
+  const editForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Save Changes' }) })
+  for (const [label, message] of [['Start', 'Choose a start date for the habit.']]) {
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    const field = editForm.getByLabel(label, { exact: true })
+    const before = await field.inputValue()
+    expect(before).not.toBe('')
+    await field.fill('')
+    await editForm.getByRole('button', { name: 'Save Changes' }).click()
+    await expect(page.getByRole('status')).toHaveText(message)
+    await expect(page.getByRole('dialog')).toContainText(message) // the box repeats it, because the box covers the status bar
+    page.once('dialog', (d) => d.accept()) // the cleared field is an unsaved change, so closing asks Discard changes?
+    await editForm.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(editForm.getByLabel(label, { exact: true })).toHaveValue(before) // unchanged
+    await editForm.getByRole('button', { name: 'Cancel' }).click()
+  }
+})
+
+// D72 (user, 2026-12-23): a backup with some bad rows can be restored, only when the user asks.
+const RECOVER_CONFIRM = 'Some of this file is damaged. Tessora can restore the entries that are fine and will skip the rest. Continue?'
+const damagedBackup = () => {
+  const note = (n, extra = {}) => ({ id: `n${n}`, created_at: `2026-12-0${n}T08:00:00.000Z`, updated_at: `2026-12-0${n}T08:00:00.000Z`, deleted_at: null, title: `Note ${n}`, body: `body ${n}`, ...extra })
+  return JSON.stringify({
+    app: 'tessora', schema_version: 1, exported_at: '2026-12-10T08:00:00.000Z', settings: { country: null, currency: null },
+    data: { tasks: [], notes: [note(1), note(2, { body: 7 })], money: [], categories: [], habits: [], habit_logs: [] },
+  })
+}
+
+test('Import File: a file with a bad row can be restored after a confirm, or refused on Cancel (D72)', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  const file = { name: 'damaged.json', mimeType: 'application/json', buffer: Buffer.from(damagedBackup()) }
+
+  const cancelled = new Promise((resolve) => page.once('dialog', (d) => { resolve(d.message()); d.dismiss() }))
+  await page.locator('input[type=file]').setInputFiles(file)
+  expect(await cancelled).toBe(RECOVER_CONFIRM)
+  await expect(page.getByRole('status')).toHaveText('This file has an invalid entry, so nothing was imported.')
+
+  page.once('dialog', (d) => d.accept())
+  await page.locator('input[type=file]').setInputFiles({ ...file, name: 'damaged2.json' })
+  await expect(page.getByRole('status')).toHaveText('Restored 1 entry. Skipped 1 damaged entry.')
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await expect(page.getByText('body 1')).toBeVisible()
+})
+
+test('Import File: a file that is not JSON is refused and recovery is not offered (D72)', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  page.on('dialog', () => { throw new Error('no confirm expected') })
+  await page.locator('input[type=file]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{half a file') })
+  await expect(page.getByRole('status')).toHaveText('This file could not be read.')
+})
+
+// A real folder handle can be stored, so the browser's private file system stands in for a folder the user picked.
+async function pickPrivateFolder(page, files) {
+  await page.evaluate(async (files) => {
+    const root = await navigator.storage.getDirectory()
+    for await (const name of root.keys()) await root.removeEntry(name, { recursive: true })
+    for (const [name, text] of Object.entries(files)) {
+      const out = await (await root.getFileHandle(name, { create: true })).createWritable()
+      await out.write(text)
+      await out.close()
+    }
+    window.showDirectoryPicker = async () => root
+  }, files)
+}
+
+test('Existing User with a damaged folder file: cancel keeps the damaged message, Settings offers the restore later (D52, D69, D72)', async ({ page }) => {
+  await page.goto('./')
+  await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
+  const asked = new Promise((resolve) => page.once('dialog', (d) => { resolve(d.message()); d.dismiss() }))
+  await page.getByRole('button', { name: 'Choose Folder' }).click()
+  expect(await asked).toBe(RECOVER_CONFIRM)
+  await expect(page.getByRole('status')).toContainText('The backup file is damaged.')
+  await page.getByLabel('Where are you from?').selectOption({ label: 'Bangladesh (BDT)' }) // an empty app asks for the country once (F21)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
+
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Restore Readable Entries' }).click()
+  await expect(page.getByRole('status')).toHaveText(
+    'Restored 1 entry. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
+  )
+  await expect(page.getByRole('button', { name: 'Restore Readable Entries' })).toHaveCount(0)
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await expect(page.getByText('body 1')).toBeVisible()
+})
+
+test('Existing User with a damaged folder file: accepting the confirm restores at once (D72)', async ({ page }) => {
+  await page.goto('./')
+  await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Choose Folder' }).click()
+  await expect(page.getByRole('status')).toHaveText(
+    'Restored 1 entry. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
+  )
+})
+
+test('Choose Folder in Settings: a damaged file there gets the same confirm (D72)', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Choose Folder' }).click()
+  await expect(page.getByRole('status')).toContainText('Restored 1 entry. Skipped 1 damaged entry.')
+})
+
+// Phone finding, 2026-12-23: after the folder permission lapses (D57) Restore showed only a message with no way to act on it.
+test('Settings: restoring when the folder permission has lapsed shows Reconnect Folder (D57, D72)', async ({ page }) => {
+  await page.goto('./')
+  await pickPrivateFolder(page, { 'tessora-backup.json': damagedBackup() })
+  page.once('dialog', (d) => d.dismiss())
+  await page.getByRole('button', { name: 'Choose Folder' }).click()
+  await page.getByLabel('Where are you from?').selectOption({ label: 'Bangladesh (BDT)' })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('button', { name: 'Restore Readable Entries' })).toBeVisible()
+  // Let the automatic backup finish first (it runs 2 seconds after a change), or it would notice the lapse by itself.
+  await expect.poll(() => page.evaluate(() => new Promise((resolve) => {
+    const o = indexedDB.open('tessora'); o.onsuccess = () => { const q = o.result.transaction('meta').objectStore('meta').get('backup_pending'); q.onsuccess = () => resolve(q.result?.value ?? null) }
+  })), { timeout: 10000 }).toBeNull()
+  await page.evaluate(() => { FileSystemDirectoryHandle.prototype.queryPermission = async () => 'prompt' })
+  await expect(page.getByRole('button', { name: 'Reconnect Folder' })).toHaveCount(0) // nothing has noticed the lapse yet
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Restore Readable Entries' }).click()
+  await expect(page.getByRole('status')).toHaveText('Reconnect the folder to keep saving backups.')
+  await expect(page.getByRole('button', { name: 'Reconnect Folder' })).toBeVisible()
+})
+
+// D74 (user, 2026-12-24): a real browser answers an ifAvailable lock request with null when another tab holds the lock.
+test('Restore a Copy says another tab is saving while another tab holds the backup lock (D74)', async ({ context, page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const other = await context.newPage()
+  await other.goto('./')
+  // Held until this tab closes; resolves once the lock is granted. The app's own automatic save may still be queued behind it, which must not matter.
+  await other.evaluate(() => new Promise((granted) => navigator.locks.request('tessora-backup', () => (granted(), new Promise(() => {})))))
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
+  await expect(page.getByRole('status')).toHaveText('Another Tessora tab is saving. Try again in a moment.')
+})
+
+// D74 (user, 2026-12-24): the own-id check rests on a real browser listing every lock of one tab under one id, and another tab under a different one.
+test('a real browser lists the locks of one tab under one client id and another tab under another (D74)', async ({ context, page }) => {
+  await page.goto('./')
+  const idOf = (tab, name) =>
+    tab.evaluate(
+      (lockName) => navigator.locks.request(lockName, async () => (await navigator.locks.query()).held.find((lock) => lock.name === lockName)?.clientId ?? null),
+      name
+    )
+  const first = await idOf(page, 'probe-one')
+  const second = await idOf(page, 'tessora-backup')
+  expect(first).toBeTruthy()
+  expect(second).toBe(first)
+  const other = await context.newPage()
+  await other.goto('./')
+  const theirs = await idOf(other, 'probe-one')
+  expect(theirs).toBeTruthy()
+  expect(theirs).not.toBe(first)
+})
+
+// User, 2026-12-27 (D77): a cancelled delete says so on every screen that has Delete.
+test('a cancelled delete says "Delete cancelled." on Habits, Money, To-dos and Notes, and nothing is deleted', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const nav = page.getByRole('navigation')
+  page.on('dialog', (d) => d.dismiss())
+
+  await page.getByLabel('Habit', { exact: true }).fill('Walk')
+  await page.getByRole('button', { name: 'Add Habit' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
+  await expect(page.getByText('Walk', { exact: true })).toBeVisible()
+
+  await nav.getByRole('button', { name: 'Money' }).click()
+  await page.getByLabel('Amount (BDT)').fill('50')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(1)
+
+  await nav.getByRole('button', { name: 'To-dos' }).click()
+  await page.getByLabel('To-do', { exact: true }).fill('Pay rent')
+  await page.getByLabel('Date').fill('2026-12-30')
+  await page.getByLabel('Time').fill('09:00')
+  await page.getByRole('button', { name: 'Add To-Do' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
+  await expect(page.getByText('Pay rent')).toBeVisible()
+
+  await nav.getByRole('button', { name: 'Notes' }).click()
+  await page.getByLabel('Note', { exact: true }).fill('milk')
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
+  await expect(page.getByText('milk')).toBeVisible()
+})
+
+// User, 2026-12-27 (D77): a message clears only when the user taps a tab or the gear.
+test('a message stays through saves and clears on a tab tap or the gear', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await expect(page.getByRole('status')).toHaveText('Country set to Bangladesh. New entries use BDT.') // the Welcome message survives the step to Habits
+  await page.getByLabel('Habit', { exact: true }).fill('Walk')
+  await page.getByRole('button', { name: 'Add Habit' }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+  await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+  await expect(page.getByRole('status')).toHaveText('')
+  await page.getByLabel('Amount (BDT)').fill('50')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Expense saved.')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('status')).toHaveText('')
+})
+
+// User, 2026-12-27 (D77): the edit box focuses itself, so a phone does not raise the keyboard over Save.
+test('the edit box focuses the box itself, not its first field, and its Save button can be reached', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await page.getByLabel('Note', { exact: true }).fill('milk')
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const box = page.getByRole('dialog')
+  await expect(box).toBeVisible()
+  expect(await page.evaluate(() => document.activeElement.tagName)).toBe('DIALOG')
+  await expect(box.getByRole('button', { name: 'Save Changes' })).toBeInViewport()
+})
+
+// User, 2026-12-27 (D79 Q1): a phone keyboard shrinks the visible area, so the open edit box fits inside it and scrolls, and Save stays reachable.
+// The test stubs window.visualViewport, which is what Chrome on Android changes when the keyboard opens (headless Chromium has no keyboard).
+test('the edit box fits the visible area when a keyboard shrinks it, and Save Changes can be scrolled into that area', async ({ page }) => {
+  await page.addInitScript(() => {
+    const vv = new EventTarget()
+    Object.assign(vv, { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    window.__keyboard = (height, offsetTop) => {
+      vv.height = height
+      vv.offsetTop = offsetTop
+      vv.dispatchEvent(new Event('resize'))
+    }
+  })
+  await page.setViewportSize({ width: 390, height: 707 })
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await page.getByLabel('Note', { exact: true }).fill('milk')
+  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const box = page.getByRole('dialog')
+  await expect(box).toBeVisible()
+  const normalHeight = (await box.boundingBox()).height
+  for (const offsetTop of [0, 120]) {
+    await page.evaluate(([h, top]) => window.__keyboard(h, top), [340, offsetTop])
+    await expect.poll(async () => (await box.boundingBox()).height, `box shrinks with the visible area (offset ${offsetTop})`).toBeLessThanOrEqual(340)
+    const rect = await box.boundingBox()
+    expect(rect.y, `box starts inside the visible area (offset ${offsetTop})`).toBeGreaterThanOrEqual(offsetTop - 0.5)
+    expect(rect.y + rect.height, `box ends inside the visible area (offset ${offsetTop})`).toBeLessThanOrEqual(offsetTop + 340 + 0.5)
+    const save = box.getByRole('button', { name: 'Save Changes' })
+    await save.scrollIntoViewIfNeeded()
+    const at = await save.boundingBox()
+    expect(at.y, `Save Changes is above the keyboard (offset ${offsetTop})`).toBeGreaterThanOrEqual(offsetTop - 0.5)
+    expect(at.y + at.height, `Save Changes is above the keyboard (offset ${offsetTop})`).toBeLessThanOrEqual(offsetTop + 340 + 0.5)
+  }
+  await page.evaluate(() => window.__keyboard(window.innerHeight, 0)) // the keyboard closes: the box returns to its normal size
+  await expect.poll(async () => (await box.boundingBox()).height, 'box returns to its normal height').toBeCloseTo(normalHeight, 0)
+})
+
+// User, 2026-12-27 (D77): the 7-day strip on Today was cut off at the edge of its card on a 360 px phone. Each day must sit inside the card.
+// User, 2026-12-27 (D79, mockup 02): below 900 px the Habits stat card shows the count and today's dot only; the 7 days live on the Daily Habits card. From 900 px the strip fits its card.
+test('the Habits stat card shows only the count and today\'s dot below 900 px, and the 7-day strip fits its card from 900 px', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(page.locator('.cards .card').first()).toBeVisible()
+  for (const width of [320, 360, 390, 412, 600, 899, 900, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const r = await page.evaluate(() => {
+      const card = document.querySelector('.cards .card')
+      const box = card.getBoundingClientRect()
+      const visible = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'
+      const strip = card.querySelector('.dots')
+      const dot = card.querySelector('.today-dot')
+      const days = [...strip.querySelectorAll('.dot-day')].filter(visible).map((d) => d.getBoundingClientRect())
+      return {
+        stripShown: visible(strip),
+        dotShown: visible(dot),
+        dayCount: days.length,
+        overCard: days.filter((d) => d.right > box.right - 0.5 || d.left < box.left).length,
+        scrolls: strip.scrollWidth - strip.clientWidth,
+        page: document.documentElement.scrollWidth - innerWidth,
+      }
+    })
+    const phone = width < 900
+    expect(r.stripShown, `strip shown at ${width}`).toBe(!phone)
+    expect(r.dotShown, `today's dot shown at ${width}`).toBe(phone)
+    expect(r.dayCount, `visible day cells at ${width}`).toBe(phone ? 0 : 7)
+    expect(r.overCard, `every day sits inside its card at ${width}`).toBe(0)
+    expect(r.scrolls, `the strip does not overflow itself at ${width}`).toBeLessThanOrEqual(0)
+    expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+  }
+})
+
+// User, 2026-12-27 (D78, D79, mockup 02): the Daily Habits card has the four starter chips, then one row per started habit with the last 7 days, and a day can be ticked there.
+test('Today Daily Habits: a starter chip adds the habit, today can be ticked and unticked there, days before the start cannot', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.daily-card')
+  await expect(card.getByRole('heading', { name: 'Daily Habits' })).toBeVisible()
+  for (const name of ['Morning Hydration', 'Read 20 Pages', '15m Walk', 'No Late Screens']) await expect(card.getByRole('button', { name })).toBeVisible()
+  // Mockup 02, user 2026-12-27: with no habits the card draws the 7 days over 7 empty boxes (decorative, not ticks) and the line below. D79: the days are the last 7 ending today, not a fixed week.
+  const emptyDays = await card.locator('.daily-head .daily-cell').allTextContents()
+  expect(emptyDays).toHaveLength(7)
+  await expect(card.locator('.daily-empty-box')).toHaveCount(7)
+  await expect(card.getByRole('checkbox')).toHaveCount(0)
+  await expect(card.getByText('Start with one gentle daily ritual', { exact: true })).toBeVisible()
+  await card.getByRole('button', { name: 'Morning Hydration' }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit saved.')
+  await expect(card.locator('.daily-empty-box')).toHaveCount(0)
+  await expect(card.getByText('Start with one gentle daily ritual')).toHaveCount(0)
+  expect(await card.locator('.daily-head .daily-cell').allTextContents()).toEqual(emptyDays) // the same header with or without rows
+  await expect(card.getByRole('button', { name: 'Morning Hydration' })).toHaveCount(0) // D78: the chip hides once the habit exists
+  await expect(card.getByRole('button', { name: 'Read 20 Pages' })).toBeVisible()
+  await expect(card.locator('.daily-row')).toHaveCount(1)
+  await expect(card.locator('.daily-row .daily-cell')).toHaveCount(7)
+  await expect(card.getByRole('checkbox')).toHaveCount(1) // started today: the 6 days before the start have no box, as on the Habits grid
+  await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('0 / 1')
+  await card.getByRole('checkbox').click()
+  await expect(page.getByRole('status')).toHaveText(/^Ticked \d{4}-\d{2}-\d{2}\.$/)
+  await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('1 / 1')
+  await card.getByRole('checkbox').click()
+  await expect(page.getByRole('status')).toHaveText(/^Unticked \d{4}-\d{2}-\d{2}\.$/)
+  await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('0 / 1')
+})
+
+test('Today Daily Habits: nothing sticks out at phone and desktop widths, even with a long habit name', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const card = page.locator('.daily-card')
+  const fits = async (state) => {
+    for (const width of [320, 360, 390, 412, 900, 1024, 1100, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const r = await page.evaluate(() => {
+        const c = document.querySelector('.daily-card').getBoundingClientRect()
+        const out = [...document.querySelectorAll('.daily-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
+        return { out, page: document.documentElement.scrollWidth - innerWidth }
+      })
+      expect(r.out, `nothing leaves the card at ${width}, ${state}`).toBe(0)
+      expect(r.page, `no sideways scroll at ${width}, ${state}`).toBeLessThanOrEqual(0)
+    }
+  }
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(card.locator('.daily-empty-box')).toHaveCount(7)
+  await fits('empty card')
+  await page.getByRole('navigation').getByRole('button', { name: 'Habits' }).click()
+  await page.getByLabel('Habit', { exact: true }).fill('A very long habit name that keeps going and going past the edge')
+  await page.getByRole('button', { name: 'Add Habit' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(card.locator('.daily-row')).toHaveCount(1)
+  await fits('long habit name')
+})
+
+// User, 2026-12-27 (D80, mockup 02): Money Snapshot shows this month's Income and Expense per currency as text and two bars, and a button while no money entry exists at all.
+test('Today Money Snapshot: the button while empty, then the month totals with two bars, and the month with no entries still shows zero', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const nav = page.getByRole('navigation')
+  await nav.getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.money-card')
+  await expect(card.getByRole('heading', { name: 'Money Snapshot' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Log First Transaction' })).toBeVisible()
+  await card.getByRole('button', { name: 'Log First Transaction' }).click()
+  await expect(page.getByLabel('Amount (BDT)')).toBeVisible() // the Money form
+  // An entry in an earlier month only: the button is gone (an entry exists) and this month shows zero over empty bars.
+  const d = new Date()
+  const last = new Date(d.getFullYear(), d.getMonth() - 1, 15)
+  const lastDay = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-15`
+  await page.getByLabel('Amount (BDT)').fill('50')
+  await page.getByLabel('Date').fill(lastDay)
+  await page.getByRole('button', { name: 'Income', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Income saved.')
+  await nav.getByRole('button', { name: 'Today' }).click()
+  await expect(card.getByText('Income BDT 0', { exact: true })).toBeVisible() // first, so the card is loaded before the button's absence means anything
+  await expect(card.getByRole('button', { name: 'Log First Transaction' })).toHaveCount(0)
+  await expect(card.getByText('Expense BDT 0', { exact: true })).toBeVisible()
+  expect(await card.locator('.bar-fill').evaluateAll((els) => els.map((e) => e.style.width))).toEqual(['0%', '0%'])
+  // An entry this month: the text and the bars follow it, the larger side is the full bar.
+  await nav.getByRole('button', { name: 'Money' }).click()
+  await page.getByLabel('Amount (BDT)').fill('200')
+  await page.getByLabel('Date').fill(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+  await page.getByRole('button', { name: 'Income', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Income saved.')
+  await page.getByLabel('Amount (BDT)').fill('50')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Expense saved.')
+  await nav.getByRole('button', { name: 'Today' }).click()
+  await expect(card.getByText('Income BDT 200', { exact: true })).toBeVisible()
+  await expect(card.getByText('Expense BDT 50', { exact: true })).toBeVisible()
+  expect(await card.locator('.bar-fill').evaluateAll((els) => els.map((e) => e.style.width))).toEqual(['100%', '25%'])
+  await expect(card.locator('.bar').first()).toHaveAttribute('aria-hidden', 'true')
+  await expect(card.getByText('this month')).toHaveCount(0) // user, 2026-12-27: no period label on the card
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.locator('main').innerText(), `no balance, net, savings or ৳ with figures showing at ${width}`).not.toMatch(/Balance|\bNet\b|Savings|৳/)
+  }
+})
+
+// User, 2026-12-27 (D80, D38): two currencies get two separate Income and Expense pairs, never added together, each bar scaled within its own currency.
+test('Today Money Snapshot: two currencies show two separate pairs', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const nav = page.getByRole('navigation')
+  await nav.getByRole('button', { name: 'Money' }).click()
+  await page.getByLabel('Amount (BDT)').fill('200')
+  await page.getByRole('button', { name: 'Income', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Income saved.')
+  await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  await page.getByLabel('Where are you from?').selectOption({ label: 'United States (USD)' })
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click()
+  await nav.getByRole('button', { name: 'Money' }).click()
+  await page.getByLabel('Amount (USD)').fill('10')
+  await page.getByRole('button', { name: 'Expense', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Expense saved.')
+  await nav.getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.money-card')
+  await expect(card.locator('.money-rows')).toHaveCount(2)
+  for (const text of ['Income BDT 200', 'Expense BDT 0', 'Income USD 0', 'Expense USD 10']) await expect(card.getByText(text, { exact: true })).toBeVisible()
+  expect(await card.locator('.bar-fill').evaluateAll((els) => els.map((e) => e.style.width))).toEqual(['100%', '0%', '0%', '100%'])
+})
+
+// D60 and D13: the mockup's Net Balance, Savings and the taka symbol are not built. This guards the spec; it passes before the card exists.
+test('Today never shows a balance, net or savings figure or the taka symbol', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+    await expect(page.locator('.money-card')).toBeVisible() // read the page only after the card is there, or the check would read nothing
+    const text = await page.locator('main').innerText()
+    expect(text, `no balance, net, savings or ৳ at ${width}`).not.toMatch(/Balance|\bNet\b|Savings|৳/)
+  }
+})
+
+// User, 2026-12-27 (D80): the Daily Habits and Money Snapshot cards sit side by side from 1100 px and stack below it.
+test('Today: Daily Habits and Money Snapshot sit side by side from 1100 px and stack below, without overflow', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(page.locator('.money-card')).toBeVisible() // the cards load after the tap; measure only once both are there
+  await expect(page.locator('.daily-card')).toBeVisible()
+  const tops = () => page.evaluate(() => ['.daily-card', '.money-card'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)))
+  for (const [width, side] of [[390, false], [900, false], [1024, false], [1099, false], [1100, true], [1280, true]]) {
+    await page.setViewportSize({ width, height: 800 })
+    const [a, b] = await tops()
+    expect(a === b, `side by side at ${width}`).toBe(side)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    const out = await page.evaluate(() => {
+      const c = document.querySelector('.money-card').getBoundingClientRect()
+      return [...document.querySelectorAll('.money-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
+    })
+    expect(out, `nothing leaves the Money Snapshot card at ${width}`).toBe(0)
+  }
+})
+
+// User, 2026-12-27 (D77, mockup 01): Welcome is a Start Fresh card (country and Get Started) beside a Restore Data card.
+test('welcome: Start Fresh asks for the country and Get Started needs one, with the offline pill and no overflow', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.getByRole('heading', { name: 'Start Fresh' })).toBeVisible()
+  const wide = page.viewportSize().width >= 900 // mockup 01: the phone view has the picture and the cards, no tagline lines
+  for (const line of ['A quiet, local-first companion for your habits, money, to-dos, and notes.', 'No accounts. No cloud. No tracking. Everything stays privately on your device.']) {
+    await expect(page.getByText(line)).toBeVisible({ visible: wide })
+  }
+  await expect(page.getByRole('banner').locator('.status-pill')).toBeVisible()
+  await expect(page.getByRole('banner').locator('.status-pill')).toContainText('Offline')
+  await expect(page.getByRole('button', { name: 'New User' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Get Started', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Choose a country from the list.')
+  await expect(page.getByRole('heading', { name: 'Start Fresh' })).toBeVisible() // still on Welcome
+  for (const width of [320, 360, 390, 412, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    const outside = await page.evaluate(() => [...document.querySelectorAll('.welcome *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length)
+    expect(outside, `nothing sticks out at ${width}`).toBe(0)
+  }
+})
+
+// User, 2026-12-28 (D79, D80, mockup 02): Today's Focus shows the first three of today's pending to-dos in numbered slots, adds a to-do for today, and a tick takes the item out.
+test("Today's Focus: empty slots, a to-do added for today, each rejected case with its message, and a tick that moves the next one up", async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.focus-card')
+  await expect(card.getByRole('heading', { name: "Today's Focus" })).toBeVisible()
+  const slots = card.locator('.focus-slot')
+  await expect(slots).toHaveText(['Primary Focus', 'Secondary Task', 'Quick Errand'])
+  await expect(card.getByRole('checkbox')).toHaveCount(0) // the empty slots are decorative, not controls
+  const todo = card.getByLabel('To-do')
+  const time = card.getByLabel('Time')
+  await expect(todo).toHaveAttribute('placeholder', 'Add a task for today...')
+  await card.getByRole('button', { name: 'Add To-Do' }).click() // nothing entered: the text is checked first
+  await expect(page.getByRole('status')).toHaveText('Enter text for the to-do.')
+  await todo.fill('Pay rent')
+  await card.getByRole('button', { name: 'Add To-Do' }).click()
+  await expect(page.getByRole('status')).toHaveText('Choose a time.')
+  await expect(todo).toHaveValue('Pay rent') // a rejected add keeps what was typed
+  for (const [name, at] of [['Pay rent', '09:00'], ['Call bank', '10:00'], ['Buy milk', '11:00'], ['Fourth job', '12:00']]) {
+    await todo.fill(name)
+    await time.fill(at)
+    await card.getByRole('button', { name: 'Add To-Do' }).click()
+    await expect(page.getByRole('status')).toHaveText('To-do saved.')
+    await expect(todo).toHaveValue('')
+  }
+  await expect(slots).toHaveText(['Pay rent', 'Call bank', 'Buy milk']) // the 4th is saved but is not in Focus
+  await expect(page.locator('.cards .card').filter({ hasText: 'To-dos' }).locator('.figure')).toHaveText('4') // the stat card counts all four
+  await card.getByLabel('Done: Pay rent').click()
+  await expect(page.getByRole('status')).toHaveText('To-do ticked.')
+  await expect(slots).toHaveText(['Call bank', 'Buy milk', 'Fourth job']) // the 4th moves up
+  await expect(card.getByLabel('Done: Pay rent')).toHaveCount(0)
+  await expect(page.locator('.cards .card').filter({ hasText: 'To-dos' }).locator('.figure')).toHaveText('3')
+  await page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
+  await expect(page.getByText('Fourth job')).toBeVisible() // it was never lost: it is on To-dos
+})
+
+test("Today's Focus: nothing sticks out at phone and desktop widths", async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.focus-card')
+  await expect(card).toBeVisible()
+  await card.getByLabel('To-do').fill('A very long to-do name that keeps going and going well past the edge of the card')
+  await card.getByLabel('Time').fill('09:00')
+  await card.getByRole('button', { name: 'Add To-Do' }).click()
+  await expect(page.getByRole('status')).toHaveText('To-do saved.')
+  for (const width of [320, 360, 390, 412, 900, 1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const r = await page.evaluate(() => {
+      const c = document.querySelector('.focus-card').getBoundingClientRect()
+      const out = [...document.querySelectorAll('.focus-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
+      return { out, page: document.documentElement.scrollWidth - innerWidth }
+    })
+    expect(r.out, `nothing leaves the card at ${width}`).toBe(0)
+    expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+  }
+})
+
+// User, 2026-12-29 (D78, D80, D82, mockup 02): the Quick Scratchpad saves what is typed as a note with no title, says why when it is empty, and drops its draft when Today is left.
+test('Quick Scratchpad: an empty save says why, a save makes a note with no title, and a draft is dropped when Today is left', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.scratchpad-card')
+  await expect(card.getByRole('heading', { name: 'Quick Scratchpad' })).toBeVisible()
+  const box = card.getByLabel('Quick Scratchpad')
+  await expect(box).toHaveAttribute('placeholder', 'What would make today feel complete?')
+  const notesCard = page.locator('.cards .card').filter({ hasText: 'Notes' }).locator('.figure')
+  await expect(notesCard).toHaveText('0')
+  await card.getByRole('button', { name: 'Save to Notes' }).click()
+  await expect(page.getByRole('status')).toHaveText('Enter text for the note.')
+  await box.fill('   ')
+  await card.getByRole('button', { name: 'Save to Notes' }).click()
+  await expect(page.getByRole('status')).toHaveText('Enter text for the note.')
+  await expect(box).toHaveValue('   ') // a rejected save keeps what was typed
+  await box.fill('Call mum about Sunday')
+  await card.getByRole('button', { name: 'Save to Notes' }).click()
+  await expect(page.getByRole('status')).toHaveText('Note saved.')
+  await expect(box).toHaveValue('')
+  await expect(notesCard).toHaveText('1') // the stat card counts it at once
+  await box.fill('A draft I never save')
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await expect(page.getByText('Call mum about Sunday')).toBeVisible()
+  await expect(page.locator('li').filter({ hasText: 'Call mum about Sunday' }).locator('strong')).toHaveCount(0) // no title
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(page.locator('.scratchpad-card').getByLabel('Quick Scratchpad')).toHaveValue('') // D80: the draft was dropped
+})
+
+test('Quick Scratchpad: nothing sticks out at phone and desktop widths, and it sits beside Today\'s Focus from 1100 px', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.scratchpad-card')
+  await expect(card).toBeVisible()
+  await card.getByLabel('Quick Scratchpad').fill('A very long unbroken line ' + 'x'.repeat(200))
+  for (const width of [320, 360, 390, 412, 900, 1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const r = await page.evaluate(() => {
+      const c = document.querySelector('.scratchpad-card').getBoundingClientRect()
+      const f = document.querySelector('.focus-card').getBoundingClientRect()
+      const out = [...document.querySelectorAll('.scratchpad-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
+      return { out, page: document.documentElement.scrollWidth - innerWidth, sideBySide: Math.abs(c.top - f.top) < 2 && c.left > f.left }
+    })
+    expect(r.out, `nothing leaves the card at ${width}`).toBe(0)
+    expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    expect(r.sideBySide, `beside Focus at ${width}`).toBe(width >= 1100)
+  }
+})
+
+test('Today card headings are bold and dark (D84) in light and dark, and the stat-card labels stay small and grey', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await expect(page.locator('.today-grid .card h3')).toHaveCount(4) // the cards load a moment after the screen opens
+    const r = await page.evaluate(() => {
+      const probe = (token) => {
+        const el = document.createElement('span')
+        el.style.color = `var(${token})`
+        document.body.append(el)
+        const c = getComputedStyle(el).color
+        el.remove()
+        return c
+      }
+      const read = (selector) => [...document.querySelectorAll(selector)].map((h) => {
+        const s = getComputedStyle(h)
+        return { text: h.textContent.trim(), weight: s.fontWeight, size: s.fontSize, color: s.color }
+      })
+      return { content: read('.today-grid .card h3'), stat: read('.cards .card h3'), ink: probe('--ink'), ink2: probe('--ink-2') }
+    })
+    expect(r.content.map((h) => h.text), `the four Today cards in ${scheme}`).toEqual(['Daily Habits', 'Money Snapshot', "Today's Focus", 'Quick Scratchpad'])
+    for (const h of r.content) {
+      expect(h.weight, `${h.text} weight in ${scheme}`).toBe('600')
+      expect(h.size, `${h.text} size in ${scheme}`).toBe('16px')
+      expect(h.color, `${h.text} colour in ${scheme}`).toBe(r.ink)
+    }
+    for (const h of r.stat) {
+      expect(h.weight, `${h.text} label weight in ${scheme}`).toBe('500')
+      expect(h.size, `${h.text} label size in ${scheme}`).toBe('14px')
+      expect(h.color, `${h.text} label colour in ${scheme}`).toBe(r.ink2)
+    }
+  }
+})
+
+test.describe('Today date line (D84, user 2026-12-29)', () => {
+  test.use({ locale: 'en-GB', timezoneId: 'UTC' })
+  test('shows the weekday, day, month name and year in the browser language, with no extra text, and fits narrow screens', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+    await expect(page.locator('.subtitle')).toHaveText('Tuesday, 29 December 2026')
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const r = await page.evaluate(() => {
+        const s = document.querySelector('.subtitle').getBoundingClientRect()
+        return { right: s.right, view: innerWidth, page: document.documentElement.scrollWidth - innerWidth }
+      })
+      expect(r.right, `the date line stays inside the screen at ${width}`).toBeLessThanOrEqual(r.view)
+      expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    }
+  })
+})
+
+// User, 2026-12-30: a habit with no start date (older data) opens Edit with the day of its earliest tick, so saving as is keeps every tick counted.
+// Seeded straight into the database, because the app no longer lets anyone create such a habit.
+test('habits: Edit suggests the earliest tick day for a habit with no start date, and saving keeps the tick counted', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const earliest = await page.evaluate(async () => {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 5)
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-05`
+    const db = await new Promise((res) => { const q = indexedDB.open('tessora'); q.onsuccess = () => res(q.result) })
+    await new Promise((res) => {
+      const now = new Date().toISOString()
+      const tx = db.transaction(['habits', 'habit_logs'], 'readwrite')
+      tx.objectStore('habits').put({ id: 'legacy', name: 'Legacy', start_date: null, created_at: now, updated_at: now, deleted_at: null })
+      tx.objectStore('habit_logs').put({ id: 'legacy-log', habit_id: 'legacy', date: day, done: true, created_at: now, updated_at: now, deleted_at: null })
+      tx.oncomplete = () => { db.close(); res() }
+    })
+    return day
+  })
+  await page.reload()
+  await page.getByRole('row', { name: /Legacy/ }).getByRole('button', { name: 'Edit' }).click()
+  const box = page.getByRole('dialog')
+  await expect(box.getByLabel('Start')).toHaveValue(earliest) // the earliest tick, in an earlier month than the one on screen
+  await box.getByRole('button', { name: 'Save Changes' }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit updated.')
+  await page.getByRole('button', { name: 'Previous Month' }).click()
+  await expect(page.getByLabel(`Legacy ${earliest}`)).toBeChecked() // saved as is, the old tick still counts
 })

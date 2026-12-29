@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'preact/hooks'
-import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../controllers/habits.js'
+import { EditDialog } from '../components/EditDialog.jsx'
+import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
+import { addHabit, deleteHabit, editHabit, firstTickDate, loadMonth, setTick } from '../controllers/habits.js'
 import { localDate } from '../lib/date.js'
-import { habitMessage, tickMessage } from '../lib/messages.js'
+import { inHabitDates } from '../lib/habits.js'
+import { DELETE_CANCELLED, habitMessage, NO_HABITS_THIS_MONTH, tickMessage } from '../lib/messages.js'
 
-// Name and optional dates. Used to add a habit and to edit one.
+// Name and start date (user, 2026-12-26: no end date). A new habit starts today; Edit shows the start date.
 function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
   const [name, setName] = useState(habit?.name ?? '')
-  const [start, setStart] = useState(habit?.start_date ?? '')
-  const [end, setEnd] = useState(habit?.end_date ?? '')
+  const [start, setStart] = useState(habit?.start_date ?? localDate(new Date()))
+  useUnsavedGuard(habit ? 'habit-edit-form' : 'habit-add', !habit && Boolean(name)) // the start date begins as today, so it does not count
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        onSubmit({ name, start_date: start || null, end_date: end || null }).then((saved) => {
+        onSubmit({ name, start_date: start }).then((saved) => {
           if (saved && !habit) {
             setName('')
-            setStart('')
-            setEnd('')
+            setStart(localDate(new Date()))
           }
         })
       }}
@@ -24,12 +26,11 @@ function HabitForm({ habit, submitLabel, onSubmit, onCancel }) {
       <label>
         Habit <input value={name} onInput={(e) => setName(e.target.value)} />
       </label>
-      <label>
-        Start <input type="date" value={start} onInput={(e) => setStart(e.target.value)} />
-      </label>
-      <label>
-        End <input type="date" value={end} onInput={(e) => setEnd(e.target.value)} />
-      </label>
+      {habit && (
+        <label>
+          Start <input type="date" value={start} onInput={(e) => setStart(e.target.value)} />
+        </label>
+      )}
       <button type="submit">{submitLabel}</button>
       {onCancel && (
         <button type="button" onClick={onCancel}>
@@ -74,8 +75,14 @@ export function HabitsPage({ show }) {
     return result.status === 'saved'
   }
 
+  // A habit with no start date (older data) opens with its earliest tick's day, found before the box opens so it cannot overwrite typing.
+  async function openEdit(habit) {
+    const suggested = habit.start_date ? null : await firstTickDate(habit.id)
+    setEditing(suggested ? { ...habit, start_date: suggested } : habit)
+  }
+
   async function remove(habit) {
-    if (!confirm('Confirm delete?')) return
+    if (!confirm('Confirm delete?')) return show(DELETE_CANCELLED)
     show(habitMessage(await deleteHabit(habit.id), 'delete'))
     refresh()
   }
@@ -88,11 +95,12 @@ export function HabitsPage({ show }) {
   return (
     <section>
       <h2>Habits</h2>
-      <HabitForm submitLabel="Add habit" onSubmit={add} />
+      <HabitForm submitLabel="Add Habit" onSubmit={add} />
       <p>
-        <button onClick={() => moveMonth(-1)}>Previous month</button> {year}-{String(month).padStart(2, '0')}{' '}
-        <button onClick={() => moveMonth(1)}>Next month</button>
+        <button onClick={() => moveMonth(-1)}>Previous Month</button> {year}-{String(month).padStart(2, '0')}{' '}
+        <button onClick={() => moveMonth(1)}>Next Month</button>
       </p>
+      <div className="grid">
       <table>
         <thead>
           <tr>
@@ -109,23 +117,29 @@ export function HabitsPage({ show }) {
               <th scope="row">{habit.name}</th>
               {data.days.map((day) => (
                 <td key={day}>
-                  <input
-                    type="checkbox"
-                    aria-label={`${habit.name} ${day}`}
-                    checked={data.ticks.get(habit.id)?.has(day) ?? false}
-                    onChange={(e) => tick(habit, day, e.target.checked)}
-                  />
+                  {inHabitDates(habit, day) && (
+                    <input
+                      type="checkbox"
+                      aria-label={`${habit.name} ${day}`}
+                      checked={data.ticks.get(habit.id)?.has(day) ?? false}
+                      onChange={(e) => tick(habit, day, e.target.checked)}
+                    />
+                  )}
                 </td>
               ))}
               <td>
-                <button onClick={() => setEditing(habit)}>Edit</button> <button onClick={() => remove(habit)}>Delete</button>
+                <button onClick={() => openEdit(habit)}>Edit</button> <button className="danger" onClick={() => remove(habit)}>Delete</button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
+      {data.habits.length === 0 && <p>{NO_HABITS_THIS_MONTH}</p>}
       {editing && (
-        <HabitForm key={editing.id} habit={editing} submitLabel="Save changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />
+        <EditDialog title="Edit habit" show={show} onClose={() => setEditing(null)}>
+          {(close) => <HabitForm key={editing.id} habit={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={close} />}
+        </EditDialog>
       )}
     </section>
   )

@@ -95,7 +95,7 @@ Do tasks 1 to 3 first.
 - Share via `navigator.share` with a file; fall back to a download. Set `meta.last_export_at`. An iPhone export is a new file each time, named `tessora-export-YYYY-MM-DD-HHMMSS.json` in device local time (D36, D44).
 - `importFile(json)`: the merge rule from ARCHITECTURE.md (reject → migrate → validate → snapshot → one transaction). Rows match by `created_at` (UTC to the millisecond). The newest `updated_at` wins, whether the change is an edit or a delete, and the older copy is dropped; a winning delete stays as one soft-deleted row (D39). Equal `updated_at` keeps the row as it is and counts it unchanged (D45). Import means choosing a file; on Chromium the user can also choose or create the storage folder. An empty app takes the file as it is; otherwise it merges row by row.
 - No new column for the merge (D39): `deleted_at` is the status, empty for active and set for deleted, and `updated_at` stays the edit time. Deleted rows are hidden in the app and appear in the exported file with `created_at` and `updated_at`. Use the schema-change skill if this task changes the shape of the export.
-- Storage folder (F23): if `showDirectoryPicker` exists, let the user pick a folder and store the handle under the `meta` key `storage_folder` (D47). Keep one current file `tessora-backup.json`. Every write (save, edit, delete, import) marks the backup pending; the file is written 2 seconds after the last change and when the app is left, by one tab at a time, after merging it first if it changed outside the app, and a failed write stays pending (D50). Also keep `tessora-backup-previous.json`, the file as it stood before the first write of each day (D51). A current file that cannot be used is kept as `tessora-backup-damaged.json` and described in `tessora-backup-problems.json` (D52). The app checks its own file before writing (D55). "Existing user" opens the folder picker and reads the newest file there; that folder is both the restore source and the save target. At launch read and merge it. Show "Reconnect folder" when permission has lapsed. Test on a real Android phone: normal folders can be picked and permission persists. On Android, Chrome asks again after every reload or restart (confirmed 2026-12-10, D57).
+- Storage folder (F23): if `showDirectoryPicker` exists, let the user pick a folder and store the handle under the `meta` key `storage_folder` (D47). Keep one current file `tessora-backup.json`. Every write (save, edit, delete, import) marks the backup pending; the file is written 2 seconds after the last change and when the app is left, by one tab at a time, after merging it first if it changed outside the app, and a failed write stays pending (D50). Also keep `tessora-backup-previous.json`, the file as it stood before the first write of each day (D51). A current file that cannot be used is kept as `tessora-backup-damaged.json` and described in `tessora-backup-problems.json` (D52). The app checks its own file before writing, and a failed check is described in `tessora-backup-app-problems.json` (D55). "Existing user" opens the folder picker and reads the newest file there; that folder is both the restore source and the save target. At launch read and merge it. Show "Reconnect folder" when permission has lapsed. Test on a real Android phone: normal folders can be picked and permission persists. On Android, Chrome asks again after every reload or restart (confirmed 2026-12-10, D57).
 - First run (D36): two buttons, "New user" and "Existing user". iPhone users are asked to add the app to the home screen before entering data. No name is asked (D40).
 - `takeSnapshot()` on first open each local day: at most one in-app snapshot per local day, and a later one the same day, including the copy before an import, replaces it; keep the last 7 days (D46). `restoreSnapshot(id)`.
 - `migrate.js` starts with an empty v1 migration list so the mechanism exists before it is needed.
@@ -107,7 +107,7 @@ Do tasks 1 to 3 first.
 ### Task 4: Habit grid (F9)
 - First run (F21): "Where are you from?" picker from `currencies.js`, saved to `meta.country` and `meta.currency`. Shown once.
 - App frame with a bottom bar on phones. Plain skeleton, no styling (D29).
-- Add, edit, delete a habit with optional start and end dates. Grid of habit rows × day columns, with month navigation.
+- Add, edit, delete a habit with a start date and no end date (D75). Grid of habit rows × day columns, with month navigation.
 
 **Tests:** today and past days can be ticked, future days cannot; days outside the dates are greyed and not counted; a tick survives reload.
 
@@ -155,7 +155,19 @@ Optional title and body; add, search, edit, delete.
 ### Task 10: Design (skin)
 Give the plain screens from Tasks 4 to 9 their visual design: colours, spacing and type, with the app's own look and the bottom bar on phones (D23). Until this task, every screen is a plain skeleton (D29).
 
-**Done when:** you approve the look on your phone.
+Built: the Porcelain & Sapphire look from `docs/design-reference` (D76), with the floating edit box, the habit grid from the start day (D75) and the rebuilt Today screen.
+
+Redo to match the mockups (D77), one screen at a time in this order, each with its own approved wording and a commit approved by the user:
+- [ ] Welcome: two-column layout, tagline, illustration, Start Fresh and Restore Data cards, offline pill.
+- [ ] Today: page title with date line, Quick Add, cards with bars, Daily Habits card, Today's Focus, Quick Scratchpad.
+- [ ] Habits: status line, title row with month arrows and New Habit button, three stat cards, grid card with starter chips and illustration.
+- [ ] Money: Quick Entry card, income and expense cards, category bars, ledger with empty state.
+- [ ] To-dos: New To-do card, Pending, Not Done and Done cards with counts.
+- [ ] Notes: count pill, full-width search, New Note, Saved Notes, starter templates.
+- [ ] Settings: Region, Backup, Snapshots and Diagnostics cards.
+- [ ] Fixes from the 2026-12-26 hands-on pass: "Delete cancelled.", messages clear on tab or gear tap, edit box focus (done) and Save reachable above the phone keyboard (to check on the phone), Today strip inside its card at 320 to 412 px.
+
+**Done when:** you approve the look on your phone, light and dark.
 
 ### Task 11: Release hardening
 - [ ] Playwright smoke test: load app, go offline, add an entry, reload, entry still there.

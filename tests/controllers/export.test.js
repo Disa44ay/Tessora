@@ -13,7 +13,7 @@ async function fillAll() {
   await add('notes', { body: 'text' })
   await add('money', { kind: 'expense', amount_minor: 10050, currency: 'BDT', description: 'lunch', category: 'food', occurred_at: '2026-12-06T10:00:00Z' })
   await add('categories', { name: 'pets', kind: 'expense' })
-  const habit = await add('habits', { name: 'gym', start_date: null, end_date: null })
+  const habit = await add('habits', { name: 'gym', start_date: '2026-01-01', end_date: '2027-12-31' })
   await add('habit_logs', { habit_id: habit.id, date: '2026-12-06', done: true })
 }
 

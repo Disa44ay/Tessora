@@ -22,7 +22,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 const isString = (v) => typeof v === 'string'
 const isBool = (v) => typeof v === 'boolean'
-const isIso = (v) => isString(v) && ISO_ANY.test(v) && !Number.isNaN(Date.parse(v))
+const isIso = (v) => isString(v) && ISO_ANY.test(v) && Number(v.slice(11, 13)) <= 23 && isDay(v.slice(0, 10)) && !Number.isNaN(Date.parse(v))
 // The exact toISOString() form. Rows match on created_at and compare updated_at as text (D39), so a looser time would not match.
 const isStamp = (v) => isString(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v
 export const isDay = (v) => isString(v) && DAY.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
@@ -56,7 +56,7 @@ export const TABLE_FIELDS = {
     occurred_at: iso,
   },
   categories: { name: text, kind },
-  habits: { name: text, start_date: day(orNull(isDay)), end_date: day(orNull(isDay)) },
+  habits: { name: text, start_date: day(isDay), end_date: [optional(isDay), 'must be a date like 2026-12-01 or empty'] }, // no end date any more (user, 2026-12-26); older data may still carry one
   habit_logs: { habit_id: text, date: day(isDay), done: bool },
 }
 // Text that may not be left blank. A money description may be empty.
@@ -143,7 +143,7 @@ function problem(table, row, field, rule, value, where) {
   return { table, id: row?.id ?? null, created_at: row?.created_at ?? null, field, rule, value, where }
 }
 
-function tableProblems(table, rows, out) {
+export function tableProblems(table, rows, out) {
   if (!Array.isArray(rows)) return out.push(problem(table, null, null, 'must be a list of entries', undefined, table))
   const ids = new Set()
   const times = new Set()
@@ -167,7 +167,7 @@ function tableProblems(table, rows, out) {
   })
 }
 
-function settingsProblems(settings, out) {
+export function settingsProblems(settings, out) {
   const bad = (field, rule, value) => out.push(problem('settings', null, field, rule, value, field ? `settings.${field}` : 'settings'))
   if (typeof settings !== 'object' || Array.isArray(settings)) return bad(null, 'must be an object', settings)
   for (const field of ['country', 'currency']) {
@@ -184,13 +184,15 @@ export function validateFile(file) {
   const out = []
   if (settings !== undefined && settings !== null) settingsProblems(settings, out)
   for (const name of Object.keys(data)) {
-    if (!(name in TABLE_FIELDS)) out.push(problem(name, null, null, 'is not a table of this app', undefined, name))
+    if (!Object.hasOwn(TABLE_FIELDS, name)) out.push(problem(name, null, null, 'is not a table of this app', undefined, name))
   }
   for (const table of Object.keys(TABLE_FIELDS)) tableProblems(table, data[table], out)
   if (out.length) throw new ImportError('invalid_entry', INVALID, out[0].where, out.slice(0, MAX_PROBLEMS), out.length)
 }
 
-const clip = (v) => (typeof v === 'string' && v.length > 80 ? `${v.slice(0, 80)}…` : (v ?? null))
+const cut = (s) => (s.length > 80 ? `${s.slice(0, 80)}…` : s)
+// Text is cut at 80 characters; an object or list becomes its JSON text, cut the same way, so the report cannot grow with the file.
+const clip = (v) => (typeof v === 'string' ? cut(v) : v !== null && typeof v === 'object' ? cut(JSON.stringify(v)) : (v ?? null))
 
 // The file written next to a refused backup (tessora-backup-problems.json).
 export function buildProblemsReport(error, file, now = new Date()) {
@@ -202,6 +204,6 @@ export function buildProblemsReport(error, file, now = new Date()) {
     reason: error.reason,
     message: error.message,
     problem_count: error.problemCount,
-    problems: error.problems.map(({ where, value, ...rest }) => ({ ...rest, value: clip(value), at: where })),
+    problems: error.problems.map(({ where, value, ...rest }) => ({ ...rest, id: clip(rest.id), value: clip(value), at: where })),
   }
 }

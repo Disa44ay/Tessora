@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dueFromLocal, localParts, reminderCount, sortTasks, statusOf } from '../../src/lib/tasks.js'
+import { dueFromLocal, focusTasks, localParts, reminderCount, sortTasks, statusOf } from '../../src/lib/tasks.js'
 
 const H = 3_600_000
 const due = '2026-12-10T09:00:00.000Z'
@@ -92,5 +92,37 @@ describe('localParts', () => {
     const iso = dueFromLocal('2026-03-01', '23:59')
     const { day, time } = localParts(iso)
     expect(dueFromLocal(day, time)).toBe(iso)
+  })
+})
+
+// D79: Today's Focus shows the first three of today's pending to-dos (pending as D22 defines it, and the due date is today).
+// Every date is built from local parts, so the edges hold in any time zone.
+describe("focusTasks (D79, Today's Focus)", () => {
+  const local = (h, m = 0, dayOffset = 0) => new Date(2026, 11, 27 + dayOffset, h, m)
+  const item = (id, when, over) => ({ id, title: id, due: when.toISOString(), done: false, ...over })
+  const now = local(20, 0)
+  const ids = (list) => list.map((t) => t.id)
+
+  it('keeps a to-do due earlier today that is still open', () => {
+    expect(ids(focusTasks([item('a', local(8))], now))).toEqual(['a'])
+  })
+  it('includes today from 00:00 to 23:59', () => {
+    expect(ids(focusTasks([item('start', local(0)), item('end', local(23, 59))], now))).toEqual(['start', 'end'])
+  })
+  it('leaves out 00:00 tomorrow', () => {
+    expect(focusTasks([item('t', local(0, 0, 1))], now)).toEqual([])
+  })
+  it('leaves out yesterday even when it is still pending', () => {
+    const lateNight = local(23, 0, -1) // 21 h before now: pending by D22, but not due today
+    expect(statusOf(item('y', lateNight), now)).toBe('pending')
+    expect(focusTasks([item('y', lateNight)], now)).toEqual([])
+  })
+  it('leaves out a ticked to-do', () => {
+    expect(focusTasks([item('d', local(9), { done: true })], now)).toEqual([])
+  })
+  it('shows only the earliest three of four and does not change the list it is given', () => {
+    const list = [item('d', local(21)), item('b', local(10)), item('a', local(9)), item('c', local(12))]
+    expect(ids(focusTasks(list, now))).toEqual(['a', 'b', 'c'])
+    expect(ids(list)).toEqual(['d', 'b', 'a', 'c'])
   })
 })

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { EditDialog } from '../components/EditDialog.jsx'
+import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addNote, deleteNote, editNote, loadNotes } from '../controllers/notes.js'
-import { emptyNotesMessage, noteMessage } from '../lib/messages.js'
+import { DELETE_CANCELLED, emptyNotesMessage, noteMessage } from '../lib/messages.js'
 
 // Optional title and a required body. Used to add a note and to edit one.
 function NoteForm({ note, submitLabel, onSubmit, onCancel }) {
   const [title, setTitle] = useState(note?.title ?? '')
   const [body, setBody] = useState(note?.body ?? '')
+  useUnsavedGuard(note ? 'note-edit-form' : 'note-add', !note && Boolean(title || body))
   return (
     <form
       onSubmit={(e) => {
@@ -71,7 +74,7 @@ export function NotesPage({ show }) {
   }
 
   async function remove(note) {
-    if (!confirm('Confirm delete?')) return
+    if (!confirm('Confirm delete?')) return show(DELETE_CANCELLED)
     show(noteMessage(await deleteNote(note.id), 'delete'))
     refresh()
   }
@@ -79,7 +82,9 @@ export function NotesPage({ show }) {
   return (
     <section>
       <h2>Notes</h2>
-      <NoteForm submitLabel="Add note" onSubmit={add} />
+      <div className="split">
+      <NoteForm submitLabel="Add Note" onSubmit={add} />
+      <div>
       <label>
         Search <input type="search" value={query} onInput={(e) => setQuery(e.target.value)} />
       </label>
@@ -89,11 +94,17 @@ export function NotesPage({ show }) {
           <li key={note.id}>
             {note.title && <strong>{note.title}</strong>}
             <div style="white-space: pre-wrap">{note.body}</div>
-            <button onClick={() => setEditing(note)}>Edit</button> <button onClick={() => remove(note)}>Delete</button>
+            <button onClick={() => setEditing(note)}>Edit</button> <button className="danger" onClick={() => remove(note)}>Delete</button>
           </li>
         ))}
       </ul>
-      {editing && <NoteForm key={editing.id} note={editing} submitLabel="Save changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={() => setEditing(null)} />}
+      </div>
+      </div>
+      {editing && (
+        <EditDialog title="Edit note" show={show} onClose={() => setEditing(null)}>
+          {(close) => <NoteForm key={editing.id} note={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={close} />}
+        </EditDialog>
+      )}
     </section>
   )
 }

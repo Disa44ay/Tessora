@@ -41,7 +41,7 @@ describe('merge', () => {
     const rows = [note(1), note(2, { deleted: 3, updated: 3 })]
     const out = await importFile(fileOf(rows))
     expect(await db.notes.toArray()).toEqual(rows)
-    expect(out).toEqual({ added: 1, updated: 0, removed: 0, unchanged: 1, settingsKept: false })
+    expect(out).toEqual({ added: 1, updated: 0, removed: 0, unchanged: 1, joined: 0, datesChanged: [], settingsKept: false })
   })
 
   it('keeps the newer local copy over an older file copy', async () => {
@@ -184,7 +184,7 @@ describe('round trips', () => {
     const n = await add('notes', { body: label })
     await add('money', { kind: 'expense', amount_minor: 100, currency: 'BDT', description: '', category: 'others', occurred_at: '2026-12-06T10:00:00Z' })
     await add('categories', { name: label, kind: 'expense' })
-    const h = await add('habits', { name: label, start_date: null, end_date: null })
+    const h = await add('habits', { name: label, start_date: '2026-01-01', end_date: '2027-12-31' })
     await add('habit_logs', { habit_id: h.id, date: '2026-12-06', done: true })
     return n
   }
@@ -215,5 +215,90 @@ describe('round trips', () => {
     await importFile(fromA)
     await importFile(fromB)
     expect(await records()).toEqual(onB)
+  })
+})
+
+// Answer 6 (user, 2026-12-24): when a merge replaces a habit by another with the same creation time, its ticks move to the habit that is kept.
+describe('a replaced habit’s ticks move to the kept habit', () => {
+  const habit = (id, updated, name = 'walk') => ({ id, created_at: T(1), updated_at: T(updated), deleted_at: null, name, start_date: '2026-01-01', end_date: '2026-12-31' })
+  const tick = (id, habit_id, date, updated = 2, done = true) => ({ id, created_at: T(3), updated_at: T(updated), deleted_at: null, habit_id, date, done })
+  const habitFile = (habits, habit_logs = []) =>
+    JSON.stringify({ app: 'tessora', schema_version: 1, exported_at: T(20), settings: { country: null, currency: null }, data: { tasks: [], notes: [], money: [], categories: [], habits, habit_logs } })
+
+  it('re-points the ticks, so none is left without a habit and a backup keeps them', async () => {
+    await db.habits.put(habit('old-id', 2))
+    await db.habit_logs.put(tick('t1', 'old-id', '2026-12-01'))
+    await importFile(habitFile([habit('new-id', 9)]))
+    expect((await db.habits.toArray()).map((h) => h.id)).toEqual(['new-id'])
+    const [t] = await db.habit_logs.toArray()
+    expect(t).toMatchObject({ id: 't1', habit_id: 'new-id' })
+    expect(t.updated_at > T(2)).toBe(true)
+    expect((await exportAll()).data.habit_logs.map((l) => l.id)).toEqual(['t1'])
+  })
+
+  it('keeps the newer tick when both habits have one on the same day, and soft deletes the other', async () => {
+    await db.habits.put(habit('old-id', 2))
+    await db.habit_logs.put(tick('mine', 'old-id', '2026-12-01', 5, false))
+    await importFile(habitFile([habit('new-id', 9)], [{ ...tick('theirs', 'new-id', '2026-12-01', 8, true), created_at: T(4) }]))
+    const live = (await db.habit_logs.toArray()).filter((l) => l.deleted_at === null)
+    expect(live.map((l) => l.id)).toEqual(['theirs'])
+    expect((await db.habit_logs.get('mine')).habit_id).toBe('new-id')
+  })
+
+  it('re-points the ticks of a losing incoming habit to the habit the device keeps, newer or equal', async () => {
+    for (const incomingUpdated of [2, 9]) {
+      await Promise.all(db.tables.map((t) => t.clear()))
+      await db.habits.put(habit('old-id', 9))
+      await importFile(habitFile([habit('new-id', incomingUpdated)], [tick('t1', 'new-id', '2026-12-01')]))
+      expect((await db.habits.toArray()).map((h) => h.id)).toEqual(['old-id'])
+      expect((await db.habit_logs.toArray()).map((l) => l.habit_id)).toEqual(['old-id'])
+    }
+  })
+
+  it('keeps one live tick per day when the replaced habit had two on the same day', async () => {
+    await db.habits.put(habit('old-id', 2))
+    await db.habit_logs.bulkPut([{ ...tick('t1', 'old-id', '2026-12-01', 6), created_at: T(5) }, { ...tick('t2', 'old-id', '2026-12-01', 7), created_at: T(6) }])
+    await importFile(habitFile([habit('new-id', 9)]))
+    const live = (await db.habit_logs.toArray()).filter((l) => l.deleted_at === null)
+    expect(live.map((l) => l.id)).toEqual(['t2'])
+  })
+
+  it('keeps the moved tick when it is the newer one (D39)', async () => {
+    await db.habits.put(habit('old-id', 2))
+    await db.habit_logs.put(tick('mine', 'old-id', '2026-12-01', 9, false))
+    await importFile(habitFile([habit('new-id', 9)], [{ ...tick('theirs', 'new-id', '2026-12-01', 4, true), created_at: T(4) }]))
+    expect((await db.habit_logs.toArray()).filter((l) => l.deleted_at === null).map((l) => l.id)).toEqual(['mine'])
+  })
+
+  it('on a tie in update time keeps the tick created later (D39)', async () => {
+    await db.habits.put(habit('old-id', 2))
+    await db.habit_logs.put({ ...tick('mine', 'old-id', '2026-12-01', 5, false), created_at: T(3) })
+    await importFile(habitFile([habit('new-id', 9)], [{ ...tick('theirs', 'new-id', '2026-12-01', 5, true), created_at: T(4) }]))
+    expect((await db.habit_logs.toArray()).filter((l) => l.deleted_at === null).map((l) => l.id)).toEqual(['theirs'])
+  })
+
+  it('soft deletes the ticks that move onto a habit that is deleted (answer 2)', async () => {
+    await db.habits.put(habit('old-id', 2))
+    await db.habit_logs.put(tick('t1', 'old-id', '2026-12-01'))
+    await importFile(habitFile([{ ...habit('new-id', 9), deleted_at: T(9) }]))
+    const [t] = await db.habit_logs.toArray()
+    expect(t).toMatchObject({ habit_id: 'new-id' })
+    expect(t.deleted_at).not.toBeNull()
+  })
+
+  it('keeps the ticks of a deleted habit deleted when they move to the live habit that is kept (answer 3)', async () => {
+    await db.habits.put({ ...habit('old-id', 2), deleted_at: T(2) })
+    await db.habit_logs.put(tick('t1', 'old-id', '2026-12-01'))
+    await importFile(habitFile([habit('new-id', 9)]))
+    const [t] = await db.habit_logs.toArray()
+    expect(t).toMatchObject({ habit_id: 'new-id' })
+    expect(t.deleted_at).not.toBeNull()
+  })
+
+  it('moves the file’s ticks to the device’s habit when the device’s habit wins and its dates are widened (answer 6)', async () => {
+    await db.habits.put({ ...habit('l', 9), start_date: '2026-02-01' })
+    await importFile(habitFile([habit('f', 2)], [tick('t1', 'f', '2026-01-02')])) // the file's habit starts earlier, so the dates widen
+    expect((await db.habits.toArray()).map((h) => h.id)).toEqual(['l'])
+    expect((await db.habit_logs.toArray()).map((l) => l.habit_id)).toEqual(['l'])
   })
 })

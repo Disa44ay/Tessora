@@ -5,7 +5,7 @@ import { formatMoney } from './money.js'
 const HABIT_REJECTED = {
   blank_name: 'Enter a name for the habit.',
   name_taken: 'You already have a habit with that name.',
-  end_before_start: 'The end date is before the start date.',
+  no_start_date: 'Choose a start date for the habit.',
   no_habit: 'That habit no longer exists.',
 }
 
@@ -123,6 +123,10 @@ const EMPTY_DASHBOARD = {
 }
 export const emptyDashboardMessage = (kind) => EMPTY_DASHBOARD[kind]
 
+// Habits screen: shown in place of the grid rows when no habit has started by the end of the month (user, 2026-12-26: wording taken as the recommended option).
+export const NO_HABITS_THIS_MONTH = 'No habits in this month.'
+export const DELETE_CANCELLED = 'Delete cancelled.' // D77: the user cancelled the Confirm delete? question
+
 // Charts (user, 2026-12-13). What a tap on a bar or slice says, and what an empty chart says. kind is 'bars', 'money' or 'pie'.
 export const barTapText = (bar) => `${bar.label}: ${percentText(bar.percent)}`
 export const moneyBarTapText = (bar, currency) =>
@@ -144,3 +148,33 @@ export function storageLine(granted) {
 }
 
 export const usageLine = ({ used, window }, goal) => `Used on ${used} of the last ${window} days. Goal: ${goal}.`
+
+// D67 (user, 2026-12-13): shown after an import or at app start when same-name items were joined. Nothing when none were.
+// D72 (user, 2026-12-23): opt-in recovery of a damaged backup. Wording proposed first; the user will fix details later.
+export const RECOVER_CONFIRM = 'Some of this file is damaged. Tessora can restore the entries that are fine and will skip the rest. Continue?'
+export const RECOVER_BUTTON = 'Restore Readable Entries'
+const entries = (n) => (n === 1 ? 'entry' : 'entries')
+export function recoveredText({ restored, skipped, tablesSkipped = 0, settingsIgnored = false, kept = false }) {
+  return [
+    `Restored ${restored} ${entries(restored)}.`,
+    skipped && `Skipped ${skipped} damaged ${entries(skipped)}.`,
+    tablesSkipped && 'A whole list could not be read and was skipped.',
+    settingsIgnored && 'Some settings in the file were ignored.',
+    kept && 'The damaged file was kept as tessora-backup-damaged.json.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+export const joinedText = (n) => (n ? `Joined ${n} ${n === 1 ? 'item' : 'items'} with the same name.` : '')
+
+// D70 (user, 2026-12-13): shown after a merge changed the dates of habits that were already here. Nothing when none changed.
+// changed is a list of { name, start_date }, the habit as it is now.
+export function datesText(changed) {
+  if (!changed?.length) return ''
+  if (changed.length === 1) return `${changed[0].name} now starts on ${changed[0].start_date}. You can edit its start date.`
+  return `Start dates changed for ${changed.length} habits. You can edit them on the Habits screen.`
+}
+
+// D67 (user, 2026-12-13): approved wording, shown near Choose Folder on Android.
+export const FOLDER_PROMPT_HINT = 'Android asks twice. Tap Allow both times.'
