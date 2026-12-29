@@ -271,6 +271,10 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .bar-fill { display: block; height: 100%; border-radius: 999px; }
 .bar-income { background: var(--sapphire-fill); }
 .bar-expense { background: var(--ink-3); }
+/* D78, mockup 02: Quick Scratchpad. A quiet writing card: the box fills the card and wraps long text. */
+.scratchpad-card form { margin: 0; padding: 0; border: 0; background: none; }
+.scratchpad-card textarea { width: 100%; min-height: 8em; box-sizing: border-box; overflow-wrap: anywhere; line-height: 1.6; background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.6em - 1px), var(--slot-border) calc(1.6em - 1px), var(--slot-border) 1.6em) local content-box; } /* mockup 02: ruled lines; the button is the quiet outlined one, like Log First Transaction */
+
 /* D79, mockup 02: Today's Focus. Three numbered slots with a dashed edge; an empty slot is faint text, not a control. */
 .focus-card form { margin: 0; padding: 0; border: 0; background: none; }
 .focus-slots { counter-reset: slot; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; border: 0; background: none; }

@@ -6,9 +6,10 @@ import 'fake-indexeddb/auto'
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/preact'
 import { h } from 'preact'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QuickScratchpad } from '../../src/components/QuickScratchpad.jsx'
 import { TodaysFocus } from '../../src/components/TodaysFocus.jsx'
 import { addHabit } from '../../src/controllers/habits.js'
-import { addNote } from '../../src/controllers/notes.js'
+import { addNote, loadNotes } from '../../src/controllers/notes.js'
 import { addTask } from '../../src/controllers/tasks.js'
 import { unsaved } from '../../src/lib/unsaved.js'
 import { setMeta } from '../../src/models/meta.js'
@@ -239,5 +240,42 @@ describe("Today's Focus", () => {
     busy()
     unmount()
     await waitFor(clean) // the cleanup runs after the unmount call returns
+  })
+})
+
+// D80, D82: the Quick Scratchpad on Today saves the text as a note with no title, and its draft is dropped when Today is left.
+describe('Quick Scratchpad', () => {
+  const open = (show = () => {}, onChanged = () => {}) => render(h(QuickScratchpad, { show, onChanged }))
+  it('opens clean and marks while it has text', () => {
+    const { getByLabelText } = open()
+    clean()
+    type(getByLabelText('Quick Scratchpad'), 'An idea')
+    busy()
+    type(getByLabelText('Quick Scratchpad'), '')
+    clean()
+  })
+  it('keeps hold after an empty save and lets go after a good save, which stores a note with no title', async () => {
+    const shown = []
+    const changed = vi.fn()
+    const { getByLabelText, getByText } = open((m) => shown.push(m), changed)
+    type(getByLabelText('Quick Scratchpad'), '   ')
+    fireEvent.click(getByText('Save to Notes'))
+    await waitFor(() => expect(shown).toEqual(['Enter text for the note.']))
+    busy()
+    expect(changed).not.toHaveBeenCalled()
+    type(getByLabelText('Quick Scratchpad'), 'An idea')
+    fireEvent.click(getByText('Save to Notes'))
+    await waitFor(() => expect(shown).toEqual(['Enter text for the note.', 'Note saved.']))
+    await waitFor(clean)
+    expect(getByLabelText('Quick Scratchpad').value).toBe('')
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect((await loadNotes('')).map((n) => [n.title, n.body])).toEqual([['', 'An idea']])
+  })
+  it('lets go when Today is left', async () => {
+    const { getByLabelText, unmount } = open()
+    type(getByLabelText('Quick Scratchpad'), 'An idea')
+    busy()
+    unmount()
+    await waitFor(clean)
   })
 })

@@ -988,3 +988,54 @@ test("Today's Focus: nothing sticks out at phone and desktop widths", async ({ p
     expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
   }
 })
+
+// User, 2026-12-29 (D78, D80, D82, mockup 02): the Quick Scratchpad saves what is typed as a note with no title, says why when it is empty, and drops its draft when Today is left.
+test('Quick Scratchpad: an empty save says why, a save makes a note with no title, and a draft is dropped when Today is left', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.scratchpad-card')
+  await expect(card.getByRole('heading', { name: 'Quick Scratchpad' })).toBeVisible()
+  const box = card.getByLabel('Quick Scratchpad')
+  await expect(box).toHaveAttribute('placeholder', 'What would make today feel complete?')
+  const notesCard = page.locator('.cards .card').filter({ hasText: 'Notes' }).locator('.figure')
+  await expect(notesCard).toHaveText('0')
+  await card.getByRole('button', { name: 'Save to Notes' }).click()
+  await expect(page.getByRole('status')).toHaveText('Enter text for the note.')
+  await box.fill('   ')
+  await card.getByRole('button', { name: 'Save to Notes' }).click()
+  await expect(page.getByRole('status')).toHaveText('Enter text for the note.')
+  await expect(box).toHaveValue('   ') // a rejected save keeps what was typed
+  await box.fill('Call mum about Sunday')
+  await card.getByRole('button', { name: 'Save to Notes' }).click()
+  await expect(page.getByRole('status')).toHaveText('Note saved.')
+  await expect(box).toHaveValue('')
+  await expect(notesCard).toHaveText('1') // the stat card counts it at once
+  await box.fill('A draft I never save')
+  await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  await expect(page.getByText('Call mum about Sunday')).toBeVisible()
+  await expect(page.locator('li').filter({ hasText: 'Call mum about Sunday' }).locator('strong')).toHaveCount(0) // no title
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  await expect(page.locator('.scratchpad-card').getByLabel('Quick Scratchpad')).toHaveValue('') // D80: the draft was dropped
+})
+
+test('Quick Scratchpad: nothing sticks out at phone and desktop widths, and it sits beside Today\'s Focus from 1100 px', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  const card = page.locator('.scratchpad-card')
+  await expect(card).toBeVisible()
+  await card.getByLabel('Quick Scratchpad').fill('A very long unbroken line ' + 'x'.repeat(200))
+  for (const width of [320, 360, 390, 412, 900, 1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    const r = await page.evaluate(() => {
+      const c = document.querySelector('.scratchpad-card').getBoundingClientRect()
+      const f = document.querySelector('.focus-card').getBoundingClientRect()
+      const out = [...document.querySelectorAll('.scratchpad-card *')].filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > c.right + 0.5 || e.getBoundingClientRect().left < c.left - 0.5)).length
+      return { out, page: document.documentElement.scrollWidth - innerWidth, sideBySide: Math.abs(c.top - f.top) < 2 && c.left > f.left }
+    })
+    expect(r.out, `nothing leaves the card at ${width}`).toBe(0)
+    expect(r.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    expect(r.sideBySide, `beside Focus at ${width}`).toBe(width >= 1100)
+  }
+})
