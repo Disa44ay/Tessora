@@ -75,6 +75,16 @@ export async function setTick(habitId, day, done, today) {
   return { status: 'saved' }
 }
 
+// User, 2026-12-30: the edit box of a habit with no start date suggests the day of its earliest tick, so saving it as is keeps every tick counted.
+// Reads every log of the habit, not only the month on screen. Null when no day is ticked.
+export async function firstTickDate(habitId) {
+  const rows = await list('habit_logs', (r) => r.habit_id === habitId)
+  const latest = new Map()
+  for (const r of rows) latest.set(r.date, latest.has(r.date) ? newest(latest.get(r.date), r) : r)
+  const days = [...latest.values()].filter((r) => r.done).map((r) => r.date).sort()
+  return days[0] ?? null
+}
+
 // Live habits in creation order, and for each the set of ticked days this month that count (inside the habit's dates).
 export async function loadMonth(year, month) {
   const days = daysOfMonth(year, month)

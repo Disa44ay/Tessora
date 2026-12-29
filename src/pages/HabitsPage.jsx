@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
 import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
-import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../controllers/habits.js'
+import { addHabit, deleteHabit, editHabit, firstTickDate, loadMonth, setTick } from '../controllers/habits.js'
 import { localDate } from '../lib/date.js'
 import { inHabitDates } from '../lib/habits.js'
 import { DELETE_CANCELLED, habitMessage, NO_HABITS_THIS_MONTH, tickMessage } from '../lib/messages.js'
@@ -75,6 +75,12 @@ export function HabitsPage({ show }) {
     return result.status === 'saved'
   }
 
+  // A habit with no start date (older data) opens with its earliest tick's day, found before the box opens so it cannot overwrite typing.
+  async function openEdit(habit) {
+    const suggested = habit.start_date ? null : await firstTickDate(habit.id)
+    setEditing(suggested ? { ...habit, start_date: suggested } : habit)
+  }
+
   async function remove(habit) {
     if (!confirm('Confirm delete?')) return show(DELETE_CANCELLED)
     show(habitMessage(await deleteHabit(habit.id), 'delete'))
@@ -122,7 +128,7 @@ export function HabitsPage({ show }) {
                 </td>
               ))}
               <td>
-                <button onClick={() => setEditing(habit)}>Edit</button> <button className="danger" onClick={() => remove(habit)}>Delete</button>
+                <button onClick={() => openEdit(habit)}>Edit</button> <button className="danger" onClick={() => remove(habit)}>Delete</button>
               </td>
             </tr>
           ))}

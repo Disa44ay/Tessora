@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addHabit, deleteHabit, editHabit, loadMonth, setTick } from '../../src/controllers/habits.js'
+import { addHabit, deleteHabit, editHabit, firstTickDate, loadMonth, setTick } from '../../src/controllers/habits.js'
 import { db } from '../../src/models/schema.js'
 import { add } from '../../src/models/repo.js'
 import { getMeta } from '../../src/models/meta.js'
@@ -196,5 +196,33 @@ describe('loadMonth', () => {
       { ...base, id: 'l2', done: false, created_at: '2026-12-03T02:00:00.000Z', updated_at: '2026-12-03T02:00:00.000Z' },
     ])
     expect((await loadMonth(2026, 12)).ticks.get(habit.id)?.size ?? 0).toBe(0)
+  })
+})
+
+// User, 2026-12-30: a habit with no start date opens its edit box with the date of its earliest tick, so saving it as is keeps every tick counted.
+describe('firstTickDate: the start the edit box suggests for a habit with no start date', () => {
+  const stamp = (n) => `2026-12-0${n}T00:00:00.000Z`
+  const log = (habit_id, date, extra = {}) => ({ id: `${habit_id}-${date}-${extra.n ?? 0}`, habit_id, date, done: true, created_at: stamp(1), updated_at: stamp(1), deleted_at: null, ...extra })
+  const seed = async (rows) => { await db.habits.add({ id: 'h', name: 'Old', start_date: null, created_at: stamp(1), updated_at: stamp(1), deleted_at: null }); await db.habit_logs.bulkAdd(rows) }
+
+  it('returns the earliest ticked day, even in an earlier month than the one on screen', async () => {
+    await seed([log('h', '2026-12-12'), log('h', '2026-10-03'), log('h', '2026-11-20')])
+    expect(await firstTickDate('h')).toBe('2026-10-03')
+  })
+
+  it('ignores unticked days, deleted logs and other habits', async () => {
+    await seed([log('h', '2026-09-01', { done: false }), log('h', '2026-09-02', { deleted_at: stamp(2) }), log('other', '2026-09-03'), log('h', '2026-11-05')])
+    expect(await firstTickDate('h')).toBe('2026-11-05')
+  })
+
+  it('uses the newest row when two rows hold one day (D39): an unticked newest row hides that day', async () => {
+    await seed([log('h', '2026-10-01', { n: 1, updated_at: stamp(2), done: false }), log('h', '2026-10-01', { n: 2 }), log('h', '2026-10-09')])
+    expect(await firstTickDate('h')).toBe('2026-10-09')
+  })
+
+  it('returns null when the habit has no ticked day', async () => {
+    await seed([log('h', '2026-10-01', { done: false })])
+    expect(await firstTickDate('h')).toBeNull()
+    expect(await firstTickDate('nobody')).toBeNull()
   })
 })

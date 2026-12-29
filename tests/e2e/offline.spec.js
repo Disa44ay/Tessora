@@ -1094,3 +1094,31 @@ test.describe('Today date line (D84, user 2026-12-29)', () => {
     }
   })
 })
+
+// User, 2026-12-30: a habit with no start date (older data) opens Edit with the day of its earliest tick, so saving as is keeps every tick counted.
+// Seeded straight into the database, because the app no longer lets anyone create such a habit.
+test('habits: Edit suggests the earliest tick day for a habit with no start date, and saving keeps the tick counted', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const earliest = await page.evaluate(async () => {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 5)
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-05`
+    const db = await new Promise((res) => { const q = indexedDB.open('tessora'); q.onsuccess = () => res(q.result) })
+    await new Promise((res) => {
+      const now = new Date().toISOString()
+      const tx = db.transaction(['habits', 'habit_logs'], 'readwrite')
+      tx.objectStore('habits').put({ id: 'legacy', name: 'Legacy', start_date: null, created_at: now, updated_at: now, deleted_at: null })
+      tx.objectStore('habit_logs').put({ id: 'legacy-log', habit_id: 'legacy', date: day, done: true, created_at: now, updated_at: now, deleted_at: null })
+      tx.oncomplete = () => { db.close(); res() }
+    })
+    return day
+  })
+  await page.reload()
+  await page.getByRole('row', { name: /Legacy/ }).getByRole('button', { name: 'Edit' }).click()
+  const box = page.getByRole('dialog')
+  await expect(box.getByLabel('Start')).toHaveValue(earliest) // the earliest tick, in an earlier month than the one on screen
+  await box.getByRole('button', { name: 'Save Changes' }).click()
+  await expect(page.getByRole('status')).toHaveText('Habit updated.')
+  await page.getByRole('button', { name: 'Previous Month' }).click()
+  await expect(page.getByLabel(`Legacy ${earliest}`)).toBeChecked() // saved as is, the old tick still counts
+})
