@@ -161,6 +161,7 @@ describe('formatMoney', () => {
 
   it('throws on a non-integer or an unknown code', () => {
     expect(() => formatMoney(10.5, 'USD')).toThrow()
+    expect(formatMoney(18014398509481982, 'BDT')).toBe('BDT 18,01,43,98,50,94,819.82') // a total of two huge entries still shows
     expect(() => formatMoney(NaN, 'USD')).toThrow()
     expect(() => formatMoney(100, 'XXX')).toThrow()
   })

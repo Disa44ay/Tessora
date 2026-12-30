@@ -74,7 +74,8 @@ export function typedAmount(minor, code) {
 // Integer minor units to "BDT 1,00,000.50". Decimals only when non-zero. No symbol.
 export function formatMoney(minor, code) {
   const digits = digitsFor(code)
-  if (!Number.isSafeInteger(minor)) throw new Error(`Not a valid amount: ${minor}`)
+  // shortcut: a total above 2^53 minor units may be off by a few of them; it must still show, or its entries cannot be edited or deleted.
+  if (!Number.isInteger(minor)) throw new Error(`Not a valid amount: ${minor}`)
   const sign = minor < 0 ? '-' : '' // D43
   const abs = Math.abs(minor)
   const unit = 10 ** digits
