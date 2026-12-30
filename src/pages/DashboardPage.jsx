@@ -104,7 +104,7 @@ export function DashboardPage({ currency, show, onPage }) {
         <div className="today-grid">
           <DailyHabits habits={summary.habits} today={today} show={show} onChanged={() => setVersion((v) => v + 1)} />
           <MoneySnapshot money={summary.money} hasMoney={summary.hasMoney} currency={currency} onLog={() => onPage('money')} />
-          <TodaysFocus focus={summary.focus} today={today} show={show} onChanged={() => setVersion((v) => v + 1)} />
+          <TodaysFocus focus={summary.focus} show={show} onChanged={() => setVersion((v) => v + 1)} />
           <QuickScratchpad show={show} onChanged={() => setVersion((v) => v + 1)} />
         </div>
       )}

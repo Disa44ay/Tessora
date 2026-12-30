@@ -1,22 +1,24 @@
 import { useState } from 'preact/hooks'
 import { addTask, setDone } from '../controllers/tasks.js'
+import { localDate } from '../lib/date.js'
 import { taskMessage } from '../lib/messages.js'
+import { useOneAtATime } from './useOneAtATime.js'
 import { useUnsavedGuard } from './useUnsavedGuard.js'
 
 const EMPTY_SLOTS = ['Primary Focus', 'Secondary Task', 'Quick Errand'] // mockup 02 text, D80: decorative while empty
 
 // D79, mockup 02: the first three of today's pending to-dos in numbered slots, and a form that adds a to-do for today.
 // It calls the same add and tick code as the To-dos screen and shows the same messages.
-export function TodaysFocus({ focus, today, show, onChanged }) {
+export function TodaysFocus({ focus, show, onChanged }) {
   const [title, setTitle] = useState('')
   const [time, setTime] = useState('')
+  const once = useOneAtATime()
 
   // Typed text must survive an app update (the banner waits), and a draft is dropped when the user leaves Today (D80).
   useUnsavedGuard('today-focus', Boolean(title || time))
 
-  async function add(e) {
-    e.preventDefault()
-    const result = await addTask({ title, day: today, time })
+  async function add() {
+    const result = await addTask({ title, day: localDate(new Date()), time })
     show(taskMessage(result, 'add'))
     if (result.status !== 'saved') return
     setTitle('')
@@ -32,7 +34,12 @@ export function TodaysFocus({ focus, today, show, onChanged }) {
   return (
     <article className="card focus-card">
       <h3>Today's Focus</h3>
-      <form onSubmit={add}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault() // also for an ignored second tap, or the browser would reload the page
+          once(add)()
+        }}
+      >
         <label>
           To-do <input value={title} placeholder="Add a task for today..." onInput={(e) => setTitle(e.target.value)} />
         </label>

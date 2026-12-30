@@ -3,6 +3,7 @@ import { EditDialog } from '../components/EditDialog.jsx'
 import { HabitsArt } from '../components/HabitsArt.jsx'
 import { MonthNav } from '../components/MonthNav.jsx'
 import { StarterChips } from '../components/StarterChips.jsx'
+import { useOneAtATime } from '../components/useOneAtATime.js'
 import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addHabit, deleteHabit, editHabit, firstTickDate, loadMonth, setTick } from '../controllers/habits.js'
 import { dayTitle, localDate, monthTitle } from '../lib/date.js'
@@ -13,17 +14,14 @@ import { checkinsText, DELETE_CANCELLED, habitMessage, habitsStatusText, NO_HABI
 // Name and start date (user, 2026-12-26: no end date). A new habit starts today; Edit shows the start date.
 function HabitForm({ habit, submitLabel, onSubmit, onCancel, nameRef }) {
   const [name, setName] = useState(habit?.name ?? '')
-  const [start, setStart] = useState(habit?.start_date ?? localDate(new Date()))
+  const [start, setStart] = useState(habit?.start_date ?? null) // null is today, read when it is shown and saved, so a screen left open past midnight stays right
   useUnsavedGuard(habit ? 'habit-edit-form' : 'habit-add', !habit && Boolean(name)) // the start date begins as today, so it does not count
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        onSubmit({ name, start_date: start }).then((saved) => {
-          if (saved && !habit) {
-            setName('')
-            setStart(localDate(new Date()))
-          }
+        onSubmit({ name, start_date: start ?? localDate(new Date()) }).then((saved) => {
+          if (saved && !habit) setName('')
         })
       }}
     >
@@ -32,7 +30,7 @@ function HabitForm({ habit, submitLabel, onSubmit, onCancel, nameRef }) {
       </label>
       {habit && (
         <label>
-          Start <input type="date" value={start} onInput={(e) => setStart(e.target.value)} />
+          Start <input type="date" value={start ?? localDate(new Date())} onInput={(e) => setStart(e.target.value)} />
         </label>
       )}
       <button type="submit">{submitLabel}</button>
@@ -51,6 +49,7 @@ export function HabitsPage({ show, onStatus = () => {} }) {
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [data, setData] = useState(null) // null until the first read, so no zero shows before the real figures
   const [editing, setEditing] = useState(null)
+  const once = useOneAtATime()
   const today = localDate(now)
   const nameField = useRef(null)
   const grid = useRef(null)
@@ -139,7 +138,7 @@ export function HabitsPage({ show, onStatus = () => {} }) {
           New Habit
         </button>
       </div>
-      <HabitForm submitLabel="Add Habit" onSubmit={add} nameRef={nameField} />
+      <HabitForm submitLabel="Add Habit" onSubmit={once(add)} nameRef={nameField} />
       {data && (
         <>
           <div className="habit-stats">
@@ -217,7 +216,7 @@ export function HabitsPage({ show, onStatus = () => {} }) {
             <div className="habit-starters">
               <HabitsArt />
               <p className="rhythm">Build a gentle rhythm</p>
-              <StarterChips names={data.live.map((h) => h.name)} today={today} show={show} onChanged={refresh} />
+              <StarterChips names={data.live.map((h) => h.name)} show={show} onChanged={refresh} />
             </div>
           </div>
         </>

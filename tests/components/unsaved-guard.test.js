@@ -19,7 +19,7 @@ import { MoneyPage } from '../../src/pages/MoneyPage.jsx'
 import { NotesPage } from '../../src/pages/NotesPage.jsx'
 import { TasksPage } from '../../src/pages/TasksPage.jsx'
 
-const show = () => {}
+const show = vi.fn()
 const type = (el, value) => fireEvent.input(el, { target: { value } })
 const clean = () => expect(unsaved.canReload()).toBe(true)
 const busy = () => expect(unsaved.canReload()).toBe(false)
@@ -35,6 +35,7 @@ beforeAll(() => {
 })
 
 beforeEach(async () => {
+  show.mockClear()
   await Promise.all(db.tables.map((t) => t.clear()))
   await setMeta('currency', 'USD')
   vi.stubGlobal('confirm', () => true)
@@ -59,7 +60,7 @@ describe('To-dos add form', () => {
     const { getByLabelText, getByText } = open()
     type(getByLabelText('Task'), 'Pay rent')
     fireEvent.click(getByText('Add To-Do')) // no date or time: rejected
-    await Promise.resolve()
+    await waitFor(() => expect(show).toHaveBeenCalled()) // the user is told before trying again
     busy()
     type(getByLabelText('Due Date'), '2026-12-30')
     type(getByLabelText('Due Time'), '09:00')
@@ -93,7 +94,7 @@ describe('Notes add form', () => {
     const { getByLabelText, getByText } = open()
     type(getByLabelText('Title (optional)'), 'Idea')
     fireEvent.click(getByText('Save Note')) // no body: rejected
-    await Promise.resolve()
+    await waitFor(() => expect(show).toHaveBeenCalled()) // the user is told before trying again
     busy()
     type(getByLabelText('Body (required)'), 'A thought')
     fireEvent.click(getByText('Save Note'))
@@ -133,7 +134,7 @@ describe('Money add form', () => {
     const { getByLabelText, getByRole } = open()
     type(getByLabelText('Description'), 'Lunch')
     fireEvent.click(getByRole('button', { name: 'Expense' })) // no amount: rejected
-    await Promise.resolve()
+    await waitFor(() => expect(show).toHaveBeenCalled()) // the user is told before trying again
     busy()
     type(getByLabelText('Amount (USD)'), '5')
     fireEvent.click(getByRole('button', { name: 'Expense' }))
@@ -163,7 +164,7 @@ describe('Habits add form', () => {
     const { getByLabelText, getByText } = open()
     type(getByLabelText('Habit'), '   ')
     fireEvent.click(getByText('Add Habit')) // blank name: rejected
-    await Promise.resolve()
+    await waitFor(() => expect(show).toHaveBeenCalled()) // the user is told before trying again
     busy()
     type(getByLabelText('Habit'), 'Walk')
     fireEvent.click(getByText('Add Habit'))
@@ -229,7 +230,7 @@ describe('Edit box (all four screens share it)', () => {
 })
 
 describe("Today's Focus", () => {
-  const open = () => render(h(TodaysFocus, { focus: [], today: '2026-12-30', show, onChanged: () => {} }))
+  const open = () => render(h(TodaysFocus, { focus: [], show, onChanged: () => {} }))
   it('opens clean, marks while the to-do or the time has text, lets go after a save and when the screen is left', async () => {
     const { getByLabelText, getByText, unmount } = open()
     clean()

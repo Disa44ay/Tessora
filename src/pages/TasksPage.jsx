@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
 import { TodoArt } from '../components/TodoArt.jsx'
+import { useOneAtATime } from '../components/useOneAtATime.js'
 import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addTask, deleteTask, editTask, loadTasks, setDone } from '../controllers/tasks.js'
 import { DELETE_CANCELLED, taskCountsText, taskMessage, TASKS_EMPTY, tasksStatusText } from '../lib/messages.js'
@@ -59,6 +60,7 @@ const GROUPS = [
 export function TasksPage({ show, onStatus = () => {} }) {
   const [data, setData] = useState(null) // null until the first read, so no zero shows before the real counts
   const [editing, setEditing] = useState(null)
+  const once = useOneAtATime()
 
   const refresh = () => loadTasks(new Date()).then(setData)
   // A to-do becomes due or not done as time passes, so read again when the user comes back to the app.
@@ -110,7 +112,7 @@ export function TasksPage({ show, onStatus = () => {} }) {
         {data && <p className="due-now only-narrow">{data.reminder} due now</p>}
       </div>
       <div className="split">
-        <TaskForm submitLabel="Add To-Do" onSubmit={add} />
+        <TaskForm submitLabel="Add To-Do" onSubmit={once(add)} />
         {data && (
           <div className="stack">
             {GROUPS.map(({ status, name, note }) => {

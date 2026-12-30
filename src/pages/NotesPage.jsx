@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
 import { Icon } from '../components/NavBar.jsx'
 import { NotesArt } from '../components/NotesArt.jsx'
+import { useOneAtATime } from '../components/useOneAtATime.js'
 import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addNote, deleteNote, editNote, loadNotes } from '../controllers/notes.js'
 import { DELETE_CANCELLED, emptyNotesMessage, noteMessage, NOTES_STATUS, notesCountText, TEMPLATE_ADDED } from '../lib/messages.js'
@@ -42,6 +43,7 @@ export function NotesPage({ show, onStatus = () => {} }) {
   const [query, setQuery] = useState('')
   const [draft, setDraft] = useState(EMPTY)
   const [editing, setEditing] = useState(null)
+  const once = useOneAtATime()
   const bodyRef = useRef(null)
   useUnsavedGuard('note-add', Boolean(draft.title || draft.body))
 
@@ -103,7 +105,7 @@ export function NotesPage({ show, onStatus = () => {} }) {
         <input type="search" aria-label="Search notes" placeholder="Search notes..." value={query} onInput={search} />
       </div>
       <div className={query.trim() ? 'split searching' : 'split'}>
-        <NoteForm note={draft} onChange={setDraft} onSubmit={add} bodyRef={bodyRef} />
+        <NoteForm note={draft} onChange={setDraft} onSubmit={once(add)} bodyRef={bodyRef} />
         {notes && (
           <div className="stack">
             <h3>Saved Notes · {found.length}</h3>

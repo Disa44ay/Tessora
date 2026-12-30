@@ -3,6 +3,7 @@ import { Amount } from '../components/Amount.jsx'
 import { EditDialog } from '../components/EditDialog.jsx'
 import { MoneyArt } from '../components/MoneyArt.jsx'
 import { MonthNav } from '../components/MonthNav.jsx'
+import { useOneAtATime } from '../components/useOneAtATime.js'
 import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addCategory, addEntry, deleteEntry, editEntry, loadMoney } from '../controllers/money.js'
 import { DEFAULT_CATEGORY, categoriesFor } from '../lib/categories.js'
@@ -81,9 +82,10 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState(DEFAULT_CATEGORY)
-  const [day, setDay] = useState(localDate(now))
+  const [day, setDay] = useState(null) // null is today, read when it is shown and saved, so a screen left open past midnight stays right
   const [addingCategory, setAddingCategory] = useState(false)
   const [editing, setEditing] = useState(null)
+  const once = useOneAtATime()
   // The date and category begin filled in (today, the default), so only typed text counts.
   useUnsavedGuard('money-add', Boolean(amount || description))
   // The title and figures come from the month that was read, so they never disagree while the next one loads.
@@ -109,7 +111,7 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
 
   // One tap on Income or Expense saves (D14).
   async function save(kind) {
-    const result = await addEntry({ kind, amount, description, category, day })
+    const result = await addEntry({ kind, amount, description, category, day: day ?? localDate(new Date()) })
     show(moneyMessage(result, 'add', currency, kind))
     if (result.status !== 'saved') return
     setAmount('')
@@ -166,13 +168,13 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
             </select>
           </div>
           <label>
-            Date <input type="date" value={day} onInput={(e) => setDay(e.target.value)} />
+            Date <input type="date" value={day ?? localDate(now)} onInput={(e) => setDay(e.target.value)} />
           </label>
           <div className="entry-buttons">
-            <button type="button" className="prominent" onClick={() => save('expense')}>
+            <button type="button" className="prominent" onClick={() => once(save)('expense')}>
               Expense
             </button>
-            <button type="button" onClick={() => save('income')}>
+            <button type="button" onClick={() => once(save)('income')}>
               Income
             </button>
           </div>
@@ -236,7 +238,7 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
       </div>
       {addingCategory && (
         <EditDialog title="New category" show={show} onClose={() => setAddingCategory(false)}>
-          {(close) => <CategoryForm onSave={saveCategory} onCancel={close} />}
+          {(close) => <CategoryForm onSave={once(saveCategory)} onCancel={close} />}
         </EditDialog>
       )}
       {editing && (

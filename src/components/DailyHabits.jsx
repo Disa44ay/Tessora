@@ -48,7 +48,7 @@ export function DailyHabits({ habits, today, show, onChanged }) {
             </div>
         ))}
       </div>
-      <StarterChips names={habits.names} today={today} show={show} onChanged={onChanged} />
+      <StarterChips names={habits.names} show={show} onChanged={onChanged} />
     </article>
   )
 }
