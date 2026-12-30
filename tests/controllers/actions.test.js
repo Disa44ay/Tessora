@@ -115,7 +115,7 @@ describe('startFromFolder (Existing user on Chromium)', () => {
     folder.put('tessora-backup.json', '{half a file')
     vi.stubGlobal('showDirectoryPicker', async () => folder)
     const result = await startFromFolder()
-    expect(result).toEqual({ status: 'damaged', message: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.' })
+    expect(result).toEqual({ status: 'damaged', message: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import JSON Backup.' })
     expect(await db.notes.count()).toBe(0) // the app stays empty
     expect(folder.files.get('tessora-backup-damaged.json').text).toBe('{half a file')
   })

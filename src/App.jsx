@@ -163,7 +163,7 @@ export function App() {
             {page === 'dashboard' && <DashboardPage currency={currencyFor(country)} show={setMessage} onPage={goTo} />}
             {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} onStatus={setStatus} />}
             {page === 'settings' && (
-              <SettingsPage country={country} onSaved={(r) => setCountry(r.country)} needsReconnect={needsReconnect} onReconnect={onFolderResult} onExported={readLastExport} show={setMessage} />
+              <SettingsPage country={country} onSaved={(r) => setCountry(r.country)} needsReconnect={needsReconnect} onReconnect={onFolderResult} lastExportAt={lastExportAt} onExported={readLastExport} show={setMessage} onStatus={setStatus} />
             )}
           </>
         )}

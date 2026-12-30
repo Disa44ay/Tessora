@@ -485,7 +485,7 @@ describe('dates changed by the folder file', () => {
 
 describe('a current file that cannot be used', () => {
   const DAMAGED_FILE = 'tessora-backup-damaged.json'
-  const NO_COPY = 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.' // user, 2026-12-13: D52 extended, no earlier copy to use
+  const NO_COPY = 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import JSON Backup.' // user, 2026-12-13: D52 extended, no earlier copy to use
   const REPORT = 'tessora-backup-problems.json'
   const badEntry = async (body) => {
     const file = JSON.parse(await backupWith(body))
@@ -582,7 +582,7 @@ describe('the app checks its own file before writing', () => {
 describe('recovering a damaged current file', () => {
   const DAMAGED_FILE = 'tessora-backup-damaged.json'
   const COPY = 'The backup file is damaged, so the last daily copy was used.'
-  const NO_COPY = 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.'
+  const NO_COPY = 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import JSON Backup.'
   const oneGoodOneBad = async () => {
     const file = JSON.parse(await backupWith('one'))
     file.data.notes.push({ ...file.data.notes[0], id: 'bad', created_at: '2026-12-02T08:00:00.000Z', body: 7 })

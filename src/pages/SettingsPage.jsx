@@ -5,23 +5,27 @@ import { loadUsage } from '../controllers/usage.js'
 import { CountryPicker } from '../components/CountryPicker.jsx'
 import { FolderPromptHint } from '../components/FolderPromptHint.jsx'
 import { ReconnectButton } from '../components/ReconnectButton.jsx'
-import { localDate } from '../lib/date.js'
-import { RECOVER_BUTTON, RECOVER_CONFIRM, storageLine, usageLine } from '../lib/messages.js'
+import { ShieldArt } from '../components/ShieldArt.jsx'
+import { fullDate, localDate } from '../lib/date.js'
+import { RECOVER_BUTTON, RECOVER_CONFIRM, SETTINGS_STATUS, storageLine, usageLine } from '../lib/messages.js'
 import { GATE_GOAL } from '../lib/usage.js'
 import { getMeta } from '../models/meta.js'
 
 // Everything the user sets or keeps safe lives here: country, backups, storage and usage (Task 9, user 2026-12-13).
-export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, onExported, show }) {
+export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, lastExportAt, onExported, show, onStatus = () => {} }) {
   const [snapshots, setSnapshots] = useState([])
   const [granted, setGranted] = useState(undefined)
   const [usage, setUsage] = useState(null)
   const [recoverable, setRecoverable] = useState(false)
+  const today = localDate(new Date())
   const refresh = () => listSnapshots().then(setSnapshots)
   useEffect(() => {
     refresh()
     getMeta('persist_granted').then(setGranted)
     getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
-    loadUsage(localDate(new Date())).then(setUsage)
+    loadUsage(today).then(setUsage)
+    onStatus(SETTINGS_STATUS)
+    return () => onStatus('')
   }, [])
 
   async function exportNow() {
@@ -64,36 +68,73 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, on
   return (
     <section>
       <h2>Settings</h2>
+      <p className="subtitle only-wide">Region, backups, daily snapshots, and device health</p>
       <div className="grid2">
-        <CountryPicker current={country} onSaved={onSaved} show={show} />
-        <div className="card">
-          <h3>Backup</h3>
-          <div className="actions">
-            <button onClick={exportNow}>Export</button>
-            {globalThis.showDirectoryPicker && <button onClick={chooseFolder}>Choose Folder</button>}
-            {recoverable && <button onClick={recoverNow}>{RECOVER_BUTTON}</button>}
-            {needsReconnect && <ReconnectButton onResult={onReconnect} />}
+        <div className="stack">
+          <CountryPicker current={country} onSaved={onSaved} show={show} inSettings />
+          <div className="card list-card">
+            <h3>
+              Backup &amp; <span className="only-wide">Device Sync</span>
+              <span className="only-narrow">Export</span>
+            </h3>
+            <p className="meta">{lastExportAt ? `Last exported: ${fullDate(new Date(lastExportAt))}` : 'Not exported yet'}</p>
+            <div className="actions">
+              <button className="prominent" onClick={exportNow}>Export JSON Backup</button>
+              <label className="file-button">
+                Import JSON Backup <input type="file" accept=".json,application/json" onChange={importFromPicker} />
+              </label>
+            </div>
+            {globalThis.showDirectoryPicker && (
+              <>
+                <h4>Storage Folder</h4>
+                <div className="actions">
+                  <button onClick={chooseFolder}>Choose Folder</button>
+                  {recoverable && <button onClick={recoverNow}>{RECOVER_BUTTON}</button>}
+                  {needsReconnect && <ReconnectButton onResult={onReconnect} />}
+                </div>
+              </>
+            )}
+            <FolderPromptHint />
           </div>
-          <label>
-            Import File <input type="file" accept=".json,application/json" onChange={importFromPicker} />
-          </label>
-          <FolderPromptHint />
         </div>
-        <div className="card">
-          <h3>Copies from the last 7 days</h3>
-          <ul>
-            {snapshots.map(({ id }) => (
-              <li key={id}>
-                {id} <button onClick={() => restore(id)}>Restore</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="card">
-          <h3>Storage</h3>
-          <p>{storageLine(granted)}</p>
-          <h3>Usage</h3>
-          {usage && <p>{usageLine(usage, GATE_GOAL)}</p>}
+        <div className="stack">
+          <div className="card list-card">
+            <h3>
+              <span className="only-wide">In-App </span>Daily Snapshots
+            </h3>
+            <p className="meta only-wide">Automatic 7-day local recovery points</p>
+            <ul>
+              {snapshots.map(({ id }) => {
+                const day = fullDate(new Date(`${id}T12:00:00`))
+                return (
+                  <li key={id}>
+                    <span className="row-text">
+                      {day}
+                      {id === today && ' · Today'}
+                    </span>
+                    <button aria-label={`Restore ${day}`} onClick={() => restore(id)}>Restore</button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+          <div className="card list-card diagnostics">
+            <div>
+              <h3>Device Diagnostics</h3>
+              <p className="meta">{storageLine(granted)}</p>
+              {usage && (
+                <>
+                  <p>{usageLine(usage, GATE_GOAL)}</p>
+                  <div className="usage-dots" aria-hidden="true">
+                    {Array.from({ length: usage.window }, (_, i) => (
+                      <span key={i} className="dot" data-used={i < usage.used} />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <ShieldArt />
+          </div>
         </div>
       </div>
     </section>

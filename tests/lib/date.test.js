@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayTitle, localDate, monthTitle } from '../../src/lib/date.js'
+import { dayTitle, fullDate, localDate, monthTitle } from '../../src/lib/date.js'
 
 process.env.TZ = 'Asia/Dhaka'
 
@@ -30,5 +30,12 @@ describe('Habits screen titles', () => {
   })
   it('names a day in short form', () => {
     expect(dayTitle('2026-12-14')).toBe('Mon, Dec 14')
+  })
+})
+
+describe('fullDate', () => {
+  it('reads as a short month, day and year', () => {
+    expect(fullDate(new Date('2026-12-14T12:00:00'))).toBe('Dec 14, 2026')
+    expect(fullDate(new Date('2027-01-02T12:00:00'))).toBe('Jan 2, 2027')
   })
 })

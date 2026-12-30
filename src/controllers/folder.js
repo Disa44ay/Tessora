@@ -17,7 +17,7 @@ const DAMAGED_COPY = 'tessora-backup-damaged.json'
 const DAMAGED_MESSAGE = {
   copy: 'The backup file is damaged, so the last daily copy was used.',
   older_kept: 'The newest backup file is damaged and cannot be restored. An earlier copy was kept.',
-  no_copy: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import File.',
+  no_copy: 'The backup file is damaged. It was kept as tessora-backup-damaged.json, and tessora-backup-problems.json lists what is wrong. To restore, choose an older backup with Import JSON Backup.',
 }
 // Answer 1 (user, 2026-12-24): wording proposed first and approved. Said when a damaged file was kept aside and the file was good again before the write.
 const KEPT_DAMAGED_MESSAGE = 'Backup saved. A damaged backup file was kept as tessora-backup-damaged.json.'

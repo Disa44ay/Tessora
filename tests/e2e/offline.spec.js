@@ -91,7 +91,7 @@ test('export downloads a Tessora backup and importing it again works offline', a
   await expect(page.getByText('Used on 0 of the last 14 days. Goal: 12.')).toBeVisible()
 
   const download = page.waitForEvent('download')
-  await page.locator('section').getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('button', { name: 'Export JSON Backup' }).click()
   const file = await download
   expect(file.suggestedFilename()).toMatch(/^tessora-export-\d{4}-\d{2}-\d{2}-\d{6}\.json$/)
   await expect(page.getByRole('status')).toHaveText('Backup file downloaded.')
@@ -589,7 +589,7 @@ test('Restore a Copy says another tab is saving while another tab holds the back
   await other.evaluate(() => new Promise((granted) => navigator.locks.request('tessora-backup', () => (granted(), new Promise(() => {})))))
   page.on('dialog', (dialog) => dialog.accept())
   await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
+  await page.getByRole('button', { name: /^Restore [A-Z]/ }).first().click()
   await expect(page.getByRole('status')).toHaveText('Another Tessora tab is saving. Try again in a moment.')
 })
 
@@ -871,8 +871,8 @@ test('Today Money Snapshot: two currencies show two separate pairs', async ({ pa
   await page.getByRole('button', { name: 'Income', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Income saved.')
   await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
-  await page.getByLabel('Where are you from?').selectOption({ label: 'United States (USD)' })
-  await page.getByRole('button', { name: 'Save', exact: true }).first().click()
+  await page.getByLabel('Country / Default Currency').selectOption({ label: 'United States (USD)' })
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await nav.getByRole('button', { name: 'Money' }).click()
   await page.getByLabel('Amount (USD)').fill('10')
   await page.getByRole('button', { name: 'Expense', exact: true }).click()
@@ -1441,8 +1441,8 @@ test.describe('Money screen (D78, answers of 2026-12-30)', () => {
     await open(page)
     await save(page, 'Expense', '200', { category: 'food' })
     await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
-    await page.getByLabel('Where are you from?').selectOption({ label: 'United States (USD)' })
-    await page.getByRole('button', { name: 'Save', exact: true }).first().click()
+    await page.getByLabel('Country / Default Currency').selectOption({ label: 'United States (USD)' })
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
     await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
     await save(page, 'Income', '10', { category: 'gift' })
     await expect(cards(page).locator('.figure')).toHaveText(['BDT 0', 'BDT 200', 'USD 10', 'USD 0'])
@@ -1745,6 +1745,63 @@ test.describe('Notes screen', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
       const button = await page.getByRole('button', { name: /^Use Template: Daily/ }).boundingBox()
       expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44)
+    }
+  })
+})
+
+// Mockup 07 and D78.
+test.describe('Settings screen', () => {
+  const open = async (page) => {
+    await page.clock.setFixedTime(new Date('2026-12-30T12:00:00'))
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  }
+  const wide = (page) => page.viewportSize().width >= 900
+
+  test('the four cards say what they hold, and the dots match the usage line', async ({ page }) => {
+    await open(page)
+    for (const name of ['Region & Currency', /^Backup & /, /Daily Snapshots$/, 'Device Diagnostics']) {
+      await expect(page.getByRole('heading', { name, level: 3 })).toBeVisible()
+    }
+    await expect(page.locator('.status-line')).toHaveText('Status: Local-first storage active on this browser.')
+    await expect(page.getByText('Not exported yet', { exact: true })).toHaveCount(2) // the header pill and the Backup card
+    await expect(page.getByRole('listitem')).toContainText('Dec 30, 2026 · Today')
+    await expect(page.locator('.usage-dots .dot')).toHaveCount(14)
+    await expect(page.locator('.usage-dots [data-used="true"]')).toHaveCount(0)
+    await expect(page.locator('.shield-art')).toBeVisible({ visible: wide(page) })
+
+    await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+    await page.getByLabel('Body (required)').fill('milk')
+    await page.getByRole('button', { name: 'Save Note' }).click()
+    await expect(page.getByRole('status')).toHaveText('Note saved.')
+    await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+    await expect(page.getByText(/^Used on 1 of the last 14 days/)).toBeVisible()
+    await expect(page.locator('.usage-dots [data-used="true"]')).toHaveCount(1)
+
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export JSON Backup' }).click()
+    await download
+    await expect(page.getByText('Last exported: Dec 30, 2026')).toBeVisible()
+  })
+
+  test('the country is changed with Save, and the import button works from the keyboard', async ({ page }) => {
+    await open(page)
+    await page.getByLabel('Country / Default Currency').selectOption({ label: 'United States (USD)' })
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('status')).toHaveText('Country set to United States. New entries use USD.')
+    await page.getByRole('button', { name: 'Export JSON Backup' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(page.getByLabel('Import JSON Backup')).toBeFocused()
+  })
+
+  test('nothing scrolls sideways and every button is easy to tap', async ({ page }) => {
+    await open(page)
+    await expect(page.getByRole('listitem')).toHaveCount(1)
+    for (const width of wide(page) ? [900, 1100, 1280] : [320, 360, 412]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+      expect(await page.evaluate(() => [...document.querySelectorAll('main button, .file-button')].filter((b) => b.getBoundingClientRect().height < 44).length)).toBe(0)
     }
   })
 })
