@@ -1223,7 +1223,7 @@ test.describe('Habits screen (D78, D79, answers of 2026-12-30)', () => {
     await expect(line).toHaveText('Status: Ready — 1 habit tracked for December 2026.')
     await page.getByRole('button', { name: 'Previous Month' }).click()
     await expect(line).toHaveText('Status: Ready — 0 habits tracked for November 2026.')
-    await page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
     await expect(line).toHaveCount(0)
   })
 
