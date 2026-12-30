@@ -83,6 +83,12 @@ export function NotesPage({ show, onStatus = () => {} }) {
     bodyRef.current.focus()
   }
 
+  // D95: on a phone the keyboard covers the lower half, so the search box moves up under the header and leaves room for the results.
+  function search(e) {
+    setQuery(e.target.value)
+    if (matchMedia('(max-width: 899.98px)').matches) e.target.scrollIntoView({ block: 'start' })
+  }
+
   return (
     <section>
       <div className="title-row page-title">
@@ -94,9 +100,9 @@ export function NotesPage({ show, onStatus = () => {} }) {
           <circle cx="11" cy="11" r="7" />
           <path d="M16 16 L21 21" />
         </svg>
-        <input type="search" aria-label="Search notes" placeholder="Search notes..." value={query} onInput={(e) => setQuery(e.target.value)} />
+        <input type="search" aria-label="Search notes" placeholder="Search notes..." value={query} onInput={search} />
       </div>
-      <div className="split">
+      <div className={query.trim() ? 'split searching' : 'split'}>
         <NoteForm note={draft} onChange={setDraft} onSubmit={add} bodyRef={bodyRef} />
         {notes && (
           <div className="stack">

@@ -682,8 +682,8 @@ test('the edit box focuses the box itself, not its first field, and its Save but
 
 // User, 2026-12-27 (D79 Q1): a phone keyboard shrinks the visible area, so the open edit box fits inside it and scrolls, and Save stays reachable.
 // The test stubs window.visualViewport, which is what Chrome on Android changes when the keyboard opens (headless Chromium has no keyboard).
-test('the edit box fits the visible area when a keyboard shrinks it, and Save Changes can be scrolled into that area', async ({ page }) => {
-  await page.addInitScript(() => {
+const stubKeyboard = (page) =>
+  page.addInitScript(() => {
     const vv = new EventTarget()
     Object.assign(vv, { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 })
     Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
@@ -693,6 +693,8 @@ test('the edit box fits the visible area when a keyboard shrinks it, and Save Ch
       vv.dispatchEvent(new Event('resize'))
     }
   })
+test('the edit box fits the visible area when a keyboard shrinks it, and Save Changes can be scrolled into that area', async ({ page }) => {
+  await stubKeyboard(page)
   await page.setViewportSize({ width: 390, height: 707 })
   await page.goto('./')
   await startAsNewUser(page)
@@ -717,6 +719,33 @@ test('the edit box fits the visible area when a keyboard shrinks it, and Save Ch
   }
   await page.evaluate(() => window.__keyboard(window.innerHeight, 0)) // the keyboard closes: the box returns to its normal size
   await expect.poll(async () => (await box.boundingBox()).height, 'box returns to its normal height').toBeCloseTo(normalHeight, 0)
+})
+
+// D79, D95: the to-do edit box is taller than the space above a phone keyboard, so Save Changes stays at the bottom of the box without scrolling.
+test('Save Changes stays in view in the to-do edit box while a keyboard is open, and hides no focused field', async ({ page }) => {
+  await stubKeyboard(page)
+  await page.setViewportSize({ width: 360, height: 707 })
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
+  await page.getByLabel('Task', { exact: true }).fill('Pay the bill')
+  await page.getByLabel('Due Date').fill('2027-01-05')
+  await page.getByLabel('Due Time').fill('10:00')
+  await page.getByRole('button', { name: 'Add To-Do' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const box = page.getByRole('dialog')
+  await expect(box).toBeVisible() // the box listens for the keyboard only once it is open
+  await page.evaluate(() => window.__keyboard(340, 0))
+  await expect.poll(async () => (await box.boundingBox()).height).toBeLessThanOrEqual(340)
+  const save = box.getByRole('button', { name: 'Save Changes' })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  for (const label of ['Task', 'Due Date', 'Due Time']) {
+    const field = box.getByLabel(label, { exact: true })
+    await field.focus()
+    const [f, s] = [await field.boundingBox(), await save.boundingBox()]
+    expect(s.y + s.height, `Save Changes above the keyboard with ${label} focused`).toBeLessThanOrEqual(340)
+    expect(f.y + f.height, `${label} is not behind Save Changes`).toBeLessThanOrEqual(s.y)
+  }
 })
 
 // User, 2026-12-27 (D77): the 7-day strip on Today was cut off at the edge of its card on a 360 px phone. Each day must sit inside the card.
@@ -1722,6 +1751,32 @@ test.describe('Notes screen', () => {
     await page.getByLabel('Search notes').fill('zzz')
     await expect(page.getByText('No notes match your search.')).toBeVisible()
     await expect(page.getByText('Your local notebook is ready')).toHaveCount(0)
+  })
+
+  // D95: the results used to sit below the form, behind a phone keyboard, so a search looked as if it did nothing.
+  test('while a search is typed on a phone, the results show between the search box and the form', async ({ page }) => {
+    if (!wide(page)) await page.setViewportSize({ width: 360, height: 707 })
+    await open(page)
+    await body(page).fill('milk')
+    await save(page)
+    await expect(page.getByRole('listitem')).toHaveCount(1)
+    const search = page.getByLabel('Search notes')
+    const y = async (locator) => (await locator.boundingBox()).y
+    const form = page.getByRole('heading', { name: 'New Note' })
+    const results = page.getByRole('heading', { name: /^Saved Notes/ })
+    if (!wide(page)) expect(await y(form)).toBeLessThan(await y(results))
+    await search.fill('zzz')
+    const none = page.getByText('No notes match your search.')
+    await expect(none).toBeVisible()
+    if (wide(page)) return expect(Math.abs((await y(form)) - (await y(results)))).toBeLessThan(60) // side by side, unchanged
+    expect(await y(results)).toBeLessThan(await y(form))
+    await expect.poll(async () => (await none.boundingBox()).y + 20, 'the answer is above a 404 px keyboard line').toBeLessThan(404)
+    await search.fill('milk')
+    await expect.poll(async () => { const r = await page.getByRole('listitem').boundingBox(); return r.y + r.height }, 'the found note is above it too').toBeLessThan(404)
+    await expect(search).toBeFocused()
+    await expect(search).toBeInViewport({ ratio: 1 })
+    await search.fill('')
+    expect(await y(form)).toBeLessThan(await y(results))
   })
 
   test('a template fills the body, saves nothing until Save Note, and asks before it replaces typed text (D78)', async ({ page }) => {

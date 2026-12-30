@@ -234,6 +234,9 @@ dialog .dialog-body { padding: 20px; }
 dialog::backdrop { background: rgba(20, 22, 25, 0.45); }
 dialog h3 { margin: 0 0 12px; font: 500 1.375rem / 28px var(--font-display); }
 dialog form { margin: 0; padding: 0; border: 0; }
+/* D95: a phone keyboard leaves less room than the form needs, so Save stays at the bottom of the box; the shadow hides text passing under it. */
+dialog { scroll-padding-bottom: 72px; }
+dialog button[type="submit"] { position: sticky; bottom: 12px; z-index: 1; box-shadow: 0 12px 0 var(--card); }
 .dialog-message { position: sticky; top: 0; z-index: 2; margin: 0 0 12px; padding: 4px 0; background: var(--card); font-size: 0.9375rem; line-height: 22px; }
 .dialog-message:empty { display: none; }
 
@@ -264,7 +267,10 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .habit-starters .chips { justify-content: center; }
 .habits-art { width: 180px; max-width: 100%; }
 .rhythm { font: 500 1.25rem / 28px var(--font-display); }
-@media (max-width: 899.98px) { .only-wide, .status-line { display: none; } }
+@media (max-width: 899.98px) {
+  .only-wide, .status-line { display: none; }
+  .searching > form { order: 1; } /* D95: the results come first while a search is typed */
+}
 @media (min-width: 900px) {
   .habits-title h2 { flex: 1; }
   .habits-title > button { flex: none; }
