@@ -172,6 +172,7 @@ test('money: save an expense and an income offline, a bad amount gets its own me
 })
 
 test('to-dos: each missing field gets its own message, a due to-do is reminded on open, ticking and delete work offline (F6, D22)', async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date('2026-12-30T12:00:00')) // at midnight the 00:00 to-do turns 24 hours old and is rightly not reminded
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await startAsNewUser(page)
