@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
+import { Amount } from '../components/Amount.jsx'
 import { ChartsSection } from '../components/ChartsSection.jsx'
 import { DailyHabits } from '../components/DailyHabits.jsx'
 import { MoneySnapshot } from '../components/MoneySnapshot.jsx'
@@ -8,10 +9,15 @@ import { TodaysFocus } from '../components/TodaysFocus.jsx'
 import { loadDay, loadHabitDashboard, loadMoneyDashboard, loadTodaySummary } from '../controllers/dashboard.js'
 import { localDate } from '../lib/date.js'
 import { emptyDashboardMessage, percentText } from '../lib/messages.js'
-import { formatMoney } from '../lib/money.js'
 
 const totalsText = (totals) =>
-  totals.length === 0 ? 'no entries' : totals.map((t) => `Income: ${formatMoney(t.income, t.currency)}. Expense: ${formatMoney(t.expense, t.currency)}.`).join(' ')
+  totals.length === 0
+    ? 'no entries'
+    : totals.map((t, i) => (
+        <>
+          {i > 0 && ' '}Income: <Amount minor={t.income} currency={t.currency} />. Expense: <Amount minor={t.expense} currency={t.currency} />.
+        </>
+      ))
 
 // Read-only. Editing an entry stays on the Money screen.
 export function DashboardPage({ currency, show, onPage }) {
@@ -76,8 +82,8 @@ export function DashboardPage({ currency, show, onPage }) {
             <h3>Money</h3>
             {(summary.money.length > 0 ? summary.money : [{ currency, income: 0, expense: 0 }]).map((m) => (
               <p key={m.currency} className="figure-lines">
-                <span>Income {formatMoney(m.income, m.currency)}</span>
-                <span>Expense {formatMoney(m.expense, m.currency)}</span>
+                <span>Income <Amount minor={m.income} currency={m.currency} /></span>
+                <span>Expense <Amount minor={m.expense} currency={m.currency} /></span>
               </p>
             ))}
             <p className="meta">this month</p>
@@ -110,8 +116,10 @@ export function DashboardPage({ currency, show, onPage }) {
           <ul>
             {dayEntries.map((e) => (
               <li key={e.id}>
-                {e.kind} {formatMoney(e.amount_minor, e.currency)} {e.category}
-                {e.description && ` ${e.description}`}
+                <span>
+                  {e.kind} <Amount minor={e.amount_minor} currency={e.currency} /> {e.category}
+                  {e.description && ` ${e.description}`}
+                </span>
               </li>
             ))}
           </ul>
@@ -147,7 +155,10 @@ export function DashboardPage({ currency, show, onPage }) {
             <ul>
               {money.daily.map((d) => (
                 <li key={d.day}>
-                  {d.day}: {totalsText(d.totals)} <button onClick={() => openDay(d.day)}>Show Entries {d.day}</button>
+                  <span>
+                    {d.day}: {totalsText(d.totals)}
+                  </span>{' '}
+                  <button onClick={() => openDay(d.day)}>Show Entries {d.day}</button>
                 </li>
               ))}
             </ul>

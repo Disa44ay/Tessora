@@ -12,6 +12,9 @@ const VIEWS = [
 ]
 
 // Whole minor units only on the money axis, shown in the currency (core rule 5); a step that is not a whole unit is left blank.
+// User, 2026-12-30: an amount stays on one line, so each one in a tap text gets the amount style.
+const oneLine = (text, currency) =>
+  text?.split(new RegExp(`(${currency} -?[\\d,.]*\\d)`)).map((part, i) => (i % 2 ? <span className="amount">{part}</span> : part))
 const moneyTick = (currency) => (value) => (Number.isInteger(value) ? formatMoney(value, currency) : '')
 
 // Daily and weekly show one month, monthly shows one year, yearly shows every year (user, 2026-12-13).
@@ -104,7 +107,7 @@ export function ChartsSection({ today, onDay, version = 0 }) {
                 }}
                 onPick={(i) => pick(`money-${currency}`, moneyBarTapText(bars[i], currency), bars[i])}
               />
-              <p>{picked[`money-${currency}`]}</p>
+              <p>{oneLine(picked[`money-${currency}`], currency)}</p>
             </div>
           ))}
           {data.pies.length === 0 && (
@@ -127,7 +130,7 @@ export function ChartsSection({ today, onDay, version = 0 }) {
                 }}
                 onPick={(i) => pick(`pie-${currency}`, sliceTapText(slices[i], currency))}
               />
-              <p>{picked[`pie-${currency}`]}</p>
+              <p>{oneLine(picked[`pie-${currency}`], currency)}</p>
             </div>
           ))}
         </>

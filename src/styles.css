@@ -271,8 +271,43 @@ dialog form { margin: 0; padding: 0; border: 0; }
   .habit-matrix { grid-template-columns: minmax(0, 1fr) 280px; }
   .habit-starters { padding-left: 20px; border-left: 1px solid var(--hairline); }
 }
+/* Mockup 04: Money. Two cards per currency share a row until an amount needs the whole width; an amount never breaks (user, 2026-12-30). */
+.amount { white-space: nowrap; }
+.money-title { flex-wrap: wrap; align-items: center; margin: 0 0 16px; }
+.money-title h2 { margin: 0; }
+.money-title .month-nav { gap: 4px; margin-left: auto; }
+.money-title .month-title { min-width: 0; }
+.quick-entry, .quick-entry h3 { margin: 0; }
+.category-field { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px; }
+.category-field select { grid-column: 1 / -1; }
+.entry-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.money-month { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0 0 16px; }
+.money-month .card { margin: 0; }
+.money-totals { display: flex; flex-wrap: wrap; gap: 12px; }
+.money-totals .card { flex: 1 1 calc(50% - 6px); max-width: 100%; padding: 16px; }
+.money-totals .figure { overflow-x: auto; font-size: 1.125rem; line-height: 28px; }
+.baseline { display: grid; grid-template-columns: fit-content(60%) minmax(48px, 1fr); align-items: center; gap: 8px 12px; }
+.baseline h3 { grid-column: 1 / -1; margin: 0; }
+.baseline-row { display: contents; }
+.baseline-row > span { min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
+.baseline h3, .ledger h3 { font: 600 1rem / 24px var(--font-ui); color: var(--ink); }
+.ledger-empty { text-align: center; color: var(--ink-2); }
+.money-art { width: 140px; max-width: 100%; color: var(--ink); }
+.ledger-what { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
+.ledger-kind { color: var(--ink-3); font-size: 0.8125rem; }
+.ledger .amount { margin-left: auto; font-weight: 600; }
+.ledger-actions { flex: 1 0 100%; text-align: right; }
+@media (min-width: 900px) {
+  .money-totals .figure { font-size: 1.5rem; line-height: 32px; }
+}
+@media (min-width: 1100px) {
+  .ledger li { flex-wrap: nowrap; }
+  .ledger-what { flex: 1; }
+  .ledger-actions { flex: none; }
+}
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0 0 16px; }
 .cards .card { min-width: 0; margin: 0; padding: 16px; }
+.cards .card:has(.amount) { min-width: auto; } /* the Money card takes the width its longest amount needs */
 .figure { margin: 0; font: 600 1.75rem / 36px var(--font-ui); }
 .figure-lines { display: grid; gap: 2px; margin: 0; font: 600 1rem / 24px var(--font-ui); }
 .meta { margin: 2px 0 0; font-size: 0.8125rem; line-height: 18px; color: var(--ink-3); }

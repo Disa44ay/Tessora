@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkinsText, habitsStatusText, FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { checkinsText, entriesText, moneyStatusText, habitsStatusText, FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -286,6 +286,19 @@ describe('recoveredText (D72)', () => {
     expect(recoveredText({ restored: 2, skipped: 1, kept: true })).toBe(
       'Restored 2 entries. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
     )
+  })
+})
+
+// D78 and the user's answers of 2026-12-30.
+describe('Money screen text', () => {
+  it('names the settings currency in the status line', () => {
+    expect(moneyStatusText('BDT')).toBe('Default currency set to BDT. Amounts format as CODE NUMBER.')
+    expect(moneyStatusText('USD')).toBe('Default currency set to USD. Amounts format as CODE NUMBER.')
+  })
+  it('counts entries, with one entry in the singular', () => {
+    expect(entriesText(0)).toBe('0 entries this month')
+    expect(entriesText(1)).toBe('1 entry this month')
+    expect(entriesText(3)).toBe('3 entries this month')
   })
 })
 

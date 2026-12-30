@@ -1,6 +1,7 @@
 import { BUILT_IN, DEFAULT_CATEGORY, categoriesFor, categoryProblem } from '../lib/categories.js'
 import { localDate } from '../lib/date.js'
 import { parseAmount } from '../lib/money.js'
+import { categoryTotals } from '../lib/money-stats.js'
 import { isDay } from '../lib/validate.js'
 import { getMeta } from '../models/meta.js'
 import { add, list, softDelete, update } from '../models/repo.js'
@@ -84,7 +85,7 @@ export async function addCategory({ name, kind }) {
   return { status: 'saved', category: await add('categories', { name, kind }) }
 }
 
-// The month's entries newest first, income and expense totals per currency (no net figure, D38), and the custom categories.
+// The month's entries newest first, income and expense totals per currency (no net figure, D38), spending by category, and the custom categories.
 export async function loadMoney(year, month) {
   const prefix = `${year}-${String(month).padStart(2, '0')}`
   const entries = (await list('money', (m) => localDate(new Date(m.occurred_at)).startsWith(prefix))).sort((a, b) =>
@@ -97,5 +98,5 @@ export async function loadMoney(year, month) {
     byCurrency.set(e.currency, t)
   }
   const totals = [...byCurrency.values()].sort((a, b) => (a.currency < b.currency ? -1 : 1))
-  return { entries, totals, custom: await list('categories') }
+  return { year, month, entries, totals, categories: categoryTotals(entries, `${prefix}-01`, `${prefix}-31`), custom: await list('categories') }
 }

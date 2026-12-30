@@ -156,16 +156,19 @@ test('money: save an expense and an income offline, a bad amount gets its own me
   await page.getByLabel('Amount (BDT)').fill('300')
   await page.getByRole('button', { name: 'Income', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Income saved.')
-  await expect(page.getByText('Income: BDT 300. Expense: BDT 100.50.')).toBeVisible()
+  const figure = (kind) => page.locator('.money-totals .card').filter({ hasText: kind }).locator('.figure')
+  await expect(figure('Income')).toHaveText('BDT 300')
+  await expect(figure('Expense')).toHaveText('BDT 100.50')
 
   await page.reload()
   await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
-  await expect(page.getByRole('listitem').filter({ hasText: 'BDT 100.50 food lunch' })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: /food · lunch.*Expense.*BDT 100\.50/ })).toBeVisible()
 
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('listitem').filter({ hasText: 'lunch' }).getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('status')).toHaveText('Entry deleted.')
-  await expect(page.getByText('Income: BDT 300. Expense: BDT 0.')).toBeVisible()
+  await expect(figure('Income')).toHaveText('BDT 300')
+  await expect(figure('Expense')).toHaveText('BDT 0')
 })
 
 test('to-dos: each missing field gets its own message, a due to-do is reminded on open, ticking and delete work offline (F6, D22)', async ({ page, context }) => {
@@ -1220,7 +1223,7 @@ test.describe('Habits screen (D78, D79, answers of 2026-12-30)', () => {
     await expect(line).toHaveText('Status: Ready — 1 habit tracked for December 2026.')
     await page.getByRole('button', { name: 'Previous Month' }).click()
     await expect(line).toHaveText('Status: Ready — 0 habits tracked for November 2026.')
-    await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
     await expect(line).toHaveCount(0)
   })
 
@@ -1362,5 +1365,150 @@ test.describe('Habits grid opens with today beside the habit names', () => {
     await page.getByRole('button', { name: 'Previous Month' }).click()
     await expect(page.locator('.month-title')).toHaveText('November 2026')
     expect(await room(), 'another month gets no blank space after its last day').toBeLessThan(here)
+  })
+})
+
+// User, 2026-12-30 (yes to each of 14 questions), mockup 04. D13: code then number. D38: currencies are never added. D60: no balance or net.
+test.describe('Money screen (D78, answers of 2026-12-30)', () => {
+  test.use({ locale: 'en-GB', timezoneId: 'UTC' })
+
+  const open = async (page) => {
+    await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'))
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+    await expect(page.getByRole('heading', { name: 'December Ledger' })).toBeVisible()
+  }
+  const isWide = (page) => page.viewportSize().width >= 900
+  const save = async (page, kind, amount, { category, description, day } = {}) => {
+    await page.getByLabel(/^Amount/).fill(amount)
+    if (description) await page.getByLabel('Description').fill(description)
+    if (category) await page.getByLabel('Category', { exact: true }).selectOption(category)
+    if (day) await page.getByLabel('Date').fill(day)
+    await page.getByRole('button', { name: kind, exact: true }).click()
+    await expect(page.getByRole('status')).toHaveText(`${kind} saved.`)
+    await expect(page.getByLabel(/^Amount/)).toHaveValue('')
+  }
+  const cards = (page) => page.locator('.money-totals .card')
+  const rows = (page) => page.locator('.baseline-row')
+
+  test('an empty month: Quick Entry with its hints, zero cards, three zero bars, and the picture with its line', async ({ page }) => {
+    await open(page)
+    await expect(page.getByRole('heading', { name: 'Quick Entry' })).toBeVisible()
+    await expect(page.getByLabel('Amount (BDT)')).toHaveAttribute('placeholder', '0.00')
+    await expect(page.getByLabel('Description')).toHaveAttribute('placeholder', 'Optional note')
+    await expect(page.getByLabel('Description')).toBeVisible()
+    await expect(page.getByLabel('Date')).toBeVisible()
+    await expect(page.locator('.entry-buttons button')).toHaveText(['Expense', 'Income'])
+    const [expense, income] = await page.locator('.entry-buttons button').evaluateAll((bs) => bs.map((b) => getComputedStyle(b).backgroundColor))
+    expect(expense, 'Expense is the filled button').not.toBe(income)
+    await expect(cards(page)).toHaveText(isWide(page) ? ['Income (BDT)BDT 00 entries this month', 'Expense (BDT)BDT 00 entries this month'] : [/^Income/, /^Expense/])
+    await expect(cards(page).first().getByText('0 entries this month')).toBeVisible({ visible: isWide(page) })
+    await expect(cards(page).first().getByText('(BDT)')).toBeVisible({ visible: isWide(page) })
+    await expect(page.getByRole('heading', { name: 'Category Baseline · BDT' })).toBeVisible()
+    await expect(rows(page)).toHaveText(['food · BDT 0', 'transport · BDT 0', 'bill · BDT 0'])
+    await expect(page.getByText('No transactions logged yet', { exact: true })).toBeVisible()
+    await expect(page.locator('.money-art')).toHaveCSS('stroke-width', '2px')
+    await expect(page.locator('.money-art')).not.toContainText('$')
+  })
+
+  test('the cards, bars, ledger and title follow the month, and counts use the singular for one', async ({ page }) => {
+    await open(page)
+    await save(page, 'Expense', '100', { category: 'food', description: 'lunch' })
+    await save(page, 'Expense', '400', { category: 'rent' })
+    await save(page, 'Income', '900', { category: 'salary' })
+    await save(page, 'Expense', '50', { category: 'meds', day: '2026-11-20' })
+    await expect(cards(page).locator('.figure')).toHaveText(['BDT 900', 'BDT 500'])
+    await expect(cards(page).locator('.meta')).toHaveText(['1 entry this month', '2 entries this month'])
+    await expect(rows(page)).toHaveText(['rent · BDT 400', 'food · BDT 100'])
+    await expect(page.getByRole('listitem')).toHaveCount(3)
+    await expect(page.getByRole('listitem').filter({ hasText: 'lunch' })).toContainText(/2026-12-14 · food · lunch\s*Expense\s*BDT 100/)
+    await expect(page.getByRole('listitem').filter({ hasText: 'rent' })).toContainText(/2026-12-14 · rent\s*Expense/) // no description, no dangling dot
+    await expect(page.locator('.money-art')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Previous Month' }).click()
+    await expect(page.getByRole('heading', { name: 'November Ledger' })).toBeVisible()
+    await expect(page.locator('.month-title')).toHaveText('November 2026')
+    await expect(cards(page).locator('.figure')).toHaveText(['BDT 0', 'BDT 50'])
+    await expect(rows(page)).toHaveText(['meds · BDT 50'])
+    await page.getByRole('button', { name: 'Previous Month' }).click()
+    await expect(page.getByText('No transactions logged yet')).toBeVisible()
+    await page.getByRole('button', { name: 'Next Month' }).click()
+    await page.getByRole('button', { name: 'Next Month' }).click()
+    await expect(page.getByRole('listitem')).toHaveCount(3)
+  })
+
+  test('two currencies get their own cards and their own bars (D38)', async ({ page }) => {
+    await open(page)
+    await save(page, 'Expense', '200', { category: 'food' })
+    await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+    await page.getByLabel('Where are you from?').selectOption({ label: 'United States (USD)' })
+    await page.getByRole('button', { name: 'Save', exact: true }).first().click()
+    await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+    await save(page, 'Income', '10', { category: 'gift' })
+    await expect(cards(page).locator('.figure')).toHaveText(['BDT 0', 'BDT 200', 'USD 10', 'USD 0'])
+    await expect(page.getByRole('heading', { name: /^Category Baseline/ })).toHaveText(['Category Baseline · BDT', 'Category Baseline · USD'])
+    await expect(rows(page)).toHaveText(['food · BDT 200', 'food · USD 0', 'transport · USD 0', 'bill · USD 0'])
+  })
+
+  test('Custom opens the new-category box: every message shows, Cancel asks before losing text, and a saved category can be picked', async ({ page }) => {
+    await open(page)
+    await page.getByLabel(/^Amount/).fill('5')
+    const custom = page.getByRole('button', { name: 'Custom', exact: true })
+    const box = page.getByRole('dialog')
+    await custom.click()
+    await box.getByRole('button', { name: 'Cancel' }).click()
+    await expect(box).toHaveCount(0)
+    await custom.click()
+    await box.getByRole('button', { name: 'Add Category' }).click()
+    await expect(box.getByText('Enter a name for the category.')).toBeVisible()
+    await box.getByRole('textbox', { name: 'New category' }).fill('Food')
+    await box.getByRole('button', { name: 'Add Category' }).click()
+    await expect(box.getByText('You already have a category with that name.')).toBeVisible()
+    page.once('dialog', (d) => d.dismiss())
+    await box.getByRole('button', { name: 'Cancel' }).click()
+    await expect(box).toBeVisible()
+    await box.getByRole('textbox', { name: 'New category' }).fill('pets')
+    await box.getByRole('button', { name: 'Add Category' }).click()
+    await expect(box).toHaveCount(0)
+    await expect(page.getByRole('status')).toHaveText('Category saved.')
+    await expect(page.getByLabel(/^Amount/), 'the typed amount is still there').toHaveValue('5')
+    await save(page, 'Expense', '5', { category: 'pets' })
+    await expect(rows(page)).toHaveText(['pets · BDT 5'])
+  })
+
+  test('the status line names the currency on a wide screen and stays hidden on a phone', async ({ page }) => {
+    await open(page)
+    const line = page.locator('.status-line')
+    if (!isWide(page)) return expect(line).toBeHidden()
+    await expect(line).toHaveText('Status: Default currency set to BDT. Amounts format as CODE NUMBER.')
+    await save(page, 'Expense', '5')
+    await expect(line).toHaveCount(0)
+  })
+
+  test('an amount never breaks over two lines and the page never scrolls sideways, on Money and Today', async ({ page }) => {
+    await open(page)
+    await save(page, 'Expense', '10000000.50', { category: 'food', description: 'averyveryverylongdescriptionwithnospacesatallinsideitforwrapping' })
+    await save(page, 'Income', '250')
+    const check = async (name) => {
+      for (const width of [320, 360, 390, 899, 900, 1024, 1099, 1100, 1280]) {
+        await page.setViewportSize({ width, height: 800 })
+        const r = await page.evaluate(() => {
+          const shown = [...document.querySelectorAll('.amount')].filter((e) => e.getClientRects().length > 0)
+          return { count: shown.length, broken: shown.filter((e) => e.getClientRects().length > 1).map((e) => e.textContent), out: shown.filter((e) => e.closest('.card') && e.getBoundingClientRect().right > e.closest('.card').getBoundingClientRect().right).map((e) => e.textContent), over: document.documentElement.scrollWidth - innerWidth,
+            cards: [...document.querySelectorAll('.cards .card')].filter((e) => e.getBoundingClientRect().right > innerWidth || e.scrollWidth > e.clientWidth).length,
+            rows: [...document.querySelectorAll('.ledger li')].filter((li) => li.querySelector('.ledger-actions').getBoundingClientRect().right > li.getBoundingClientRect().right + 0.5 || li.querySelector('.ledger-what').clientWidth < 100).length }
+        })
+        expect(r.cards, `${name} at ${width}: every Today card fits`).toBe(0)
+        expect(r.rows, `${name} at ${width}: every ledger row keeps its buttons inside and room for its text`).toBe(0)
+        expect(r.count, `${name} has amounts at ${width}`).toBeGreaterThan(3)
+        expect(r.broken, `${name} at ${width}: one line each`).toEqual([])
+        expect(r.out, `${name} at ${width}: inside the card`).toEqual([])
+        expect(r.over, `${name} at ${width}: no sideways scroll`).toBeLessThanOrEqual(0)
+      }
+    }
+    await check('Money')
+    await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+    await expect(page.locator('.money-card .amount').first()).toBeVisible()
+    await check('Today')
   })
 })

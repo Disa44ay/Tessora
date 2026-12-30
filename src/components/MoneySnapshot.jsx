@@ -1,5 +1,5 @@
 import { barPercents } from '../lib/money-bars.js'
-import { formatMoney } from '../lib/money.js'
+import { Amount } from './Amount.jsx'
 
 // D80, mockup 02: this month's Income and Expense per currency, as text and two bars (never added across currencies, D38; no balance, net or savings, D60).
 // User, 2026-12-27: no period label on the card. With no money entry at all it offers the button; with entries but none this month it shows zero in the settings currency.
@@ -17,13 +17,13 @@ export function MoneySnapshot({ money, hasMoney, currency, onLog }) {
           return (
             <div key={m.currency} className="money-rows">
               <p className="money-line">
-                <span>Income {formatMoney(m.income, m.currency)}</span>
+                <span>Income <Amount minor={m.income} currency={m.currency} /></span>
                 <span className="bar" aria-hidden="true">
                   <span className="bar-fill bar-income" style={{ width: `${bars.income}%` }} />
                 </span>
               </p>
               <p className="money-line">
-                <span>Expense {formatMoney(m.expense, m.currency)}</span>
+                <span>Expense <Amount minor={m.expense} currency={m.currency} /></span>
                 <span className="bar" aria-hidden="true">
                   <span className="bar-fill bar-expense" style={{ width: `${bars.expense}%` }} />
                 </span>

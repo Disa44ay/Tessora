@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'preact/hooks'
+import { Amount } from '../components/Amount.jsx'
 import { EditDialog } from '../components/EditDialog.jsx'
+import { MoneyArt } from '../components/MoneyArt.jsx'
+import { MonthNav } from '../components/MonthNav.jsx'
 import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addCategory, addEntry, deleteEntry, editEntry, loadMoney } from '../controllers/money.js'
 import { DEFAULT_CATEGORY, categoriesFor } from '../lib/categories.js'
-import { localDate } from '../lib/date.js'
-import { categoryMessage, DELETE_CANCELLED, moneyMessage } from '../lib/messages.js'
-import { formatMoney, typedAmount } from '../lib/money.js'
+import { localDate, monthTitle } from '../lib/date.js'
+import { categoryMessage, DELETE_CANCELLED, entriesText, moneyMessage, moneyStatusText, NO_TRANSACTIONS } from '../lib/messages.js'
+import { typedAmount } from '../lib/money.js'
+import { baselineRows } from '../lib/money-bars.js'
 
 // Every name a user can pick on the add form, once: the buttons decide Income or Expense.
 const allNames = (custom) => [...new Set([...categoriesFor('expense', custom), ...categoriesFor('income', custom)])]
@@ -44,26 +48,58 @@ function EditForm({ entry, custom, onSave, onCancel }) {
   )
 }
 
-export function MoneyPage({ currency, show }) {
+// The box behind the Custom button (user, 2026-12-30).
+function CategoryForm({ onSave, onCancel }) {
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState('expense')
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSave({ name, kind })
+      }}
+    >
+      <label>
+        New category <input value={name} onInput={(e) => setName(e.target.value)} />
+      </label>
+      <select aria-label="Category type" value={kind} onChange={(e) => setKind(e.target.value)}>
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+      </select>
+      <button type="submit">Add Category</button> <button type="button" onClick={onCancel}>Cancel</button>
+    </form>
+  )
+}
+
+const KINDS = { income: 'Income', expense: 'Expense' }
+
+export function MoneyPage({ currency, show, onStatus = () => {} }) {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
-  const [data, setData] = useState({ entries: [], totals: [], custom: [] })
+  const [data, setData] = useState(null) // null until the first read, so no zero shows before the real figures
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState(DEFAULT_CATEGORY)
   const [day, setDay] = useState(localDate(now))
-  const [newName, setNewName] = useState('')
-  const [newKind, setNewKind] = useState('expense')
+  const [addingCategory, setAddingCategory] = useState(false)
   const [editing, setEditing] = useState(null)
   // The date and category begin filled in (today, the default), so only typed text counts.
   useUnsavedGuard('money-add', Boolean(amount || description))
-  useUnsavedGuard('money-category', Boolean(newName))
+  // The title and figures come from the month that was read, so they never disagree while the next one loads.
+  const title = data && monthTitle(data.year, data.month)
+  // One pair of cards and one set of bars per currency (D38); an empty month shows zeros in the settings currency.
+  const totals = data?.totals.length > 0 ? data.totals : [{ currency, income: 0, expense: 0 }]
 
   const refresh = () => loadMoney(year, month).then(setData)
   useEffect(() => {
     refresh()
   }, [year, month])
+
+  useEffect(() => {
+    onStatus(moneyStatusText(currency))
+    return () => onStatus('')
+  }, [currency])
 
   function moveMonth(step) {
     const d = new Date(year, month - 1 + step, 1)
@@ -82,12 +118,11 @@ export function MoneyPage({ currency, show }) {
     refresh()
   }
 
-  async function saveCategory(event) {
-    event.preventDefault()
-    const result = await addCategory({ name: newName, kind: newKind })
+  async function saveCategory(fields) {
+    const result = await addCategory(fields)
     show(categoryMessage(result))
     if (result.status !== 'saved') return
-    setNewName('')
+    setAddingCategory(false)
     refresh()
   }
 
@@ -106,66 +141,104 @@ export function MoneyPage({ currency, show }) {
 
   return (
     <section>
-      <h2>Money</h2>
+      <div className="title-row money-title">
+        <h2>Money</h2>
+        <MonthNav title={title} onMove={moveMonth} />
+      </div>
       <div className="split">
-      <div>
-      <form onSubmit={(e) => e.preventDefault()}>
-        <label>
-          Amount ({currency}) <input inputMode="decimal" value={amount} onInput={(e) => setAmount(e.target.value)} />
-        </label>
-        <label>
-          Description <input value={description} onInput={(e) => setDescription(e.target.value)} />
-        </label>
-        <label>
-          Category{' '}
-          <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {allNames(data.custom).map((name) => (
-              <option key={name}>{name}</option>
+        <form className="quick-entry" onSubmit={(e) => e.preventDefault()}>
+          <h3>Quick Entry</h3>
+          <label>
+            Amount ({currency}) <input inputMode="decimal" placeholder="0.00" value={amount} onInput={(e) => setAmount(e.target.value)} />
+          </label>
+          <label>
+            Description <input placeholder="Optional note" value={description} onInput={(e) => setDescription(e.target.value)} />
+          </label>
+          <div className="category-field">
+            <label for="money-category">Category</label>
+            <button type="button" onClick={() => setAddingCategory(true)}>
+              Custom
+            </button>
+            <select id="money-category" value={category} onChange={(e) => setCategory(e.target.value)}>
+              {allNames(data?.custom ?? []).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </div>
+          <label>
+            Date <input type="date" value={day} onInput={(e) => setDay(e.target.value)} />
+          </label>
+          <div className="entry-buttons">
+            <button type="button" className="prominent" onClick={() => save('expense')}>
+              Expense
+            </button>
+            <button type="button" onClick={() => save('income')}>
+              Income
+            </button>
+          </div>
+        </form>
+        {data && (
+          <div className="money-month">
+            {totals.map((t) => (
+              <div key={t.currency} className="money-totals">
+                {['income', 'expense'].map((kind) => (
+                  <article key={kind} className="card">
+                    <h3>
+                      <span>{KINDS[kind]}</span>
+                      <span className="only-wide"> ({t.currency})</span>
+                    </h3>
+                    <p className="figure">
+                      <Amount minor={t[kind]} currency={t.currency} />
+                    </p>
+                    <p className="meta only-wide">{entriesText(data.entries.filter((e) => e.kind === kind && e.currency === t.currency).length)}</p>
+                  </article>
+                ))}
+              </div>
             ))}
-          </select>
-        </label>
-        <label>
-          Date <input type="date" value={day} onInput={(e) => setDay(e.target.value)} />
-        </label>
-        <button type="button" className="prominent" onClick={() => save('income')}>
-          Income
-        </button>
-        <button type="button" className="prominent" onClick={() => save('expense')}>
-          Expense
-        </button>
-      </form>
-      <form onSubmit={saveCategory}>
-        <label>
-          New category <input value={newName} onInput={(e) => setNewName(e.target.value)} />
-        </label>
-        <select aria-label="Category type" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
-          <option value="expense">Expense</option>
-          <option value="income">Income</option>
-        </select>
-        <button type="submit">Add Category</button>
-      </form>
+            {totals.map((t) => (
+              <div key={t.currency} className="card baseline">
+                <h3>Category Baseline · {t.currency}</h3>
+                {baselineRows(data.categories, t.currency).map((row) => (
+                  <p key={row.category} className="baseline-row">
+                    <span>
+                      {row.category} · <Amount minor={row.expense} currency={t.currency} />
+                    </span>
+                    <span className="bar" aria-hidden="true">
+                      <span className="bar-fill bar-expense" style={{ width: `${row.percent}%` }} />
+                    </span>
+                  </p>
+                ))}
+              </div>
+            ))}
+            <div className="card ledger">
+              <h3>{title.split(' ')[0]} Ledger</h3>
+              {data.entries.length === 0 && (
+                <div className="ledger-empty">
+                  <MoneyArt />
+                  <p>{NO_TRANSACTIONS}</p>
+                </div>
+              )}
+              <ul>
+                {data.entries.map((entry) => (
+                  <li key={entry.id}>
+                    <span className="ledger-what">{[localDate(new Date(entry.occurred_at)), entry.category, entry.description].filter(Boolean).join(' · ')}</span>{' '}
+                    <span className="ledger-kind">{KINDS[entry.kind]}</span> <Amount minor={entry.amount_minor} currency={entry.currency} />{' '}
+                    <span className="ledger-actions">
+                      <button onClick={() => setEditing(entry)}>Edit</button>{' '}
+                      <button className="danger" onClick={() => remove(entry)}>Delete</button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
       </div>
-      <div>
-      <p className="month-switch">
-        <button onClick={() => moveMonth(-1)}>Previous Month</button> {year}-{String(month).padStart(2, '0')}{' '}
-        <button onClick={() => moveMonth(1)}>Next Month</button>
-      </p>
-      {data.totals.map((t) => (
-        <p key={t.currency}>
-          Income: {formatMoney(t.income, t.currency)}. Expense: {formatMoney(t.expense, t.currency)}.
-        </p>
-      ))}
-      <ul>
-        {data.entries.map((entry) => (
-          <li key={entry.id}>
-            {localDate(new Date(entry.occurred_at))} {entry.kind} {formatMoney(entry.amount_minor, entry.currency)} {entry.category}
-            {entry.description && ` ${entry.description}`} <button onClick={() => setEditing(entry)}>Edit</button>{' '}
-            <button className="danger" onClick={() => remove(entry)}>Delete</button>
-          </li>
-        ))}
-      </ul>
-      </div>
-      </div>
+      {addingCategory && (
+        <EditDialog title="New category" show={show} onClose={() => setAddingCategory(false)}>
+          {(close) => <CategoryForm onSave={saveCategory} onCancel={close} />}
+        </EditDialog>
+      )}
       {editing && (
         <EditDialog title="Edit entry" show={show} onClose={() => setEditing(null)}>
           {(close) => <EditForm key={editing.id} entry={editing} custom={data.custom} onSave={(fields) => saveEdit(editing, fields)} onCancel={close} />}

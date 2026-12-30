@@ -115,7 +115,7 @@ describe('Money add form', () => {
     clean()
   })
   it('marks while the amount, the description or the new category name has text', () => {
-    const { getByLabelText } = open()
+    const { getByLabelText, getByRole } = open()
     type(getByLabelText('Amount (USD)'), '5')
     busy()
     type(getByLabelText('Amount (USD)'), '')
@@ -124,7 +124,9 @@ describe('Money add form', () => {
     busy()
     type(getByLabelText('Description'), '')
     clean()
-    type(getByLabelText('New category'), 'Pets')
+    fireEvent.click(getByRole('button', { name: 'Custom' })) // user, 2026-12-30: the form is in a small box
+    clean()
+    type(getByLabelText('New category', { selector: 'input' }), 'Pets')
     busy()
   })
   it('lets go after a save and keeps hold after a rejected save', async () => {

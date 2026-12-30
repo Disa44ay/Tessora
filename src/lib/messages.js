@@ -127,6 +127,9 @@ export const emptyDashboardMessage = (kind) => EMPTY_DASHBOARD[kind]
 export const NO_HABITS_THIS_MONTH = 'No habits in this month.'
 // D78, D79: the quiet line under the header, apart from the messages. title is "December 2026".
 export const habitsStatusText = (count, title) => `Ready — ${count} ${count === 1 ? 'habit' : 'habits'} tracked for ${title}.`
+export const moneyStatusText = (currency) => `Default currency set to ${currency}. Amounts format as CODE NUMBER.`
+export const entriesText = (n) => `${n} ${entries(n)} this month`
+export const NO_TRANSACTIONS = 'No transactions logged yet' // user, 2026-12-30: the ledger of an empty month
 export const checkinsText = (ticked, countable) => `${ticked} of ${countable} check-ins logged`
 export const DELETE_CANCELLED = 'Delete cancelled.' // D77: the user cancelled the Confirm delete? question
 

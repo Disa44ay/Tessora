@@ -140,6 +140,21 @@ describe('loadMoney', () => {
     expect(out.totals).toEqual([{ currency: 'BDT', income: 30000, expense: 15050 }])
     expect(out.totals[0]).not.toHaveProperty('net')
   })
+  it('gives the month it read and its spending by category, largest first, without income, other months or deleted entries', async () => {
+    await addEntry({ ...base, amount: '10', category: 'food', day: '2026-12-01' })
+    await addEntry({ ...base, amount: '20', category: 'rent', day: '2026-12-31' })
+    await addEntry({ ...base, amount: '5', category: 'food', day: '2026-12-02' })
+    await addEntry({ kind: 'income', amount: '300', day: '2026-12-05' })
+    await addEntry({ ...base, amount: '999', day: '2026-11-30' })
+    const gone = await addEntry({ ...base, amount: '70', category: 'meds', day: '2026-12-03' })
+    await deleteEntry(gone.entry.id)
+    const out = await loadMoney(2026, 12)
+    expect([out.year, out.month]).toEqual([2026, 12])
+    expect(out.categories).toEqual([
+      { currency: 'BDT', category: 'rent', expense: 2000 },
+      { currency: 'BDT', category: 'food', expense: 1500 },
+    ])
+  })
   it('keeps currencies apart and never adds them together', async () => {
     await addEntry({ ...base, amount: '10', day: '2026-12-01' })
     await setMeta('currency', 'USD')

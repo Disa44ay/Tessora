@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
 import { HabitsArt } from '../components/HabitsArt.jsx'
+import { MonthNav } from '../components/MonthNav.jsx'
 import { StarterChips } from '../components/StarterChips.jsx'
 import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addHabit, deleteHabit, editHabit, firstTickDate, loadMonth, setTick } from '../controllers/habits.js'
@@ -43,12 +44,6 @@ function HabitForm({ habit, submitLabel, onSubmit, onCancel, nameRef }) {
     </form>
   )
 }
-
-const Chevron = ({ d }) => (
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d={d} />
-  </svg>
-)
 
 export function HabitsPage({ show, onStatus = () => {} }) {
   const now = new Date()
@@ -139,15 +134,7 @@ export function HabitsPage({ show, onStatus = () => {} }) {
     <section>
       <div className="title-row habits-title">
         <h2>Habits</h2>
-        <div className="month-nav">
-          <button type="button" aria-label="Previous Month" onClick={() => moveMonth(-1)}>
-            <Chevron d="M15 5 L8 12 L15 19" />
-          </button>
-          <span className="month-title">{title}</span>
-          <button type="button" aria-label="Next Month" onClick={() => moveMonth(1)}>
-            <Chevron d="M9 5 L16 12 L9 19" />
-          </button>
-        </div>
+        <MonthNav title={title} onMove={moveMonth} />
         <button type="button" className="prominent" onClick={newHabit}>
           New Habit
         </button>
