@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { checkinsText, habitsStatusText, FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -286,5 +286,18 @@ describe('recoveredText (D72)', () => {
     expect(recoveredText({ restored: 2, skipped: 1, kept: true })).toBe(
       'Restored 2 entries. Skipped 1 damaged entry. The damaged file was kept as tessora-backup-damaged.json.',
     )
+  })
+})
+
+// D78 and the user's answers of 2026-12-30.
+describe('Habits screen text', () => {
+  it('counts habits in the status line, with one habit in the singular', () => {
+    expect(habitsStatusText(0, 'December 2026')).toBe('Ready — 0 habits tracked for December 2026.')
+    expect(habitsStatusText(1, 'December 2026')).toBe('Ready — 1 habit tracked for December 2026.')
+    expect(habitsStatusText(3, 'January 2027')).toBe('Ready — 3 habits tracked for January 2027.')
+  })
+  it('says how many check-ins are logged', () => {
+    expect(checkinsText(3, 20)).toBe('3 of 20 check-ins logged')
+    expect(checkinsText(0, 0)).toBe('0 of 0 check-ins logged')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localDate } from '../../src/lib/date.js'
+import { dayTitle, localDate, monthTitle } from '../../src/lib/date.js'
 
 process.env.TZ = 'Asia/Dhaka'
 
@@ -19,5 +19,16 @@ describe('localDate', () => {
 
   it('pads single-digit months and days', () => {
     expect(localDate(new Date('2026-03-05T06:00:00Z'))).toBe('2026-03-05')
+  })
+})
+
+// Mockup 03, user's answers of 2026-12-30: fixed English wording, whatever the browser language.
+describe('Habits screen titles', () => {
+  it('names the month and the year', () => {
+    expect(monthTitle(2026, 12)).toBe('December 2026')
+    expect(monthTitle(2027, 1)).toBe('January 2027')
+  })
+  it('names a day in short form', () => {
+    expect(dayTitle('2026-12-14')).toBe('Mon, Dec 14')
   })
 })

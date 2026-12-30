@@ -86,12 +86,14 @@ export async function firstTickDate(habitId) {
 }
 
 // Live habits in creation order, and for each the set of ticked days this month that count (inside the habit's dates).
+// `live` is every live habit, whatever the month: Active Habits and the starter chips do not depend on the month shown (D78, D79).
 export async function loadMonth(year, month) {
   const days = daysOfMonth(year, month)
   const first = days[0]
   const last = days[days.length - 1]
   // A habit is listed from the month it starts; earlier months do not show it (user, 2026-12-26).
-  const habits = (await list('habits', (h) => !h.start_date || h.start_date <= last)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+  const live = (await list('habits')).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+  const habits = live.filter((h) => !h.start_date || h.start_date <= last)
   const logs = await list('habit_logs', (r) => r.date >= first && r.date <= last)
   const latest = new Map()
   for (const r of logs) {
@@ -106,5 +108,5 @@ export async function loadMonth(year, month) {
     if (!ticks.has(habit.id)) ticks.set(habit.id, new Set())
     ticks.get(habit.id).add(r.date)
   }
-  return { days, habits, ticks }
+  return { year, month, days, habits, live, ticks }
 }

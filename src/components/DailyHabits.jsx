@@ -1,20 +1,11 @@
-import { addHabit, setTick } from '../controllers/habits.js'
-import { STARTER_HABITS } from '../lib/habits.js'
-import { habitMessage, tickMessage } from '../lib/messages.js'
-import { nameKey } from '../lib/names.js'
+import { setTick } from '../controllers/habits.js'
+import { tickMessage } from '../lib/messages.js'
+import { StarterChips } from './StarterChips.jsx'
 
 // D79, mockup 02: the starter chips, then one row per started habit with the last 7 days ending today.
 // A day before a habit's start has no box, as on the Habits grid. Messages are the existing habit and tick ones.
 export function DailyHabits({ habits, today, show, onChanged }) {
-  const taken = new Set(habits.names.map(nameKey))
-  const chips = STARTER_HABITS.filter((name) => !taken.has(nameKey(name))) // D78: a chip hides once its habit exists
   const weekday = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
-
-  async function addStarter(name) {
-    const result = await addHabit({ name, start_date: today })
-    show(habitMessage(result, 'add'))
-    if (result.status === 'saved') onChanged()
-  }
 
   async function tick(row, day, done) {
     show(tickMessage(await setTick(row.id, day, done, today), day, done))
@@ -57,15 +48,7 @@ export function DailyHabits({ habits, today, show, onChanged }) {
             </div>
         ))}
       </div>
-      {chips.length > 0 && (
-        <div className="chips">
-          {chips.map((name) => (
-            <button key={name} type="button" className="chip" onClick={() => addStarter(name)}>
-              + {name}
-            </button>
-          ))}
-        </div>
-      )}
+      <StarterChips names={habits.names} today={today} show={show} onChanged={onChanged} />
     </article>
   )
 }

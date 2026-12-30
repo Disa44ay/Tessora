@@ -125,6 +125,9 @@ export const emptyDashboardMessage = (kind) => EMPTY_DASHBOARD[kind]
 
 // Habits screen: shown in place of the grid rows when no habit has started by the end of the month (user, 2026-12-26: wording taken as the recommended option).
 export const NO_HABITS_THIS_MONTH = 'No habits in this month.'
+// D78, D79: the quiet line under the header, apart from the messages. title is "December 2026".
+export const habitsStatusText = (count, title) => `Ready — ${count} ${count === 1 ? 'habit' : 'habits'} tracked for ${title}.`
+export const checkinsText = (ticked, countable) => `${ticked} of ${countable} check-ins logged`
 export const DELETE_CANCELLED = 'Delete cancelled.' // D77: the user cancelled the Confirm delete? question
 
 // Charts (user, 2026-12-13). What a tap on a bar or slice says, and what an empty chart says. kind is 'bars', 'money' or 'pie'.

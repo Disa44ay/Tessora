@@ -181,6 +181,8 @@ tbody td { min-width: 44px; height: 44px; border-top: 1px solid var(--hairline);
 th:first-child, th[scope="row"] { position: sticky; left: 0; z-index: 1; width: 120px; min-width: 120px; padding: 0 12px; text-align: left; background: var(--card); font-weight: 600; }
 tbody th { border-top: 1px solid var(--hairline); }
 td:last-child { min-width: 168px; white-space: nowrap; }
+.today-label { display: block; font-size: 0.6875rem; line-height: 14px; }
+thead th[data-today] { color: var(--ink); font-weight: 600; }
 
 /* Tabs: one element. A segmented pill in the header from 900 px, a fixed bar with line icons on narrow screens. */
 nav {
@@ -242,6 +244,32 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .title-row > button { flex: none; }
 .quick-add { display: grid; gap: 8px; }
+/* Mockup 03: Habits. The status line and the extra text on the figures show from 900 px; a phone keeps two bare figures. */
+.status-line { margin: 0; padding: 10px clamp(16px, 4vw, 32px); font-size: 0.8125rem; line-height: 18px; color: var(--ink-2); background: var(--track); border-bottom: 1px solid var(--hairline); }
+.habits-title { flex-wrap: wrap; align-items: center; margin: 0 0 16px; }
+.habits-title h2 { flex: 1 0 100%; margin: 0; }
+.habits-title > button { flex: 1 0 100%; }
+.month-nav { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.month-nav button { display: grid; place-items: center; padding: 0; }
+.month-title { min-width: 9.5em; text-align: center; }
+.habit-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
+.habit-stats .card { margin: 0; }
+.habit-stats .bar { margin-top: 8px; }
+.habit-matrix { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.habit-matrix h3 { font: 600 1rem / 24px var(--font-ui); color: var(--ink); }
+.habit-matrix .grid { margin: 0; }
+.habit-starters { text-align: center; }
+.habit-starters .chips { justify-content: center; }
+.habits-art { width: 180px; max-width: 100%; }
+.rhythm { font: 500 1.25rem / 28px var(--font-display); }
+@media (max-width: 899.98px) { .only-wide, .status-line { display: none; } }
+@media (min-width: 900px) {
+  .habits-title h2 { flex: 1; }
+  .habits-title > button { flex: none; }
+  .habit-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .habit-matrix { grid-template-columns: minmax(0, 1fr) 280px; }
+  .habit-starters { padding-left: 20px; border-left: 1px solid var(--hairline); }
+}
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0 0 16px; }
 .cards .card { min-width: 0; margin: 0; padding: 16px; }
 .figure { margin: 0; font: 600 1.75rem / 36px var(--font-ui); }

@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addHabit, deleteHabit, editHabit, firstTickDate, loadMonth, setTick } from '../../src/controllers/habits.js'
+import { statsFor } from '../../src/lib/habit-stats.js'
 import { db } from '../../src/models/schema.js'
 import { add } from '../../src/models/repo.js'
 import { getMeta } from '../../src/models/meta.js'
@@ -224,5 +225,32 @@ describe('firstTickDate: the start the edit box suggests for a habit with no sta
     await seed([log('h', '2026-10-01', { done: false })])
     expect(await firstTickDate('h')).toBeNull()
     expect(await firstTickDate('nobody')).toBeNull()
+  })
+})
+
+// D78, D79: Active Habits and the starter chips look at every live habit, whichever month is on screen.
+describe('loadMonth, the figures on the Habits screen', () => {
+  const figures = async (year, month) => {
+    const r = await loadMonth(year, month)
+    return statsFor(r.habits, r.ticks, r.days, TODAY).overall
+  }
+  it('returns every live habit beside the month list, and says which month it is', async () => {
+    const { habit: gone } = await addHabit({ name: 'Gone', ...dates })
+    await deleteHabit(gone.id)
+    await addHabit({ name: 'Late', start_date: '2026-12-05' })
+    await db.habits.put({ id: 'no-start', name: 'No start', start_date: null, created_at: '2026-12-31T00:00:00.000Z', updated_at: '2026-12-31T00:00:00.000Z', deleted_at: null }) // older data; the app no longer saves one
+    const nov = await loadMonth(2026, 11)
+    expect(nov.habits.map((h) => h.name)).toEqual(['No start'])
+    expect(nov.live.map((h) => h.name)).toEqual(['Late', 'No start'])
+    expect([nov.year, nov.month]).toEqual([2026, 11])
+  })
+  it('counts a past month whole, this month up to today, and nothing in a future month or for a habit with no start date', async () => {
+    const { habit } = await addHabit({ name: 'Gym', start_date: '2026-11-21' })
+    await db.habits.put({ id: 'no-start', name: 'No start', start_date: null, created_at: '2026-12-31T00:00:00.000Z', updated_at: '2026-12-31T00:00:00.000Z', deleted_at: null }) // older data; the app no longer saves one
+    await setTick(habit.id, '2026-11-30', true, TODAY)
+    await setTick(habit.id, '2026-12-01', true, TODAY)
+    expect(await figures(2026, 11)).toEqual({ countable: 10, ticked: 1, percent: 10 })
+    expect(await figures(2026, 12)).toEqual({ countable: 10, ticked: 1, percent: 10 })
+    expect(await figures(2027, 1)).toEqual({ countable: 0, ticked: 0, percent: null })
   })
 })

@@ -4,3 +4,7 @@ export function localDate(d) {
   const day = String(d.getDate()).padStart(2, '0')
   return `${d.getFullYear()}-${month}-${day}`
 }
+
+// Mockup 03: "December 2026" and "Mon, Dec 14". Fixed English, like the text around them. month is 1 to 12.
+export const monthTitle = (year, month) => new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+export const dayTitle = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })

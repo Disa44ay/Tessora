@@ -36,6 +36,7 @@ export function App() {
   const [firstRunDone, setFirstRunDone] = useState(null) // null while the device setting is being read
   const [page, setPage] = useState('habits')
   const [message, setMessage] = useState('')
+  const [status, setStatus] = useState('') // the page's quiet status line (D78); a message takes its place
   const [country, setCountry] = useState(undefined) // undefined while read; null when never chosen
   const [lastExportAt, setLastExportAt] = useState(null)
   const [needsReconnect, setNeedsReconnect] = useState(false)
@@ -131,6 +132,11 @@ export function App() {
         </div>
       </header>
       <MessageArea message={message} />
+      {status && !message && (
+        <p className="status-line">
+          <strong>Status:</strong> {status}
+        </p>
+      )}
       <main>
         {showStorageWarning && <StorageWarning />}
         {showHint && <HomeScreenHint />}
@@ -149,7 +155,7 @@ export function App() {
               />
             )}
             {needsReconnect && page === 'habits' && <ReconnectButton onResult={onFolderResult} />}
-            {page === 'habits' && <HabitsPage show={setMessage} />}
+            {page === 'habits' && <HabitsPage show={setMessage} onStatus={setStatus} />}
             {page === 'notes' && <NotesPage show={setMessage} />}
             {page === 'tasks' && <TasksPage show={setMessage} />}
             {page === 'dashboard' && <DashboardPage currency={currencyFor(country)} show={setMessage} onPage={goTo} />}

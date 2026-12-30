@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 async function startAsNewUser(page, country = 'Bangladesh') {
   await page.getByLabel('Region & Currency').selectOption({ label: `${country} (${{ Bangladesh: 'BDT' }[country]})` })
   await page.getByRole('button', { name: 'Get Started', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Habits', level: 2, exact: true })).toBeVisible()
 }
 
 test('the app opens offline and never contacts another website', async ({ page, context, baseURL }) => {
@@ -517,7 +517,7 @@ test('Existing User with a damaged folder file: cancel keeps the damaged message
   await expect(page.getByRole('status')).toContainText('The backup file is damaged.')
   await page.getByLabel('Where are you from?').selectOption({ label: 'Bangladesh (BDT)' }) // an empty app asks for the country once (F21)
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Habits', level: 2, exact: true })).toBeVisible()
 
   await page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
   page.once('dialog', (d) => d.accept())
@@ -1181,6 +1181,116 @@ test.describe('Quick Add on Today (D79, D82, D84, D85)', () => {
       expect(button.x + button.width, `inside the screen at ${width}`).toBeLessThanOrEqual(width)
       expect(button.height, `tap height at ${width}`).toBeGreaterThanOrEqual(44)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    }
+  })
+})
+
+// Task 10, mockup 03 with the user's answers of 2026-12-30. The clock is fixed near the month's end, where today is far to the right in the grid.
+test.describe('Habits screen (D78, D79, answers of 2026-12-30)', () => {
+  const TODAY = '2026-12-30'
+  const open = async (page) => {
+    await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`))
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Habits' }).click() // clears the first-run message
+  }
+  const wide = (page) => page.viewportSize().width >= 900
+  const card = (page, label) => page.locator('.habit-stats .card').filter({ hasText: label })
+
+  test('the status line counts the habits of the month on screen, gives way to a message, and is not drawn on a phone', async ({ page }) => {
+    await open(page)
+    const line = page.locator('.status-line')
+    if (!wide(page)) {
+      await expect(line).toBeHidden()
+      return
+    }
+    await expect(line).toHaveText('Status: Ready — 0 habits tracked for December 2026.')
+    await page.getByRole('button', { name: '+ 15m Walk' }).click()
+    await expect(page.getByRole('status')).toHaveText('Habit saved.')
+    await expect(line).toHaveCount(0)
+    await page.getByRole('navigation').getByRole('button', { name: 'Habits' }).click()
+    await expect(line).toHaveText('Status: Ready — 1 habit tracked for December 2026.')
+    await page.getByRole('button', { name: 'Previous Month' }).click()
+    await expect(line).toHaveText('Status: Ready — 0 habits tracked for November 2026.')
+    await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+    await expect(line).toHaveCount(0)
+  })
+
+  test('the figures follow the month and the ticks, with no data before anything counts', async ({ page }) => {
+    await open(page)
+    const completion = card(page, 'Completion')
+    await expect(page.locator('.month-title')).toHaveText('December 2026')
+    await expect(completion.locator('.figure')).toHaveText('no data')
+    await page.getByRole('button', { name: '+ 15m Walk' }).click()
+    await expect(completion.locator('.figure')).toHaveText('0%')
+    await page.getByLabel(`15m Walk ${TODAY}`).click()
+    await expect(page.getByRole('status')).toHaveText(`Ticked ${TODAY}.`)
+    await expect(completion.locator('.figure')).toHaveText('100%')
+    await page.getByRole('button', { name: 'Previous Month' }).click()
+    await expect(page.locator('.month-title')).toHaveText('November 2026')
+    await expect(completion.locator('.figure')).toHaveText('no data')
+    if (wide(page)) {
+      await expect(completion.getByRole('heading')).toHaveText('Monthly Completion')
+      await expect(completion.getByText('0 of 0 check-ins logged')).toBeVisible()
+      await expect(card(page, 'Active Habits').locator('.figure')).toHaveText('1 Active') // today's count, whatever month shows
+      await expect(card(page, "Today's Window")).toContainText('Wed, Dec 30')
+      await expect(card(page, "Today's Window")).toContainText('Tap any day cell')
+      await page.getByRole('button', { name: 'Next Month' }).click()
+      await expect(completion.getByText('1 of 1 check-ins logged')).toBeVisible()
+    } else {
+      await expect(page.locator('.habit-stats .card:visible')).toHaveCount(2)
+      await expect(page.locator('.habit-stats h3 span:visible')).toHaveText(['Completion', 'Active'])
+      await expect(card(page, 'Active').locator('.figure span:visible')).toHaveCount(0)
+      await expect(card(page, 'Active').locator('.figure')).toHaveText(/^1/)
+    }
+  })
+
+  test('New Habit focuses the add form in view, and says nothing', async ({ page }) => {
+    await open(page)
+    await page.getByRole('button', { name: 'New Habit', exact: true }).click()
+    await expect(page.getByLabel('Habit', { exact: true })).toBeFocused()
+    await expect(page.getByLabel('Habit', { exact: true })).toBeInViewport()
+    await expect(page.getByRole('status')).toHaveText('')
+  })
+
+  test('a starter chip adds its habit from today, then hides in every month', async ({ page }) => {
+    await open(page)
+    const box = page.locator('.habit-matrix')
+    await expect(box.getByRole('heading')).toHaveText('Habit Matrix & Starter Rituals')
+    await expect(box.getByText('Build a gentle rhythm')).toBeVisible()
+    await expect(box.locator('.habits-art > circle')).toHaveCSS('stroke-width', '5px') // Preact needs the SVG spelling, stroke-width, or the art draws as hairlines
+    await expect(box.locator('.chip')).toHaveText(['+ Morning Hydration', '+ Read 20 Pages', '+ 15m Walk', '+ No Late Screens'])
+    await expect(box.getByText('No habits in this month.')).toBeVisible()
+    await page.getByRole('button', { name: 'Previous Month' }).click()
+    await box.getByRole('button', { name: '+ Read 20 Pages' }).click()
+    await expect(page.getByRole('status')).toHaveText('Habit saved.')
+    await expect(box.locator('.chip')).toHaveCount(3) // it starts today, so November does not list it, but the chip still hides
+    await expect(box.getByText('No habits in this month.')).toBeVisible()
+    await page.getByRole('button', { name: 'Next Month' }).click()
+    await expect(page.getByLabel(`Read 20 Pages ${TODAY}`)).toHaveCount(1)
+  })
+
+  test('the grid keeps every day, opens on today, and the page never scrolls sideways', async ({ page }) => {
+    await open(page)
+    await page.getByRole('button', { name: '+ Morning Hydration' }).click()
+    await expect(page.locator('.habit-matrix thead th')).toHaveCount(33) // the name, 31 days and the buttons
+    await expect(page.locator('.habit-matrix thead th').filter({ hasText: 'Today' })).toHaveText('30Today')
+    for (const width of [320, 360, 390, 899, 900, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+      await page.evaluate(() => scrollTo(0, 0)) // the chip tap above scrolled the page; start at the top so only the grid's own move is measured
+      await page.getByRole('navigation').getByRole('button', { name: 'Habits' }).click()
+      const today = page.getByLabel(`Morning Hydration ${TODAY}`)
+      await expect(today).toHaveCount(1)
+      await expect
+        .poll(() => today.evaluate((el) => {
+          const cell = el.getBoundingClientRect()
+          const grid = el.closest('.grid').getBoundingClientRect()
+          return cell.left >= grid.left + 120 && cell.right <= grid.right // clear of the pinned name column
+        }), { message: `today's box is in view at ${width}` })
+        .toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+      expect(await page.evaluate(() => scrollY), `the page itself did not move at ${width}`).toBe(0)
     }
   })
 })
