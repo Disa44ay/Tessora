@@ -1124,3 +1124,63 @@ test('habits: Edit suggests the earliest tick day for a habit with no start date
   await page.getByRole('button', { name: 'Previous Month' }).click()
   await expect(page.getByLabel(`Legacy ${earliest}`)).toBeChecked() // saved as is, the old tick still counts
 })
+
+test.describe('Quick Add on Today (D79, D82, D84, D85)', () => {
+  const openToday = async (page) => {
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+  }
+
+  test('lists Habit, Expense, Income, To-do, Note and Cancel, and each pick opens that screen with its form in view, no field focused and no message', async ({ page }) => {
+    await openToday(page)
+    const box = page.getByRole('dialog', { name: 'Quick Add' })
+    const picks = { Habit: ['Habits', 'Habit'], Expense: ['Money', /Amount/], Income: ['Money', /Amount/], 'To-do': ['To-dos', 'To-do'], Note: ['Notes', 'Note'] }
+    for (const [pick, [screen, field]] of Object.entries(picks)) {
+      await page.getByRole('button', { name: 'Quick Add', exact: true }).click()
+      await expect(box.getByRole('button')).toHaveText(['Habit', 'Expense', 'Income', 'To-do', 'Note', 'Cancel'])
+      await box.getByRole('button', { name: pick, exact: true }).click()
+      await expect(page.getByRole('heading', { name: screen, level: 2, exact: true })).toBeVisible()
+      await expect(box).toHaveCount(0)
+      await expect(page.getByLabel(field, { exact: true }).first()).toBeInViewport()
+      await expect(page.locator('input:focus, textarea:focus, select:focus')).toHaveCount(0) // the phone keyboard stays closed (D84)
+      await expect(page.getByRole('status')).toHaveText('') // approved exception to D42 (D84)
+      await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
+    }
+  })
+
+  test('Cancel and Escape close the list silently and stay on Today', async ({ page }) => {
+    await openToday(page)
+    const box = page.getByRole('dialog', { name: 'Quick Add' })
+    const closers = [() => box.getByRole('button', { name: 'Cancel', exact: true }).click(), () => page.keyboard.press('Escape')]
+    for (const close of closers) {
+      await page.getByRole('button', { name: 'Quick Add', exact: true }).click()
+      await expect(box).toBeVisible()
+      await close()
+      await expect(box).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: 'Today', level: 2, exact: true })).toBeVisible()
+      await expect(page.getByRole('status')).toHaveText('')
+    }
+  })
+
+  test('the button sits in the title row beside the heading, and nothing sticks out at phone and desktop widths', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-30T12:00:00Z')) // a long date line: Wednesday, December 30, 2026
+    await openToday(page)
+    for (const width of [320, 360, 390, 899, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const lines = await page.locator('.subtitle').evaluate((el) => {
+        const r = document.createRange()
+        r.selectNodeContents(el)
+        return r.getClientRects().length
+      })
+      expect(lines, `the date stays on one line at ${width}`).toBe(1)
+      const button = await page.getByRole('button', { name: 'Quick Add', exact: true }).boundingBox()
+      const heading = await page.getByRole('heading', { name: 'Today', level: 2, exact: true }).boundingBox()
+      expect(button.x, `right of the heading at ${width}`).toBeGreaterThan(heading.x)
+      expect(button.y, `level with the title row at ${width}`).toBeLessThan(heading.y + heading.height)
+      expect(button.x + button.width, `inside the screen at ${width}`).toBeLessThanOrEqual(width)
+      expect(button.height, `tap height at ${width}`).toBeGreaterThanOrEqual(44)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+    }
+  })
+})

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ChartsSection } from '../components/ChartsSection.jsx'
 import { DailyHabits } from '../components/DailyHabits.jsx'
 import { MoneySnapshot } from '../components/MoneySnapshot.jsx'
+import { QuickAdd } from '../components/QuickAdd.jsx'
 import { QuickScratchpad } from '../components/QuickScratchpad.jsx'
 import { TodaysFocus } from '../components/TodaysFocus.jsx'
 import { loadDay, loadHabitDashboard, loadMoneyDashboard, loadTodaySummary } from '../controllers/dashboard.js'
@@ -46,7 +47,10 @@ export function DashboardPage({ currency, show, onPage }) {
 
   return (
     <section>
-      <h2>Today</h2>
+      <div className="title-row">
+        <h2>Today</h2>
+        <QuickAdd show={show} onPage={onPage} />
+      </div>
       <p className="subtitle">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       {summary && (
         <div className="cards">

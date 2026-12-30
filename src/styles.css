@@ -239,6 +239,9 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .card ul { margin: 8px 0 0; border: 0; border-radius: 0; background: none; }
 .card li { padding-inline: 0; }
 .subtitle { margin: -8px 0 20px; color: var(--ink-2); }
+.title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.title-row > button { flex: none; }
+.quick-add { display: grid; gap: 8px; }
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0 0 16px; }
 .cards .card { min-width: 0; margin: 0; padding: 16px; }
 .figure { margin: 0; font: 600 1.75rem / 36px var(--font-ui); }
