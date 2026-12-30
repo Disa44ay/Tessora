@@ -1767,6 +1767,9 @@ test.describe('Settings screen', () => {
     await expect(page.locator('.status-line')).toHaveText('Status: Local-first storage active on this browser.')
     await expect(page.getByText('Not exported yet', { exact: true })).toHaveCount(2) // the header pill and the Backup card
     await expect(page.getByRole('listitem')).toContainText('Dec 30, 2026 · Today')
+    const asked = new Promise((resolve) => page.once('dialog', (d) => { resolve(d.message()); d.dismiss() }))
+    await page.getByRole('button', { name: 'Restore Dec 30, 2026' }).click()
+    expect(await asked).toBe('Replace everything with the copy from Dec 30, 2026? Your current data is saved first.')
     await expect(page.locator('.usage-dots .dot')).toHaveCount(14)
     await expect(page.locator('.usage-dots [data-used="true"]')).toHaveCount(0)
     await expect(page.locator('.shield-art')).toBeVisible({ visible: wide(page) })

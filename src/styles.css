@@ -290,6 +290,9 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .baseline-row { display: contents; }
 .baseline-row > span { min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
 .baseline h3, .list-card h3 { font: 600 1rem / 24px var(--font-ui); color: var(--ink); }
+.list-card li:last-child { padding-bottom: 0; }
+.list-card > ul:first-child { margin-top: 0; }
+.list-card > ul:first-child > li:first-child { padding-top: 0; }
 .list-empty { text-align: center; color: var(--ink-2); }
 .money-art { width: 140px; max-width: 100%; color: var(--ink); }
 .ledger-what { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }

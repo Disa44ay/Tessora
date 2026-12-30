@@ -59,8 +59,8 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, la
     getMeta('damaged_recoverable').then((v) => setRecoverable(Boolean(v)))
   }
 
-  async function restore(id) {
-    if (!confirm(`Replace everything with the copy from ${id}? Your current data is saved first.`)) return
+  async function restore(id, day) {
+    if (!confirm(`Replace everything with the copy from ${day}? Your current data is saved first.`)) return
     show((await restoreFromSnapshot(id)).message)
     refresh()
   }
@@ -112,7 +112,7 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, la
                       {day}
                       {id === today && ' · Today'}
                     </span>
-                    <button aria-label={`Restore ${day}`} onClick={() => restore(id)}>Restore</button>
+                    <button aria-label={`Restore ${day}`} onClick={() => restore(id, day)}>Restore</button>
                   </li>
                 )
               })}
