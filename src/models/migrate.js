@@ -1,7 +1,7 @@
 // Export files carry a schema_version. Each entry here turns a file of that version into the next one.
-// Empty on purpose: version 1 is the first format (ARCHITECTURE "Import / merge rule", step 2).
-export const CURRENT_VERSION = 1
-const MIGRATIONS = {}
+// Version 2 added the optional history of a note (D100). A version 1 file does not say what was edited where, so none is made up.
+export const CURRENT_VERSION = 2
+const MIGRATIONS = { 1: (file) => ({ ...file, schema_version: 2 }) }
 
 export function migrate(file) {
   let version = file.schema_version

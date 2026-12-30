@@ -1,5 +1,5 @@
 import { splitReadable } from '../lib/recover.js'
-import { datesText, joinedText, recoveredText } from '../lib/messages.js'
+import { datesText, joinedText, keptBothText, recoveredText } from '../lib/messages.js'
 import { parseBackup, validateFile } from '../lib/validate.js'
 import { migrate } from '../models/migrate.js'
 import { db, USER_TABLES } from '../models/schema.js'
@@ -32,6 +32,6 @@ export async function recoverFile(text, { kept = false } = {}) {
     kept,
   })
   // The result line replaces "Imported: ..." and still says what D67 and D70 did.
-  const note = [joinedText(merged.joined), datesText(merged.datesChanged)].filter(Boolean).map((t) => ` ${t}`).join('')
+  const note = [keptBothText(merged.keptBoth), joinedText(merged.joined), datesText(merged.datesChanged)].filter(Boolean).map((t) => ` ${t}`).join('')
   return { ...merged, message: `${summary}${note}` }
 }

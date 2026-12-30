@@ -1,5 +1,5 @@
 import { copyTitle } from '../lib/date.js'
-import { datesText, joinedText } from '../lib/messages.js'
+import { datesText, joinedText, keptBothText } from '../lib/messages.js'
 import { db, USER_TABLES } from '../models/schema.js'
 import { saveExport } from './export.js'
 import { chooseFolder, reconnectFolder, recoverFromFolder as recoverFolder, syncFolder } from './folder.js'
@@ -21,8 +21,8 @@ const safely = (action) => async (...args) => {
 
 export const startFromFile = safely(async (text) => {
   try {
-    const { added, updated, removed, unchanged, joined, datesChanged } = await importFile(text)
-    const note = [joinedText(joined), datesText(datesChanged)].filter(Boolean).map((t) => ` ${t}`).join('')
+    const { added, updated, removed, unchanged, keptBoth, joined, datesChanged } = await importFile(text)
+    const note = [keptBothText(keptBoth), joinedText(joined), datesText(datesChanged)].filter(Boolean).map((t) => ` ${t}`).join('')
     return { status: 'imported', message: `Imported: ${added} added, ${updated} updated, ${removed} removed, ${unchanged} unchanged.${note}` }
   } catch (e) {
     if (!e.reason) throw e

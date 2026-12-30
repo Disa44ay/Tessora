@@ -46,7 +46,11 @@ const BASE = {
 }
 export const TABLE_FIELDS = {
   tasks: { title: text, due: iso, done: bool },
-  notes: { title: [optional(isString), 'must be text or empty'], body: text },
+  notes: {
+    title: [optional(isString), 'must be text or empty'],
+    body: text,
+    history: [optional((v) => Array.isArray(v) && v.every(isStamp)), `must be a list, each item ${STAMP}`], // D100
+  },
   money: {
     kind,
     amount_minor: [(v) => Number.isSafeInteger(v) && v > 0, 'must be a whole number above zero'],

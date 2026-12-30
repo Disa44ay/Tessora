@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie'
 import { BUSY, BUSY_MESSAGE, underBackupLock as underLock, underBackupLockOrBusy } from '../lib/backup-lock.js'
 import { localDate } from '../lib/date.js'
-import { datesText } from '../lib/messages.js'
+import { datesText, keptBothText } from '../lib/messages.js'
 import { buildProblemsReport, spaceError, validateFile } from '../lib/validate.js'
 import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
 import { db } from '../models/schema.js'
@@ -177,7 +177,7 @@ async function sync(now) {
         ;({ damaged, recoverable, keepOffer } = again) // the file turned damaged meanwhile: kept aside, never copied to the earlier file (D52)
         sawDamage = true
       } else damaged = false // it turned good again: it can become the earlier copy, and only the message differs; a kept damaged file and its offer stay
-      if (again.imported) imported = { ...again.imported, datesChanged: [...(imported?.datesChanged ?? []), ...again.imported.datesChanged] }
+      if (again.imported) imported = { ...again.imported, keptBoth: (imported?.keptBoth ?? 0) + again.imported.keptBoth, datesChanged: [...(imported?.datesChanged ?? []), ...again.imported.datesChanged] }
       await noteDamage()
     }
     // Before the first write of a day, the file as it stands becomes the earlier copy. A damaged one is not kept.
@@ -194,8 +194,8 @@ async function sync(now) {
     await db.transaction('rw', db.meta, async () => {
       if ((await getMeta('backup_pending')) === pending) await setMeta('backup_pending', null)
     })
-    // D70: when the file that was read changed a habit's dates, the message says so after the usual text.
-    const message = [DAMAGED_MESSAGE[damaged] ?? (sawDamage ? KEPT_DAMAGED_MESSAGE : 'Backup saved.'), datesText(imported?.datesChanged)].filter(Boolean).join(' ')
+    // D70: when the file that was read changed a habit's dates, the message says so after the usual text. D100: so does a note kept in both versions.
+    const message = [DAMAGED_MESSAGE[damaged] ?? (sawDamage ? KEPT_DAMAGED_MESSAGE : 'Backup saved.'), keptBothText(imported?.keptBoth), datesText(imported?.datesChanged)].filter(Boolean).join(' ')
     return { ...result(damaged === 'no_copy' || damaged === 'older_kept' ? 'damaged' : 'saved', message), ...(recoverable && { recoverable: true }) }
   } catch (e) {
     if (e.name === 'NotAllowedError') return NEEDS_PERMISSION

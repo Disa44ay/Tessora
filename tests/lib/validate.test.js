@@ -61,7 +61,7 @@ describe('parseBackup (header checks, before migrate)', () => {
   })
 
   it('rejects a newer version with its own message', () => {
-    expect(reasonOf(() => parseBackup(edit({ schema_version: 2 })))).toEqual([
+    expect(reasonOf(() => parseBackup(edit({ schema_version: 3 })))).toEqual([
       'newer_version',
       'This file is from a newer version of Tessora. Update the app first.',
     ])

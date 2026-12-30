@@ -1,6 +1,7 @@
 import { ImportError, parseBackup, spaceError, validateFile } from '../lib/validate.js'
 import { getMeta, markBackupPending, setMeta } from '../models/meta.js'
 import { foldSameNames, newer } from '../lib/fold-names.js'
+import { editedApart, joinHistory, olderVersion } from '../lib/note-history.js'
 import { combineDates } from '../lib/habits.js'
 import { migrate } from '../models/migrate.js'
 import { db, USER_TABLES } from '../models/schema.js'
@@ -21,6 +22,7 @@ async function mergeTable(name, incoming, counts, recover = false) {
   const ids = new Map(local.map((r) => [r.id, r.created_at]))
   const puts = new Map()
   const drops = []
+  const apart = [] // D100: the older version of each note edited on both devices
   const replaced = new Map() // old id -> { to: id that took its place, fromDeleted }, for habits (ticks follow)
   for (const incomingRow of incoming) {
     let row = incomingRow
@@ -45,6 +47,13 @@ async function mergeTable(name, incoming, counts, recover = false) {
     }
     // The device's habit won with widened dates: the file's habit never lands, so its ticks follow the one the device keeps.
     if (name === 'habits' && old && widened && row.id === old.id && incomingRow.id !== old.id) replaced.set(incomingRow.id, { to: old.id, fromDeleted: false })
+    if (name === 'notes' && old?.history && row.history) {
+      const [kept, older] = row.updated_at > old.updated_at ? [row, old] : [old, row]
+      if (editedApart(old, row)) apart.push(olderVersion(older))
+      const history = joinHistory(old, row, kept)
+      if (kept === row) row = { ...row, history }
+      else if (history.length > old.history.length) puts.set(old.id, { ...old, history })
+    }
     if (old && !widened && row.updated_at <= old.updated_at) {
       if (name === 'habits' && old.id !== row.id) replaced.set(row.id, { to: old.id, fromDeleted: row.deleted_at !== null }) // the device keeps its habit, so the file's ticks for the other id follow it
       counts.unchanged++
@@ -61,6 +70,11 @@ async function mergeTable(name, incoming, counts, recover = false) {
     }
     byTime.set(row.created_at, row)
     puts.set(row.id, row)
+  }
+  for (const copy of apart) {
+    if (byTime.has(copy.created_at)) continue // made by an earlier import, or in the file; it stays deleted if the user deleted it
+    puts.set(copy.id, copy)
+    counts.keptBoth++
   }
   await db[name].bulkDelete(drops)
   await db[name].bulkPut([...puts.values()])
@@ -194,7 +208,7 @@ export async function mergeFile(file, { recover = false } = {}) {
     await takeSnapshot()
     const tables = USER_TABLES.map((name) => db[name])
     return await db.transaction('rw', [...tables, db.meta], async () => {
-      const counts = { added: 0, updated: 0, removed: 0, unchanged: 0, ...(recover && { clashed: 0, clashedLive: 0 }) }
+      const counts = { added: 0, updated: 0, removed: 0, unchanged: 0, keptBoth: 0, ...(recover && { clashed: 0, clashedLive: 0 }) }
       const before = await liveHabitDates()
       let replaced = new Map()
       for (const name of USER_TABLES) {

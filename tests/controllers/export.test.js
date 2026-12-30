@@ -29,7 +29,7 @@ describe('exportAll', () => {
   it('has the documented shape when the app is empty', async () => {
     expect(await exportAll(NOW)).toEqual({
       app: 'tessora',
-      schema_version: 1,
+      schema_version: 2,
       exported_at: '2026-12-08T04:05:06.007Z',
       settings: { country: null, currency: null },
       data: { tasks: [], notes: [], money: [], categories: [], habits: [], habit_logs: [] },

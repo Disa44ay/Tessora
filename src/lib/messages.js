@@ -186,6 +186,9 @@ export function recoveredText({ restored, skipped, tablesSkipped = 0, settingsIg
 
 export const joinedText = (n) => (n ? `Joined ${n} ${n === 1 ? 'item' : 'items'} with the same name.` : '')
 
+// D100: shown after an import kept the older version of a note as a note of its own.
+export const keptBothText = (n) => (n ? `Kept both versions of ${n} ${n === 1 ? 'note' : 'notes'} edited on two devices.` : '')
+
 // D70 (user, 2026-12-13): shown after a merge changed the dates of habits that were already here. Nothing when none changed.
 // changed is a list of { name, start_date }, the habit as it is now.
 export function datesText(changed) {

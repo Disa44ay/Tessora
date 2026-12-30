@@ -15,6 +15,9 @@ function refuseBaseFields(fields) {
   }
 }
 
+// D100: a note remembers the edit times it grew from.
+const withHistory = (name, before) => (name === 'notes' ? { history: [...(before.history ?? []), before.updated_at] } : {})
+
 async function liveRow(table, id) {
   const row = await table.get(id)
   if (!row || row.deleted_at !== null) throw new Error('This entry no longer exists.')
@@ -49,7 +52,7 @@ export async function update(name, id, patch) {
   checkFields(name, patch)
   return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
-    const row = { ...before, ...patch, updated_at: new Date().toISOString() }
+    const row = { ...before, ...patch, ...withHistory(name, before), updated_at: new Date().toISOString() }
     checkRow(name, row)
     await table.put(row)
     await markBackupPending()
@@ -62,7 +65,7 @@ export async function softDelete(name, id) {
   return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
     const now = new Date().toISOString()
-    await table.put({ ...before, deleted_at: now, updated_at: now })
+    await table.put({ ...before, ...withHistory(name, before), deleted_at: now, updated_at: now })
     await markBackupPending()
   })
 }

@@ -23,7 +23,7 @@ deleted_at  ISO datetime | null   // soft delete
 | Table | Fields |
 |---|---|
 | tasks | title, due (date and time, required), done |
-| notes | title (optional), body |
+| notes | title (optional), body, history (optional: the earlier `updated_at` times this copy grew from, added by each edit, delete and restore, D100) |
 | money | kind (expense/income), amount_minor (int), currency (ISO 4217 code, e.g. "BDT"), description, category (name), occurred_at |
 | categories | name, kind (expense/income); custom entries only |
 | habits | name, start_date (required; an old `end_date` may be stored but is ignored, D75) |
@@ -66,7 +66,7 @@ Starter list; more countries are added by editing this one file.
 ```json
 {
   "app": "tessora",
-  "schema_version": 1,
+  "schema_version": 2,
   "exported_at": "2026-11-26T10:00:00Z",
   "settings": { "country": "Bangladesh", "currency": "BDT" },
   "data": { "tasks": [], "notes": [], "money": [], "categories": [],
@@ -79,7 +79,7 @@ Starter list; more countries are added by editing this one file.
 2. Run migrations up to current version.
 3. Validate every record with the same rules as saving (required fields, types, text that may not be blank, integer amounts, currency code in the list). Refuse the file when one table has two entries with the same `id` or `created_at`. Refuse a habit log whose habit is in neither the file nor this device (deleted habits count as present); the folder paths leave such logs out instead. List every problem (D53). Apply `settings` only when the device has none yet; otherwise keep the device's settings (rows carry their own currency).
 4. Take a snapshot. It replaces today's in-app snapshot if there is one (D46).
-5. In one transaction, match rows by `created_at` (UTC to the millisecond; an exported copy keeps it along with its `id`). The newest `updated_at` wins, whether the change is an edit or a delete. The older copy is dropped, and a winning delete stays as one soft-deleted row (D39). Equal `updated_at` keeps the row as it is and counts it unchanged (D45). A `created_at` with no match is inserted. When the app is empty, the file is copied in as it is.
+5. In one transaction, match rows by `created_at` (UTC to the millisecond; an exported copy keeps it along with its `id`). The newest `updated_at` wins, whether the change is an edit or a delete. The older copy is dropped, and a winning delete stays as one soft-deleted row (D39). Equal `updated_at` keeps the row as it is and counts it unchanged (D45). A `created_at` with no match is inserted. When both copies of a note are live, differ in text and neither has the other's `updated_at` in its `history`, the older one is kept too, as a note of its own (D100). Its `id` and `created_at` come from the note and that version, so every device makes the same one. When the app is empty, the file is copied in as it is.
 6. Join live habits and custom categories that share a name ignoring capitals and end spaces (D67), then widen each habit's dates to the earliest start and the latest end (D70).
 7. Write the result to the storage folder (F23) where available. The folder file counts as changed by its content, not its modified time (D73), and is read again just before the write.
 
