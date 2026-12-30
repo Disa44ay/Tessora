@@ -163,7 +163,7 @@ Redo to match the mockups (D77), one screen at a time in this order, each with i
 - [x] Habits: status line, title row with month arrows and New Habit button, three stat cards, grid card with starter chips and illustration.
 - [x] Money: Quick Entry card, income and expense cards, category bars, ledger with empty state.
 - [x] To-dos: New To-do card, Pending, Not Done and Done cards with counts.
-- [ ] Notes: count pill, full-width search, New Note, Saved Notes, starter templates.
+- [x] Notes: count pill, full-width search, New Note, Saved Notes, starter templates.
 - [ ] Settings: Region, Backup, Snapshots and Diagnostics cards.
 - [ ] Fixes from the 2026-12-26 hands-on pass: "Delete cancelled.", messages clear on tab or gear tap, edit box focus (done) and Save reachable above the phone keyboard (to check on the phone), Today strip inside its card at 320 to 412 px.
 
