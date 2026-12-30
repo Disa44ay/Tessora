@@ -138,7 +138,7 @@ describe('Money add form', () => {
     type(getByLabelText('Amount (USD)'), '5')
     fireEvent.click(getByRole('button', { name: 'Expense' }))
     await waitFor(() => expect(getByLabelText('Amount (USD)').value).toBe(''))
-    clean()
+    await waitFor(clean) // the hold is released just after the form empties
   })
   it('lets go when the screen is left', async () => {
     const { getByLabelText, unmount } = open()
@@ -210,7 +210,7 @@ describe('Edit box (all four screens share it)', () => {
     await waitFor(() => expect(getByLabelText('Amount (USD)').value).toBe(''))
     fireEvent.click(await findByText('Edit'))
     const box = within(container.querySelector('dialog'))
-    clean()
+    await waitFor(clean) // the hold is released just after the form empties
     type(box.getByLabelText('Description'), 'changed')
     busy()
     fireEvent.click(box.getByText('Cancel'))
