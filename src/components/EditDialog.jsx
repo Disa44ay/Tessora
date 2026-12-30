@@ -63,10 +63,10 @@ export function EditDialog({ title, show, onClose, children }) {
     >
       <div className="dialog-body">
         <h3 id="edit-title">{title}</h3>
-        {children(close)}
         <p className="dialog-message" aria-live="polite">
           {message}
         </p>
+        {children(close)}
       </div>
     </dialog>
   )

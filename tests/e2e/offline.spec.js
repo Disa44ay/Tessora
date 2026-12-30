@@ -1512,3 +1512,96 @@ test.describe('Money screen (D78, answers of 2026-12-30)', () => {
     await check('Today')
   })
 })
+
+// D42: every message is one the user can see. User, 2026-12-30: the message bar stays under the header, and a pop-up shows its message under the title.
+test.describe('messages stay in view (D42)', () => {
+  test.use({ locale: 'en-GB', timezoneId: 'UTC' })
+
+  // What a person sees: the message is the top thing at its own first and last line, not only inside the window.
+  const expectSeen = async (locator, text) => {
+    await expect(locator).toHaveText(text)
+    await expect.poll(() => locator.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return [r.top + 3, r.bottom - 3].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)))
+    }), { message: `"${text}" is on screen` }).toBe(true)
+  }
+  // Puts the button just above the bottom tab bar, as a person who scrolled down to it would.
+  const tapLow = async (button) => {
+    await button.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 90))
+    await button.click()
+  }
+
+  test('a refused entry on every screen shows its message where the user is', async ({ page }) => {
+    await page.setViewportSize({ width: page.viewportSize().width, height: 480 })
+    await page.goto('./')
+    await startAsNewUser(page)
+    const go = (name) => page.getByRole('navigation').getByRole('button', { name }).click()
+    for (const [screen, button, text] of [
+      ['Habits', 'Add Habit', 'Enter a name for the habit.'],
+      ['Money', 'Expense', 'Type an amount.'],
+      ['Money', 'Income', 'Type an amount.'],
+      ['To-dos', 'Add To-Do', 'Enter text for the to-do.'],
+      ['Notes', 'Add Note', 'Enter text for the note.'],
+      ['Today', 'Save to Notes', 'Enter text for the note.'],
+    ]) {
+      await go(screen)
+      await tapLow(page.getByRole('button', { name: button, exact: true }))
+      await expectSeen(page.getByRole('status'), text)
+    }
+  })
+
+  test('deleting the last row of a long ledger shows the message, and the bar covers no field on the way back up', async ({ page }) => {
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+    for (let i = 1; i <= 8; i++) {
+      await page.getByLabel(/^Amount/).fill(String(i))
+      await page.getByRole('button', { name: 'Expense', exact: true }).click()
+      await expect(page.getByRole('listitem')).toHaveCount(i)
+    }
+    page.once('dialog', (d) => d.accept())
+    await tapLow(page.getByRole('button', { name: 'Delete', exact: true }).last())
+    await expectSeen(page.getByRole('status'), 'Entry deleted.')
+    await page.getByRole('button', { name: 'Income', exact: true }).focus()
+    for (const label of ['Expense', 'Date', 'Category', 'Custom', 'Description', 'Amount']) {
+      for (let i = 0; i < 4; i++) { // a date field holds more than one stop
+        await page.keyboard.press('Shift+Tab')
+        const r = await page.evaluate(() => {
+          const el = document.activeElement
+          return { top: el.getBoundingClientRect().top, bar: document.querySelector('[role="status"]').getBoundingClientRect().bottom, date: el.type === 'date' }
+        })
+        expect(r.top, `the field near ${label} is below the bar`).toBeGreaterThanOrEqual(r.bar)
+        if (!r.date) break
+      }
+    }
+  })
+
+  test('in a pop-up the message sits under the title and stays in view while the box is scrolled', async ({ page }) => {
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Money' }).click()
+    await page.getByLabel(/^Amount/).fill('5')
+    await page.getByRole('button', { name: 'Expense', exact: true }).click()
+    await expect(page.getByRole('status')).toHaveText('Expense saved.')
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await page.setViewportSize({ width: 390, height: 330 }) // the room a phone keyboard leaves
+    const box = page.getByRole('dialog')
+    await box.getByLabel(/^Amount/).fill('')
+    const saveButton = box.getByRole('button', { name: 'Save Changes' })
+    await saveButton.scrollIntoViewIfNeeded()
+    await saveButton.click()
+    await expectSeen(box.locator('.dialog-message'), 'Type an amount.')
+    await box.evaluate((el) => { el.scrollTop = 0 })
+    const y = await box.evaluate((el) => ['h3', '.dialog-message', 'form'].map((q) => el.querySelector(q).getBoundingClientRect().top))
+    expect(y, 'title, then message, then form').toEqual([...y].sort((a, b) => a - b))
+  })
+
+  test('the longest message leaves most of a small phone page free', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('status').evaluate((el) => { el.textContent = 'Restored 12 entries. Skipped 3 damaged entries. A whole list could not be read and was skipped. Some settings in the file were ignored. The damaged file was kept as tessora-backup-damaged.json. Joined 2 items with the same name. Start dates changed for 3 habits. You can edit them on the Habits screen.' })
+    expect(await page.getByRole('status').evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(568 * 0.4)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  })
+})

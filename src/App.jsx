@@ -117,21 +117,23 @@ export function App() {
 
   return (
     <MessageContext.Provider value={message}>
-      <header className="top">
-        <h1 className="wordmark">{__APP_NAME__}</h1>
-        {ready && <NavBar page={page} onPage={goTo} />}
-        <div className="top-right">
-          {ready && <span className="status-pill">{exportedPill(lastExportAt)}</span>}
-          {firstRunDone === false && (
-            <span className="status-pill">
-              <span className="pill-long">100% Offline · Private by Design</span>
-              <span className="pill-short">Offline</span>
-            </span>
-          )}
-          {ready && <SettingsButton page={page} onPage={goTo} />}
-        </div>
-      </header>
-      <MessageArea message={message} />
+      <div className="top-bar">
+        <header className="top">
+          <h1 className="wordmark">{__APP_NAME__}</h1>
+          {ready && <NavBar page={page} onPage={goTo} />}
+          <div className="top-right">
+            {ready && <span className="status-pill">{exportedPill(lastExportAt)}</span>}
+            {firstRunDone === false && (
+              <span className="status-pill">
+                <span className="pill-long">100% Offline · Private by Design</span>
+                <span className="pill-short">Offline</span>
+              </span>
+            )}
+            {ready && <SettingsButton page={page} onPage={goTo} />}
+          </div>
+        </header>
+        <MessageArea message={message} />
+      </div>
       {status && !message && (
         <p className="status-line">
           <strong>Status:</strong> {status}

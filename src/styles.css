@@ -75,7 +75,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; font-size: 100%; scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+html { -webkit-text-size-adjust: 100%; font-size: 100%; scroll-padding: calc(env(safe-area-inset-top) + 128px) 0 calc(env(safe-area-inset-bottom) + 96px); }
 body {
   margin: 0;
   font: 400 1rem / 24px var(--font-ui);
@@ -85,10 +85,9 @@ body {
 }
 
 /* Header: wordmark on the left, the five tabs in the middle (desktop), export pill and Settings gear on the right. */
+/* The message bar shares this sticky block, so a message stays in view however far the page is scrolled (D42). */
+.top-bar { position: sticky; top: 0; z-index: 10; }
 .top {
-  position: sticky;
-  top: 0;
-  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -227,13 +226,13 @@ nav svg { width: 24px; height: 24px; flex-shrink: 0; }
 }
 
 /* Edit box: a native modal dialog centred over a dimmed page (user, 2026-12-26). */
-dialog { width: min(92vw, 480px); max-height: 90vh; overflow: auto; padding: 0; border: 1px solid var(--hairline); border-radius: var(--radius-card); background: var(--card); color: var(--ink); }
+dialog { width: min(92vw, 480px); max-height: 90vh; overflow: auto; scroll-padding-top: 48px; padding: 0; border: 1px solid var(--hairline); border-radius: var(--radius-card); background: var(--card); color: var(--ink); }
 dialog:focus-visible { outline: none; }
 dialog .dialog-body { padding: 20px; }
 dialog::backdrop { background: rgba(20, 22, 25, 0.45); }
 dialog h3 { margin: 0 0 12px; font: 500 1.375rem / 28px var(--font-display); }
 dialog form { margin: 0; padding: 0; border: 0; }
-.dialog-message { margin: 12px 0 0; font-size: 0.9375rem; line-height: 22px; }
+.dialog-message { position: sticky; top: 0; z-index: 2; margin: 0 0 12px; padding: 4px 0; background: var(--card); font-size: 0.9375rem; line-height: 22px; }
 .dialog-message:empty { display: none; }
 
 /* Cards on Today and elsewhere: white, hairline edge, soft corners. */
