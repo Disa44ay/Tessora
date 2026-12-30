@@ -28,6 +28,7 @@ import { SettingsPage } from './pages/SettingsPage.jsx'
 import { loadSettings } from './controllers/settings.js'
 import { loadTasks } from './controllers/tasks.js'
 import { datesText, joinedText, reminderMessage } from './lib/messages.js'
+import { unsaved } from './lib/unsaved.js'
 
 const store = { get: getMeta, set: setMeta }
 
@@ -77,6 +78,13 @@ export function App() {
     return startAutoBackup({ onResult: onFolderResult })
   }, [])
 
+  // The browser's own question before a reload or a closed tab loses typed text.
+  useEffect(() => {
+    const ask = (e) => !unsaved.canReload() && e.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [])
+
   // Every result of a folder action: remember whether permission is still missing, and show the message.
   const onFolderResult = (r) => {
     if (r.status !== 'busy') setNeedsReconnect(r.status === 'needs_permission') // a busy answer says nothing about the permission (D57)
@@ -103,7 +111,9 @@ export function App() {
       })
 
   // D77: a message clears only when the user taps a tab or the gear.
+  // D98: an add form with typed text asks first. Today's drafts are dropped without asking (D80).
   const goTo = (next) => {
+    if (next !== page && page !== 'dashboard' && !unsaved.canReload() && !confirm('Discard changes?')) return
     setMessage('')
     setPage(next)
   }

@@ -1912,3 +1912,37 @@ test.describe('Settings screen', () => {
     }
   })
 })
+
+// D98: typed text on an add form is not lost by a tap on another tab or by a reload. Drafts on Today are dropped when it is left (D80).
+test('leaving a screen with an unsaved draft asks first, and a saved or empty form does not', async ({ page }) => {
+  await page.goto('./')
+  await startAsNewUser(page)
+  const tab = (name) => page.getByRole('navigation').getByRole('button', { name }).click()
+  const heading = (name) => page.getByRole('heading', { name, level: 2, exact: true })
+  const asked = []
+  let answer = 'dismiss'
+  page.on('dialog', (d) => { asked.push(d.type() === 'beforeunload' ? 'reload' : d.message()); d[answer]() })
+  await tab('Notes')
+  await page.getByLabel('Body (required)').fill('long thought')
+  await tab('Money')
+  await expect.poll(() => asked).toEqual(['Discard changes?'])
+  await expect(page.getByLabel('Body (required)')).toHaveValue('long thought')
+  answer = 'accept'
+  await page.reload()
+  expect(asked).toEqual(['Discard changes?', 'reload'])
+  await tab('Notes')
+  await page.getByLabel('Body (required)').fill('long thought')
+  await tab('Money')
+  await expect(heading('Money')).toBeVisible()
+  expect(asked).toHaveLength(3)
+  await tab('Notes')
+  await expect(page.getByLabel('Body (required)')).toHaveValue('')
+  await page.getByLabel('Body (required)').fill('kept')
+  await page.getByRole('button', { name: 'Save Note' }).click()
+  await expect(page.getByRole('status')).toHaveText('Note saved.')
+  await tab('Today')
+  await page.getByLabel('Quick Scratchpad').fill('dropped')
+  await tab('Money')
+  await expect(heading('Money')).toBeVisible()
+  expect(asked).toHaveLength(3)
+})
