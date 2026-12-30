@@ -1835,7 +1835,8 @@ test.describe('Settings screen', () => {
 
   test('the four cards say what they hold, and the dots match the usage line', async ({ page }) => {
     await open(page)
-    for (const name of ['Region & Currency', /^Backup & /, /Daily Snapshots$/, 'Device Diagnostics']) {
+    const backup = page.viewportSize().width >= 900 ? 'Backup & Restore' : 'Backup & Export' // D96: the app does not sync devices
+    for (const name of ['Region & Currency', backup, /Daily Snapshots$/, 'Device Diagnostics']) {
       await expect(page.getByRole('heading', { name, level: 3 })).toBeVisible()
     }
     await expect(page.locator('.status-line')).toHaveText('Status: Local-first storage active on this browser.')

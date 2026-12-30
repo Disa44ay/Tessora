@@ -74,7 +74,7 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, la
           <CountryPicker current={country} onSaved={onSaved} show={show} inSettings />
           <div className="card list-card">
             <h3>
-              Backup &amp; <span className="only-wide">Device Sync</span>
+              Backup &amp; <span className="only-wide">Restore</span>
               <span className="only-narrow">Export</span>
             </h3>
             <p className="meta">{lastExportAt ? `Last exported: ${fullDate(new Date(lastExportAt))}` : 'Not exported yet'}</p>
