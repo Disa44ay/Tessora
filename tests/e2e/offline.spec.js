@@ -55,6 +55,7 @@ test('the Inter and Newsreader fonts load from the app with the network off', as
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Tessora' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New Habit' })).toBeVisible() // the tabs and buttons come after the heading, and a font loads only once text uses it
   const loaded = await page.evaluate(async () => {
     await document.fonts.ready
     return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replaceAll('"', '')} ${f.weight}`).sort()
