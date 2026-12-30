@@ -254,3 +254,11 @@ describe('loadMonth, the figures on the Habits screen', () => {
     expect(await figures(2027, 1)).toEqual({ countable: 0, ticked: 0, percent: null })
   })
 })
+
+describe('a start year typed with too few digits', () => {
+  it('is refused when adding and editing', async () => {
+    const { habit } = await addHabit({ name: 'Read', start_date: '2026-12-30' })
+    expect(await addHabit({ name: 'Walk', start_date: '0026-12-30' })).toEqual({ status: 'rejected', reason: 'bad_start_date' })
+    expect(await editHabit(habit.id, { start_date: '0026-12-30' })).toEqual({ status: 'rejected', reason: 'bad_start_date' })
+  })
+})

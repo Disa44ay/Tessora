@@ -1,8 +1,7 @@
 import { BUILT_IN, DEFAULT_CATEGORY, categoriesFor, categoryProblem } from '../lib/categories.js'
-import { localDate } from '../lib/date.js'
+import { isFullDay, localDate } from '../lib/date.js'
 import { parseAmount } from '../lib/money.js'
 import { categoryTotals } from '../lib/money-stats.js'
-import { isDay } from '../lib/validate.js'
 import { getMeta } from '../models/meta.js'
 import { add, list, softDelete, update } from '../models/repo.js'
 
@@ -34,7 +33,7 @@ export async function addEntry({ kind, amount, description = '', category = DEFA
   const parsed = amountOf(amount, currency)
   if (parsed.status) return parsed
   if (!categoriesFor(kind, await list('categories')).includes(category)) return rejected('unknown_category')
-  if (!isDay(day)) return rejected('bad_date')
+  if (!isFullDay(day)) return rejected('bad_date')
   const entry = await add('money', { kind, amount_minor: parsed.minor, currency, description, category, occurred_at: noon(day) })
   return { status: 'saved', entry, notes: parsed.notes }
 }
@@ -56,7 +55,7 @@ export async function editEntry(id, { amount, description, category, day }) {
     patch.category = category
   }
   if (day !== undefined) {
-    if (!isDay(day)) return rejected('bad_date')
+    if (!isFullDay(day)) return rejected('bad_date')
     patch.occurred_at = noon(day)
   }
   if (description !== undefined) patch.description = description

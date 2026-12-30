@@ -10,6 +10,7 @@ describe('habitMessage', () => {
     [{ status: 'rejected', reason: 'blank_name' }, 'add', 'Enter a name for the habit.'],
     [{ status: 'rejected', reason: 'name_taken' }, 'add', 'You already have a habit with that name.'],
     [{ status: 'rejected', reason: 'no_start_date' }, 'add', 'Choose a start date for the habit.'],
+    [{ status: 'rejected', reason: 'bad_start_date' }, 'add', 'Choose a valid date.'],
     [{ status: 'rejected', reason: 'no_habit' }, 'edit', 'That habit no longer exists.'],
   ]
   it.each(cases)('%j (%s) says %j', (result, verb, text) => {

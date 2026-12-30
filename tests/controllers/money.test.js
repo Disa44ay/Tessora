@@ -173,3 +173,14 @@ describe('loadMoney', () => {
     expect(out.custom.map((c) => c.name)).toEqual(['pets'])
   })
 })
+
+describe('a year typed with too few digits', () => {
+  it('is refused when adding and editing, and never stored as 19xx', async () => {
+    const saved = await addEntry({ kind: 'expense', amount: '5', day: '2026-12-30' })
+    for (const day of ['0026-12-30', '0202-12-30']) {
+      expect(await addEntry({ kind: 'expense', amount: '5', day })).toEqual({ status: 'rejected', reason: 'bad_date' })
+      expect(await editEntry(saved.entry.id, { day })).toEqual({ status: 'rejected', reason: 'bad_date' })
+    }
+    expect(await db.money.count()).toBe(1)
+  })
+})

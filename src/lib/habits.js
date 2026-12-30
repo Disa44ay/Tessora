@@ -1,3 +1,4 @@
+import { isFullDay } from './date.js'
 import { nameKey } from './names.js'
 
 // Pure habit rules (ROADMAP Task 4, PRD F9). Days are "YYYY-MM-DD" strings, so plain string comparison orders them.
@@ -28,7 +29,8 @@ export function combineDates(a, b) {
 
 // User, 2026-12-26: a habit needs a start date and has no end date.
 export function datesProblem(start) {
-  return start ? null : 'no_start_date'
+  if (!start) return 'no_start_date'
+  return isFullDay(start) ? null : 'bad_start_date'
 }
 
 // D67: "Gym", "gym" and " GYM " are the same name; "Gym2" is not. A deleted habit does not block its name.
