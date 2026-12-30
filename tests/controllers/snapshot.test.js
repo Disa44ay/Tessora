@@ -59,7 +59,10 @@ describe('restoreSnapshot', () => {
     await add('notes', { body: 'added later' })
     await add('habits', { name: 'gym', start_date: '2026-01-01', end_date: '2027-12-31' })
     await restoreSnapshot('2026-12-07', day(8))
-    expect(await list('notes')).toEqual([note])
+    const [back] = await list('notes')
+    expect(back).toMatchObject({ id: note.id, created_at: note.created_at, body: 'before' })
+    expect(back.updated_at > note.updated_at).toBe(true) // D99: a restore counts as the newest change
+    expect(await list('notes')).toHaveLength(1)
     expect(await db.habits.count()).toBe(0)
   })
 

@@ -2,9 +2,12 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { startFromFile } from '../../src/controllers/actions.js'
+import { localDate } from '../../src/lib/date.js'
 import { exportAll } from '../../src/controllers/export.js'
 import { importFile } from '../../src/controllers/import.js'
 import { addNote, deleteNote, editNote } from '../../src/controllers/notes.js'
+import { listSnapshots, restoreSnapshot, takeSnapshot } from '../../src/controllers/snapshot.js'
+import { add, list, update } from '../../src/models/repo.js'
 import { db, USER_TABLES } from '../../src/models/schema.js'
 
 // One database plays both devices: `on` puts a device's data in, runs the step and keeps what comes out.
@@ -108,6 +111,70 @@ describe('the same note edited on both devices keeps both versions (D100)', () =
     for (const n of old.data.notes) delete n.history
     await on(phone, () => importFile(JSON.stringify(old)))
     expect(bodies(phone)).toEqual(['pc text'])
+  })
+})
+
+describe('a restore counts as the newest change (D99)', () => {
+  const copyThen = async (step) => {
+    await takeSnapshot(new Date(2026, 11, 8))
+    await tick()
+    await step()
+  }
+  it('a deleted note that was restored survives an import from a device that has the delete', async () => {
+    await on(phone, () => copyThen(() => deleteNote(id)))
+    await on(pc, () => importFile(phone.file))
+    await on(phone, () => restoreSnapshot('2026-12-08'))
+    await on(phone, () => importFile(pc.file))
+    expect(bodies(phone)).toEqual(['first'])
+    await on(pc, () => importFile(phone.file))
+    expect(bodies(pc)).toEqual(['first'])
+  })
+  it('an edit undone by a restore stays undone, for every kind of entry', async () => {
+    let task
+    await on(phone, async () => {
+      task = await add('tasks', { title: 'Rent', due: '2027-01-05T04:00:00.000Z', done: false })
+      await copyThen(async () => {
+        await update('tasks', task.id, { title: 'Wrong' })
+        await editNote(id, { body: 'wrong' })
+      })
+    })
+    await on(pc, () => importFile(phone.file))
+    await on(phone, () => restoreSnapshot('2026-12-08'))
+    const out = await on(phone, () => importFile(pc.file))
+    expect(out.keptBoth).toBe(0)
+    expect(bodies(phone)).toEqual(['first'])
+    expect(phone.data.tasks.map((t) => t.title)).toEqual(['Rent'])
+  })
+  it('a note missing from the current data also counts as new, so a delete elsewhere does not win', async () => {
+    await on(phone, () => copyThen(() => db.notes.clear()))
+    await on(pc, () => deleteNote(id))
+    await on(phone, () => restoreSnapshot('2026-12-08'))
+    await on(phone, () => importFile(pc.file))
+    expect(bodies(phone)).toEqual(['first'])
+  })
+  it('leaves an entry the restore did not change as it was, so a newer edit elsewhere still arrives', async () => {
+    const before = phone.data.notes
+    await on(phone, () => copyThen(() => addNote({ body: 'later' })))
+    await on(phone, () => restoreSnapshot('2026-12-08'))
+    expect(phone.data.notes).toEqual(before)
+    await edit(pc, 'pc text')
+    await on(phone, () => importFile(pc.file))
+    expect(bodies(phone)).toEqual(['pc text'])
+  })
+})
+
+describe('copies dated after today (D99)', () => {
+  it('do not push out the copy a restore takes, now or after an import', async () => {
+    const now = new Date()
+    const ahead = (d) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 12)
+    for (let d = 1; d <= 7; d++) await takeSnapshot(ahead(d))
+    await takeSnapshot(now)
+    await add('notes', { body: 'current' })
+    await restoreSnapshot(localDate(ahead(1)), now)
+    await importFile(phone.file)
+    const [copy] = (await listSnapshots()).filter((s) => s.id.length > 10)
+    await restoreSnapshot(copy.id)
+    expect((await list('notes')).map((n) => n.body)).toContain('current')
   })
 })
 

@@ -18,7 +18,7 @@ function groups(rows, keyOf) {
 }
 
 // A row changed by a join is stamped later than the edit time it already had, so a device clock that is behind cannot undo the join (as `bumped` in import.js).
-const stamp = (row, now) => (now > row.updated_at ? now : new Date(Date.parse(row.updated_at) + 1).toISOString())
+export const stamp = (row, now) => (now > row.updated_at ? now : new Date(Date.parse(row.updated_at) + 1).toISOString())
 const removed = (row, now) => {
   const at = stamp(row, now)
   return { ...row, updated_at: at, deleted_at: at }

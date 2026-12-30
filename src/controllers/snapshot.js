@@ -1,5 +1,7 @@
 import { BUSY, BUSY_MESSAGE, underBackupLockOrBusy } from '../lib/backup-lock.js'
 import { localDate } from '../lib/date.js'
+import { stamp } from '../lib/fold-names.js'
+import { joinHistory } from '../lib/note-history.js'
 import { spaceError } from '../lib/validate.js'
 import { markBackupPending, setMeta } from '../models/meta.js'
 import { migrate } from '../models/migrate.js'
@@ -15,9 +17,18 @@ export async function takeSnapshot(now = new Date(), id = localDate(now)) {
   await db.transaction('rw', db.snapshots, async () => {
     await db.snapshots.put({ id, taken_at: now.toISOString(), data })
     const ids = await db.snapshots.orderBy('id').primaryKeys()
-    const kept = [...new Set(ids.map((i) => i.slice(0, 10)))].slice(-KEEP_DAYS)
+    // D99: only days up to today count, so copies made while the device clock was ahead cannot push out a real one.
+    const kept = [...new Set(ids.map((i) => i.slice(0, 10)))].filter((day) => day <= localDate(now)).slice(-KEEP_DAYS)
     await db.snapshots.bulkDelete(ids.filter((i) => i < kept[0]))
   })
+}
+
+// D99: an entry the restore brings back or changes counts as edited now, so an older edit or delete on another device cannot undo it.
+function restored(name, row, mine, now) {
+  if (mine?.updated_at === row.updated_at) return mine
+  const newest = mine && mine.updated_at > row.updated_at ? mine : row
+  const out = { ...row, updated_at: stamp(newest, now.toISOString()) }
+  return name === 'notes' ? { ...out, history: joinHistory(row, mine ?? row, out) } : out
 }
 
 // Called at app start: only the first open of a local day takes one.
@@ -43,8 +54,9 @@ export async function restoreSnapshot(id, now = new Date()) {
       const tables = USER_TABLES.map((name) => db[name])
       await db.transaction('rw', [...tables, db.meta], async () => {
         for (const name of USER_TABLES) {
+          const mine = new Map((await db[name].toArray()).map((r) => [r.created_at, r]))
           await db[name].clear()
-          await db[name].bulkAdd(file.data[name])
+          await db[name].bulkAdd(file.data[name].map((row) => restored(name, row, mine.get(row.created_at), now)))
         }
         await markBackupPending()
         for (const key of ['country', 'currency']) {

@@ -153,7 +153,7 @@ describe('restoreFromSnapshot', () => {
     const id = `2026-12-08 ${now.toISOString()}`
     await takeSnapshot(now, id)
     const { message } = await restoreFromSnapshot(id)
-    expect(message.replace(/\u202f/g, ' ')).toBe('Restored the copy from Dec 8, 2026, 2:05 PM.')
+    expect(message.replace(/\u202f/g, ' ')).toBe('Restored the copy from Dec 8, 2026, 2:05:00 PM.')
   })
   it('says another tab is saving instead of waiting (answer 1, 2026-12-24)', async () => {
     await takeSnapshot(new Date(2026, 11, 8, 9))

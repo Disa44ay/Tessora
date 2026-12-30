@@ -1969,6 +1969,6 @@ test('coming back to the open app on a new day takes that day\'s copy, and a res
   page.on('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Restore Dec 29, 2026' }).click()
   await expect(page.getByRole('status')).toHaveText('Restored the copy from Dec 29, 2026.')
-  await expect(rows.first()).toContainText(/Dec 31, 2026, 2:05\sPM · Before restore/)
+  await expect(rows.first()).toContainText(/Dec 31, 2026, 2:05:00\sPM · Before restore/)
   await expect(rows).toHaveCount(4)
 })
