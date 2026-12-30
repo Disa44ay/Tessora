@@ -53,6 +53,10 @@ export function EditDialog({ title, show, onClose, children }) {
       tabIndex={-1}
       aria-labelledby="edit-title"
       onInput={() => setChanged(true)}
+      onMouseDown={(e) => {
+        // A button that takes the focus makes Chrome on Android scroll the box back to the typed field, so the tap misses the button.
+        if (e.target.closest('button')) e.preventDefault()
+      }}
       onCancel={(e) => {
         e.preventDefault() // Escape: ask first when something was typed
         close()

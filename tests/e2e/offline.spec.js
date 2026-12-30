@@ -722,6 +722,34 @@ test('the edit box fits the visible area when a keyboard shrinks it, and Save Ch
   await expect.poll(async () => (await box.boundingBox()).height, 'box returns to its normal height').toBeCloseTo(normalHeight, 0)
 })
 
+// D79, D95: Chrome on Android ends the keyboard's unfinished word when a button takes the focus, and scrolls the box back to the text field.
+// Save then moved from under the finger and the tap did nothing. The test does that scroll itself, because headless Chromium has no phone keyboard.
+test('after typing and scrolling the edit box, one tap on Save Changes saves', async ({ page }) => {
+  await stubKeyboard(page)
+  await page.setViewportSize({ width: 360, height: 707 })
+  await page.goto('./')
+  await startAsNewUser(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
+  await page.getByLabel('Task', { exact: true }).fill('Pay the bill')
+  await page.getByLabel('Due Date').fill('2027-01-05')
+  await page.getByLabel('Due Time').fill('10:00')
+  await page.getByRole('button', { name: 'Add To-Do' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const box = page.getByRole('dialog')
+  await expect(box).toBeVisible()
+  await page.evaluate(() => window.__keyboard(340, 0))
+  await expect.poll(async () => (await box.boundingBox()).height).toBeLessThanOrEqual(340)
+  await box.getByLabel('Task', { exact: true }).fill('Pay the bill now')
+  await box.evaluate((el) => {
+    el.querySelector('input').addEventListener('blur', () => { el.scrollTop = 0 })
+    el.scrollTop = el.scrollHeight
+  })
+  const save = await box.getByRole('button', { name: 'Save Changes' }).boundingBox()
+  await page.mouse.click(save.x + save.width / 2, save.y + save.height / 2)
+  await expect(page.getByRole('status')).toHaveText('To-do updated.')
+  await expect(box).toHaveCount(0)
+})
+
 // D79, D95: the to-do edit box is taller than the space above a phone keyboard, so Save Changes stays at the bottom of the box without scrolling.
 test('Save Changes stays in view in the to-do edit box while a keyboard is open, and hides no focused field', async ({ page }) => {
   await stubKeyboard(page)
