@@ -2,10 +2,10 @@
 // Drawn for this app; colours come from the tokens so dark mode follows (D77).
 export function WelcomeArt() {
   return (
-    <svg className="welcome-art" viewBox="0 0 280 200" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="welcome-art" viewBox="0 0 280 200" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="6" y="104" width="34" height="34" rx="6" fill="var(--backing)" stroke="none" />
       <rect x="228" y="84" width="34" height="34" rx="6" fill="var(--backing)" stroke="none" />
-      <path d="M96 90 V60 M96 150 V170 M70 120 H40 M122 120 H152" stroke="var(--slot-border)" strokeDasharray="3 5" />
+      <path d="M96 90 V60 M96 150 V170 M70 120 H40 M122 120 H152" stroke="var(--slot-border)" stroke-dasharray="3 5" />
       <rect x="28" y="24" width="82" height="76" rx="8" fill="var(--card)" />
       <path d="M28 44 H110 M50 18 V30 M88 18 V30" />
       <g fill="currentColor" stroke="none">

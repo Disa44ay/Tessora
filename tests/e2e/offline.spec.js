@@ -912,6 +912,8 @@ test('Today: Daily Habits and Money Snapshot sit side by side from 1100 px and s
 // User, 2026-12-27 (D77, mockup 01): Welcome is a Start Fresh card (country and Get Started) beside a Restore Data card.
 test('welcome: Start Fresh asks for the country and Get Started needs one, with the offline pill and no overflow', async ({ page }) => {
   await page.goto('./')
+  await expect(page.locator('.welcome-art')).toHaveCSS('stroke-width', '2px') // D77: the mockup's line weight; Preact ignores the camelCase spelling
+  await expect(page.locator('.welcome-art > path').first()).toHaveCSS('stroke-dasharray', '3px, 5px')
   await expect(page.getByRole('heading', { name: 'Start Fresh' })).toBeVisible()
   const wide = page.viewportSize().width >= 900 // mockup 01: the phone view has the picture and the cards, no tagline lines
   for (const line of ['A quiet, local-first companion for your habits, money, to-dos, and notes.', 'No accounts. No cloud. No tracking. Everything stays privately on your device.']) {
