@@ -160,7 +160,7 @@ Built: the Porcelain & Sapphire look from `docs/design-reference` (D76), with th
 Redo to match the mockups (D77), one screen at a time in this order, each with its own approved wording and a commit approved by the user:
 - [x] Welcome: two-column layout, tagline, illustration, Start Fresh and Restore Data cards, offline pill.
 - [x] Today: page title with date line, Quick Add, cards with bars, Daily Habits card, Today's Focus, Quick Scratchpad.
-- [ ] Habits: status line, title row with month arrows and New Habit button, three stat cards, grid card with starter chips and illustration.
+- [x] Habits: status line, title row with month arrows and New Habit button, three stat cards, grid card with starter chips and illustration.
 - [ ] Money: Quick Entry card, income and expense cards, category bars, ledger with empty state.
 - [ ] To-dos: New To-do card, Pending, Not Done and Done cards with counts.
 - [ ] Notes: count pill, full-width search, New Note, Saved Notes, starter templates.

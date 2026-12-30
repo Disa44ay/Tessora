@@ -5,7 +5,7 @@ A free, open-source, offline-first tracker for habits, money, to-dos and notes, 
 Live at https://disa44ay.github.io/Tessora/. It is hosted on GitHub Pages, and every push to `main` that passes the checks is deployed there.
 
 ## Status
-The five sections and the Today screen work. Task 10, the new look, is in progress: Welcome and Today are redone, and Habits, Money, To-dos, Notes and Settings still have the older look.
+The five sections and the Today screen work. Task 10, the new look, is in progress: Welcome, Today and Habits are redone, and Money, To-dos, Notes and Settings still have the older look.
 
 - [x] Idea, research, PRD, risk review
 - [x] Installable offline app shell (Task 1)
@@ -25,7 +25,7 @@ The five sections and the Today screen work. Task 10, the new look, is in progre
 - **Money:** type an amount and a description, pick a category and a date, then tap Income or Expense. Built-in categories come with the app and you can add your own. The month list and totals are per currency, and different currencies are never added together.
 - **To-dos:** text, date and time, all required. Pending to-dos come first by earliest due time, then "not done" ones, then done ones. A to-do that is still unticked 24 hours after its time shows "not done". When the app opens, it tells you how many pending to-dos are due.
 - **Notes:** an optional title and a body. Search finds text in either, ignores capital letters, and matches part of a word.
-- **Today:** four count cards, a Daily Habits card for ticking the last 7 days, a Money Snapshot, Today's Focus with three slots for to-dos due today, and a Quick Scratchpad that saves a note. Below them, habit percentages per habit, overall and as a daily average, plus every past week, month and year. For money it shows one month: income and expense, weekly totals, days with entries and spending by category. Charts sit above the lists, with Daily, Weekly, Monthly and Yearly views. A tap on a bar or slice shows its numbers, and in the Daily view it lists that day's entries. Weeks run Monday to Sunday.
+- **Today:** four count cards, a Daily Habits card for ticking the last 7 days, a Money Snapshot, Today's Focus with three slots for to-dos due today, and a Quick Scratchpad that saves a note, plus a Quick Add button that opens the Habits, Money, To-dos or Notes screen. Below them, habit percentages per habit, overall and as a daily average, plus every past week, month and year. For money it shows one month: income and expense, weekly totals, days with entries and spending by category. Charts sit above the lists, with Daily, Weekly, Monthly and Yearly views. A tap on a bar or slice shows its numbers, and in the Daily view it lists that day's entries. Weeks run Monday to Sunday.
 - **Country and currency:** the first run asks where you are from and sets your currency. Amounts show as the currency code, then the number, with digits grouped by currency: `USD 2,200`, `BDT 1,00,000`.
 - **Backups:** export and import, a daily snapshot inside the app (the last 7 are kept), and a reminder when you have not exported for more than 7 days.
 - **Settings:** holds the country, all the backup buttons (export, import, choose a backup folder, restore one of the last 7 in-app copies, and restore the readable entries of a damaged backup), a line saying whether the browser keeps your data, and a line counting the days you used the app out of the last 14.
