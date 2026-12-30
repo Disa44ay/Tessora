@@ -119,6 +119,7 @@ test('habits: add, tick today offline, it survives a reload, then delete asks fi
   // click(), not check(): the box follows the saved state a moment after the tap, and check() reads it at once. The status message that follows is the wait.
   await page.getByLabel(`Gym ${today}`).click()
   await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
+  await expect(page.getByLabel(`Gym ${today}`)).toBeChecked()
   await page.reload()
   await expect(page.getByLabel(`Gym ${today}`)).toBeChecked()
 
@@ -195,6 +196,7 @@ test('to-dos: each missing field gets its own message, a due to-do is reminded o
   await nav()
   await page.getByLabel('Done: Pay rent').click()
   await expect(page.getByRole('status')).toHaveText('To-do ticked.')
+  await expect(page.getByLabel('Done: Pay rent')).toBeChecked()
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('') // ticked, so no reminder
   await nav()
@@ -273,6 +275,7 @@ test('dashboard: empty lists say so, then percentages, month totals, categories 
   await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
   await page.getByLabel(`Gym ${today}`).click()
   await expect(page.getByRole('status')).toHaveText(`Ticked ${today}.`)
+  await expect(page.getByLabel(`Gym ${today}`)).toBeChecked()
 
   await nav('Money')
   await page.getByLabel('Amount (BDT)').fill('100.50')
@@ -774,9 +777,11 @@ test('Today Daily Habits: a starter chip adds the habit, today can be ticked and
   await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('0 / 1')
   await card.getByRole('checkbox').click()
   await expect(page.getByRole('status')).toHaveText(/^Ticked \d{4}-\d{2}-\d{2}\.$/)
+  await expect(card.getByRole('checkbox')).toBeChecked()
   await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('1 / 1')
   await card.getByRole('checkbox').click()
   await expect(page.getByRole('status')).toHaveText(/^Unticked \d{4}-\d{2}-\d{2}\.$/)
+  await expect(card.getByRole('checkbox')).not.toBeChecked()
   await expect(page.locator('.cards .card').first().locator('.figure')).toHaveText('0 / 1')
 })
 
