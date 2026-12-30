@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
 import { HabitsArt } from '../components/HabitsArt.jsx'
 import { StarterChips } from '../components/StarterChips.jsx'
@@ -75,12 +75,20 @@ export function HabitsPage({ show, onStatus = () => {} }) {
     return () => onStatus('')
   }, [status])
 
-  // The grid holds the whole month, so when the current month opens it starts at today. Only the grid moves, and a tick does not move it.
-  useEffect(() => {
-    const cell = grid.current?.querySelector('[data-today]')
-    if (!cell) return
-    const pinned = grid.current.querySelector('th').offsetWidth
-    grid.current.scrollLeft = cell.offsetLeft - pinned - (grid.current.clientWidth - pinned - cell.offsetWidth) / 2
+  // User, 2026-12-30: when the current month opens, today is the first day beside the habit names, the earlier days are off to the left (scroll left for them)
+  // and the days after today follow on the right. Near month end the page is too short to scroll that far, so a blank spacer after the table adds just enough room.
+  // Set before painting, only when the month changes, so a tick never moves it. Other months get no spacer.
+  useLayoutEffect(() => {
+    const box = grid.current
+    const cell = box?.querySelector('[data-today]')
+    const spacer = box?.querySelector('.grid-end')
+    if (!cell || !spacer) {
+      if (spacer) spacer.style.width = '0'
+      return
+    }
+    const target = cell.offsetLeft - box.querySelector('thead th').offsetWidth
+    spacer.style.width = `calc(100% + ${target}px)`
+    box.scrollLeft = target
   }, [title])
 
   // D79: the form stays on the page; New Habit brings it into view with the cursor in it.
@@ -215,6 +223,7 @@ export function HabitsPage({ show, onStatus = () => {} }) {
                     ))}
                   </tbody>
                 </table>
+                <div className="grid-end" aria-hidden="true" />
               </div>
               {data.habits.length === 0 && <p>{NO_HABITS_THIS_MONTH}</p>}
             </div>

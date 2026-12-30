@@ -173,6 +173,7 @@ li pre, li span { white-space: pre-wrap; }
 section > p:has(> button) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 /* Habit grid: scrolls sideways, habit name pinned on the left, 44 px tap cells. */
+.grid-end { height: 1px; } /* blank room after the Habits table, so today can scroll up beside the names near month end */
 .grid { overflow-x: auto; margin: 0 0 24px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); scroll-padding-left: 120px; }
 table { border-collapse: separate; border-spacing: 0; font-size: 0.9375rem; }
 th, td { padding: 0; text-align: center; font-weight: 400; }

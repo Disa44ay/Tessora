@@ -1301,3 +1301,65 @@ test.describe('Habits screen (D78, D79, answers of 2026-12-30)', () => {
     }
   })
 })
+
+// User, 2026-12-30: the Habits grid opens with today as the first day beside the habit names, earlier days are off to the left (scroll left for them),
+// and the days after today follow on the right. Near month end the grid gets blank space after the last day so today can still reach the names.
+test.describe('Habits grid opens with today beside the habit names', () => {
+  test.use({ locale: 'en-GB', timezoneId: 'UTC' })
+
+  const position = (page, todayDay, otherDay) => page.evaluate(([t, o]) => {
+    const grid = document.querySelector('.habit-days .grid')
+    const heads = [...document.querySelectorAll('.habit-days thead th')]
+    const cell = (d) => heads.find((th) => th.textContent.startsWith(d))?.getBoundingClientRect()
+    return { gridRight: grid.getBoundingClientRect().right, namesRight: heads[0].getBoundingClientRect().right, today: cell(t), other: cell(o), scrollLeft: grid.scrollLeft }
+  }, [todayDay, otherDay])
+
+  test('today sits next to the names, earlier days are on the left, and a tick does not move the grid', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-15T12:00:00Z'))
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByLabel('Habit', { exact: true }).fill('Gym')
+    await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
+    await expect(page.getByRole('status')).toHaveText('Habit saved.')
+    await page.getByRole('row', { name: /Gym/ }).getByRole('button', { name: 'Edit' }).click()
+    await page.getByRole('dialog').getByLabel('Start').fill('2026-12-01') // so the days before today have boxes
+    await page.getByRole('dialog').getByRole('button', { name: 'Save Changes' }).click()
+    await expect(page.getByRole('status')).toHaveText('Habit updated.')
+    await page.reload()
+    await page.getByRole('navigation').getByRole('button', { name: 'Habits' }).click()
+    const grid = page.locator('.habit-days .grid')
+    await expect(grid.locator('th[data-today]')).toBeVisible()
+    const a = await position(page, '15', '14')
+    expect(Math.abs(a.today.left - a.namesRight), 'today starts right beside the habit names').toBeLessThanOrEqual(1)
+    expect(a.other.right, 'the day before today is hidden on the left').toBeLessThanOrEqual(a.namesRight + 1)
+    const tomorrow = await position(page, '15', '16')
+    expect(tomorrow.other.left, 'tomorrow is in view, right of today').toBeGreaterThan(a.today.left)
+    await grid.evaluate((g) => { g.scrollLeft -= 300 }) // far enough that the box for day 10 is clear of the pinned names
+    const before = (await position(page, '15', '14')).scrollLeft
+    await page.getByLabel('Gym 2026-12-10').click()
+    await expect(page.getByRole('status')).toHaveText('Ticked 2026-12-10.')
+    await expect(page.getByLabel('Gym 2026-12-10')).toBeChecked()
+    expect((await position(page, '15', '14')).scrollLeft, 'a tick does not move the grid').toBe(before)
+  })
+
+  test('on the last day of the month the grid still puts today beside the names, with no reload needed', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'))
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByLabel('Habit', { exact: true }).fill('Gym')
+    await page.getByRole('button', { name: 'Add Habit', exact: true }).click()
+    await expect(page.getByRole('status')).toHaveText('Habit saved.')
+    const first = await position(page, '31', '30')
+    expect(Math.abs(first.today.left - first.namesRight), 'right after adding the first habit').toBeLessThanOrEqual(1)
+    await page.reload()
+    await page.getByRole('navigation').getByRole('button', { name: 'Habits' }).click()
+    await expect(page.locator('.habit-days .grid th[data-today]')).toBeVisible()
+    const again = await position(page, '31', '30')
+    expect(Math.abs(again.today.left - again.namesRight), 'after a reload').toBeLessThanOrEqual(1)
+    const room = () => page.locator('.habit-days .grid').evaluate((g) => g.scrollWidth - g.clientWidth)
+    const here = await room()
+    await page.getByRole('button', { name: 'Previous Month' }).click()
+    await expect(page.locator('.month-title')).toHaveText('November 2026')
+    expect(await room(), 'another month gets no blank space after its last day').toBeLessThan(here)
+  })
+})
