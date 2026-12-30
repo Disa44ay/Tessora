@@ -144,7 +144,7 @@ describe('restoreFromSnapshot', () => {
     await add('notes', { body: 'then' })
     await takeSnapshot(new Date(2026, 11, 8, 9))
     await add('notes', { body: 'later' })
-    expect(await restoreFromSnapshot('2026-12-08')).toEqual({ status: 'restored', message: 'Restored the copy from 2026-12-08.' })
+    expect(await restoreFromSnapshot('2026-12-08')).toEqual({ status: 'restored', message: 'Restored the copy from Dec 8, 2026.' })
     expect(bodies(await list('notes'))).toEqual(['then'])
   })
   it('says another tab is saving instead of waiting (answer 1, 2026-12-24)', async () => {
