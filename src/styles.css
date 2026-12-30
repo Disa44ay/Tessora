@@ -122,6 +122,8 @@ section > h2 + * { margin-top: 0; }
 p { margin: 8px 0; }
 [role="alert"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 16px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
 
+[role="alert"] button { flex: none; }
+
 /* Footer: the licence line. On a phone it leaves room for the fixed tab bar. */
 .site-footer { margin: 0; padding: 32px 16px calc(env(safe-area-inset-bottom) + 84px); text-align: center; font-size: 0.8125rem; line-height: 18px; color: var(--ink-3); }
 
@@ -314,6 +316,8 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .due-fields { display: flex; flex-wrap: wrap; gap: 12px; }
 .due-fields label { flex: 1 1 auto; }
 .due-fields input:not([type="checkbox"]) { padding-inline: 12px; }
+.card .tick { place-items: center; width: 44px; height: 44px; margin: -8px; } /* a 44 px tap area around the 28 px box */
+.list-card ul { overflow: visible; } /* so the tap area is not cut off at the edge */
 .row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .todo-art, .notes-art { display: none; width: 140px; max-width: 100%; margin: 0 auto 8px; color: var(--ink); }
 @media (min-width: 900px) {

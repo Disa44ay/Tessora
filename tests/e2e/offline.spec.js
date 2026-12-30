@@ -1671,6 +1671,19 @@ test.describe('To-dos screen', () => {
       const row = await page.getByLabel(/^Done: Avery/).boundingBox()
       const text = await page.locator('.row-text').boundingBox()
       expect(text.x).toBeGreaterThan(row.x) // the text stays beside its box
+      const banner = await page.getByRole('alert').getByRole('button', { name: 'Export' }).evaluate((el) => {
+        const text = document.createRange()
+        text.selectNodeContents(el)
+        const s = getComputedStyle(el)
+        return text.getBoundingClientRect().width - (el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))
+      })
+      expect(banner, `the Export label keeps its side padding at ${width}`).toBeLessThanOrEqual(0.5)
+      // A tap 20 px from the middle of the box, on any side, still belongs to it (44 px target).
+      await page.getByLabel(/^Done: Avery/).scrollIntoViewIfNeeded()
+      expect(await page.getByLabel(/^Done: Avery/).evaluate((el) => {
+        const b = el.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2
+        return [[-20, 0], [20, 0], [0, -20], [0, 20]].every(([dx, dy]) => { const hit = document.elementFromPoint(x + dx, y + dy); return hit === el || hit?.control === el })
+      }), `tap area at ${width}`).toBe(true)
       const [date, time, button] = await Promise.all([page.getByLabel('Due Date'), page.getByLabel('Due Time'), page.getByRole('button', { name: 'Add To-Do' })].map((el) => el.boundingBox()))
       expect(date.x + date.width <= time.x || date.y + date.height <= time.y, `no overlap at ${width}`).toBe(true)
       expect(time.x + time.width).toBeLessThanOrEqual(button.x + button.width + 0.5)
@@ -1743,6 +1756,12 @@ test.describe('Notes screen', () => {
     for (const width of wide(page) ? [900, 1100, 1280] : [320, 360, 412]) {
       await page.setViewportSize({ width, height: 844 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+      const hint = await page.getByLabel('Search notes').evaluate((el) => {
+        const c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(el)
+        c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+        return c.measureText(el.placeholder).width <= el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+      })
+      expect(hint, `the search hint fits at ${width}`).toBe(true)
       const button = await page.getByRole('button', { name: /^Use Template: Daily/ }).boundingBox()
       expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44)
     }

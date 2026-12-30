@@ -131,7 +131,9 @@ export function TasksPage({ show, onStatus = () => {} }) {
                       const { day, time } = localParts(task.due)
                       return (
                         <li key={task.id}>
-                          <input type="checkbox" aria-label={`Done: ${task.title}`} checked={task.done} onChange={(e) => tick(task, e.target.checked)} />
+                          <label className="tick">
+                            <input type="checkbox" aria-label={`Done: ${task.title}`} checked={task.done} onChange={(e) => tick(task, e.target.checked)} />
+                          </label>
                           <div className="row-text">
                             {task.title}
                             <p className="meta">

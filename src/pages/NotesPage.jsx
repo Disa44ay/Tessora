@@ -94,7 +94,7 @@ export function NotesPage({ show, onStatus = () => {} }) {
           <circle cx="11" cy="11" r="7" />
           <path d="M16 16 L21 21" />
         </svg>
-        <input type="search" aria-label="Search notes" placeholder="Search notes by title or body..." value={query} onInput={(e) => setQuery(e.target.value)} />
+        <input type="search" aria-label="Search notes" placeholder="Search notes..." value={query} onInput={(e) => setQuery(e.target.value)} />
       </div>
       <div className="split">
         <NoteForm note={draft} onChange={setDraft} onSubmit={add} bodyRef={bodyRef} />
