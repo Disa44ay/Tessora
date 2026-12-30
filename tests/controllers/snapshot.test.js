@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { exportAll } from '../../src/controllers/export.js'
+import { importFile } from '../../src/controllers/import.js'
 import { listSnapshots, restoreSnapshot, snapshotOnOpen, takeSnapshot } from '../../src/controllers/snapshot.js'
 import { getMeta, setMeta } from '../../src/models/meta.js'
 import { add, list, update } from '../../src/models/repo.js'
@@ -61,12 +63,47 @@ describe('restoreSnapshot', () => {
     expect(await db.habits.count()).toBe(0)
   })
 
-  it('first keeps a copy of the current data as today’s snapshot', async () => {
+  // D97: the copy a restore takes has its own row, so nothing later writes over it.
+  const copies = async () => (await db.snapshots.toArray()).filter((s) => s.id.length > 10)
+  const notesIn = (snap) => snap.data.data.notes.map((n) => n.body)
+
+  it('first keeps the current data in a copy of its own and leaves the daily one alone (D97)', async () => {
     await takeSnapshot(day(7))
+    await takeSnapshot(day(8))
     await add('notes', { body: 'current' })
-    await restoreSnapshot('2026-12-07', day(8))
-    const today = await db.snapshots.get('2026-12-08')
-    expect(today.data.data.notes.map((n) => n.body)).toEqual(['current'])
+    await restoreSnapshot('2026-12-07', day(8, 18))
+    expect((await copies()).map(notesIn)).toEqual([['current']])
+    expect(notesIn(await db.snapshots.get('2026-12-08'))).toEqual([])
+  })
+
+  it('keeps the current data when two days are restored in a row (D97)', async () => {
+    for (const d of [6, 7, 8]) await takeSnapshot(day(d))
+    await add('notes', { body: 'Pay rent' })
+    await restoreSnapshot('2026-12-07', day(8, 10))
+    await restoreSnapshot('2026-12-06', day(8, 11))
+    await restoreSnapshot('2026-12-08', day(8, 12))
+    expect(await list('notes')).toEqual([])
+    const [first] = await copies()
+    await restoreSnapshot(first.id, day(8, 13))
+    expect(bodies(await list('notes'))).toEqual(['Pay rent'])
+  })
+
+  it('keeps the current data when a file is imported after a restore (D97)', async () => {
+    const file = JSON.stringify(await exportAll())
+    await takeSnapshot(day(7))
+    await add('notes', { body: 'Pay rent' })
+    await restoreSnapshot('2026-12-07')
+    await importFile(file)
+    expect((await copies()).map(notesIn)).toEqual([['Pay rent']])
+  })
+
+  it('keeps 7 days of daily copies whatever was restored, and drops a restore copy with its day (D46, D97)', async () => {
+    await takeSnapshot(day(1))
+    await restoreSnapshot('2026-12-01', day(1, 10))
+    for (let d = 2; d <= 7; d++) await takeSnapshot(day(d))
+    expect(await db.snapshots.count()).toBe(8)
+    await takeSnapshot(day(8))
+    expect((await db.snapshots.toArray()).map((s) => s.id)).toEqual([2, 3, 4, 5, 6, 7, 8].map((d) => `2026-12-0${d}`))
   })
 
   it('can restore today’s own snapshot', async () => {

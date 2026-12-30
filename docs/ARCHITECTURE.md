@@ -28,7 +28,7 @@ deleted_at  ISO datetime | null   // soft delete
 | categories | name, kind (expense/income); custom entries only |
 | habits | name, start_date (required; an old `end_date` may be stored but is ignored, D75) |
 | habit_logs | habit_id, date, done |
-| snapshots | taken_at, data (full export blob) |
+| snapshots | taken_at, data (full export blob). `id` is the local day; the copy a restore takes has the day and the time, so it is never replaced (D97) |
 | meta | key, value. Device-only settings (`last_export_at`, `persist_granted`, `persist_warning_shown`, `storage_folder`, `backup_pending`, `backup_written_at`, `backup_day`, `country`, `currency`). Not exported, except `country` and `currency`, which export as `settings` (D28) |
 
 Percentages, trends and a to-do's "not done" state are computed, never stored (D22). Built-in categories (D20) are constants in code, so two devices cannot create duplicate copies of them.

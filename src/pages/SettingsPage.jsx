@@ -6,7 +6,7 @@ import { CountryPicker } from '../components/CountryPicker.jsx'
 import { FolderPromptHint } from '../components/FolderPromptHint.jsx'
 import { ReconnectButton } from '../components/ReconnectButton.jsx'
 import { ShieldArt } from '../components/ShieldArt.jsx'
-import { fullDate, localDate } from '../lib/date.js'
+import { copyTitle, fullDate, localDate } from '../lib/date.js'
 import { RECOVER_BUTTON, RECOVER_CONFIRM, SETTINGS_STATUS, storageLine, usageLine } from '../lib/messages.js'
 import { GATE_GOAL } from '../lib/usage.js'
 import { getMeta } from '../models/meta.js'
@@ -105,12 +105,13 @@ export function SettingsPage({ country, onSaved, needsReconnect, onReconnect, la
             <p className="meta only-wide">Automatic 7-day local recovery points</p>
             <ul>
               {snapshots.map(({ id }) => {
-                const day = fullDate(new Date(`${id}T12:00:00`))
+                const day = copyTitle(id)
                 return (
                   <li key={id}>
                     <span className="row-text">
                       {day}
                       {id === today && ' · Today'}
+                      {id.length > 10 && ' · Before restore'}
                     </span>
                     <button aria-label={`Restore ${day}`} onClick={() => restore(id, day)}>Restore</button>
                   </li>

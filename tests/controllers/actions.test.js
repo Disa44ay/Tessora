@@ -147,6 +147,14 @@ describe('restoreFromSnapshot', () => {
     expect(await restoreFromSnapshot('2026-12-08')).toEqual({ status: 'restored', message: 'Restored the copy from Dec 8, 2026.' })
     expect(bodies(await list('notes'))).toEqual(['then'])
   })
+  it('names the time too when the copy is the one a restore took (D97)', async () => {
+    await add('notes', { body: 'current' })
+    const now = new Date(2026, 11, 8, 14, 5)
+    const id = `2026-12-08 ${now.toISOString()}`
+    await takeSnapshot(now, id)
+    const { message } = await restoreFromSnapshot(id)
+    expect(message.replace(/\u202f/g, ' ')).toBe('Restored the copy from Dec 8, 2026, 2:05 PM.')
+  })
   it('says another tab is saving instead of waiting (answer 1, 2026-12-24)', async () => {
     await takeSnapshot(new Date(2026, 11, 8, 9))
     vi.stubGlobal('navigator', { locks: { request: async (_name, _options, run) => run(null) } })

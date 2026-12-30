@@ -1,4 +1,4 @@
-import { fullDate } from '../lib/date.js'
+import { copyTitle } from '../lib/date.js'
 import { datesText, joinedText } from '../lib/messages.js'
 import { db, USER_TABLES } from '../models/schema.js'
 import { saveExport } from './export.js'
@@ -63,7 +63,7 @@ export const startFromFolder = safely(async () => {
 export const restoreFromSnapshot = safely(async (id) => {
   try {
     await restoreSnapshot(id)
-    return { status: 'restored', message: `Restored the copy from ${fullDate(new Date(`${id}T12:00:00`))}.` }
+    return { status: 'restored', message: `Restored the copy from ${copyTitle(id)}.` }
   } catch (e) {
     if (e.reason === 'no_snapshot') return { status: 'no_snapshot', message: 'There is no copy for that day.' }
     if (e.reason === 'busy') return { status: 'busy', message: e.message }
