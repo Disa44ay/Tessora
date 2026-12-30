@@ -158,8 +158,8 @@ Give the plain screens from Tasks 4 to 9 their visual design: colours, spacing a
 Built: the Porcelain & Sapphire look from `docs/design-reference` (D76), with the floating edit box, the habit grid from the start day (D75) and the rebuilt Today screen.
 
 Redo to match the mockups (D77), one screen at a time in this order, each with its own approved wording and a commit approved by the user:
-- [ ] Welcome: two-column layout, tagline, illustration, Start Fresh and Restore Data cards, offline pill.
-- [ ] Today: page title with date line, Quick Add, cards with bars, Daily Habits card, Today's Focus, Quick Scratchpad.
+- [x] Welcome: two-column layout, tagline, illustration, Start Fresh and Restore Data cards, offline pill.
+- [x] Today: page title with date line, Quick Add, cards with bars, Daily Habits card, Today's Focus, Quick Scratchpad.
 - [ ] Habits: status line, title row with month arrows and New Habit button, three stat cards, grid card with starter chips and illustration.
 - [ ] Money: Quick Entry card, income and expense cards, category bars, ledger with empty state.
 - [ ] To-dos: New To-do card, Pending, Not Done and Done cards with counts.
