@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkinsText, entriesText, moneyStatusText, habitsStatusText, FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { TASKS_EMPTY, taskCountsText, tasksStatusText, checkinsText, entriesText, moneyStatusText, habitsStatusText, FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -312,5 +312,24 @@ describe('Habits screen text', () => {
   it('says how many check-ins are logged', () => {
     expect(checkinsText(3, 20)).toBe('3 of 20 check-ins logged')
     expect(checkinsText(0, 0)).toBe('0 of 0 check-ins logged')
+  })
+})
+
+// D22, D63, D78: "due now" is the same count as the reminder on open.
+describe('To-dos screen text', () => {
+  it('counts the tasks due now in the status line, with one task in the singular', () => {
+    expect(tasksStatusText(0)).toBe('0 tasks due now. All three fields are required to add a task.')
+    expect(tasksStatusText(1)).toBe('1 task due now. All three fields are required to add a task.')
+    expect(tasksStatusText(2)).toBe('2 tasks due now. All three fields are required to add a task.')
+  })
+  it('names the three groups in the counts label', () => {
+    expect(taskCountsText(2, 1, 4)).toBe('2 Pending · 1 Not Done · 4 Done')
+  })
+  it('has a line for each empty card', () => {
+    expect(TASKS_EMPTY).toEqual({
+      pending: 'No pending tasks',
+      not_done: 'Tasks overdue by more than 24 hours move here and remain tickable.',
+      done: 'Completed tasks stay here.',
+    })
   })
 })

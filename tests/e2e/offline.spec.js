@@ -181,7 +181,7 @@ test('to-dos: each missing field gets its own message, a due to-do is reminded o
 
   await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter text for the to-do.')
-  await page.getByLabel('To-do', { exact: true }).fill('Pay rent')
+  await page.getByLabel('Task', { exact: true }).fill('Pay rent')
   await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Choose a date.')
   const today = await page.evaluate(() => {
@@ -633,7 +633,7 @@ test('a cancelled delete says "Delete cancelled." on Habits, Money, To-dos and N
   await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(1)
 
   await nav.getByRole('button', { name: 'To-dos' }).click()
-  await page.getByLabel('To-do', { exact: true }).fill('Pay rent')
+  await page.getByLabel('Task', { exact: true }).fill('Pay rent')
   await page.getByLabel('Date').fill('2026-12-30')
   await page.getByLabel('Time').fill('09:00')
   await page.getByRole('button', { name: 'Add To-Do' }).click()
@@ -1146,7 +1146,7 @@ test.describe('Quick Add on Today (D79, D82, D84, D85)', () => {
   test('lists Habit, Expense, Income, To-do, Note and Cancel, and each pick opens that screen with its form in view, no field focused and no message', async ({ page }) => {
     await openToday(page)
     const box = page.getByRole('dialog', { name: 'Quick Add' })
-    const picks = { Habit: ['Habits', 'Habit'], Expense: ['Money', /Amount/], Income: ['Money', /Amount/], 'To-do': ['To-dos', 'To-do'], Note: ['Notes', 'Note'] }
+    const picks = { Habit: ['Habits', 'Habit'], Expense: ['Money', /Amount/], Income: ['Money', /Amount/], 'To-do': ['To-dos', 'Task'], Note: ['Notes', 'Note'] }
     for (const [pick, [screen, field]] of Object.entries(picks)) {
       await page.getByRole('button', { name: 'Quick Add', exact: true }).click()
       await expect(box.getByRole('button')).toHaveText(['Habit', 'Expense', 'Income', 'To-do', 'Note', 'Cancel'])
@@ -1496,7 +1496,7 @@ test.describe('Money screen (D78, answers of 2026-12-30)', () => {
           const shown = [...document.querySelectorAll('.amount')].filter((e) => e.getClientRects().length > 0)
           return { count: shown.length, broken: shown.filter((e) => e.getClientRects().length > 1).map((e) => e.textContent), out: shown.filter((e) => e.closest('.card') && e.getBoundingClientRect().right > e.closest('.card').getBoundingClientRect().right).map((e) => e.textContent), over: document.documentElement.scrollWidth - innerWidth,
             cards: [...document.querySelectorAll('.cards .card')].filter((e) => e.getBoundingClientRect().right > innerWidth || e.scrollWidth > e.clientWidth).length,
-            rows: [...document.querySelectorAll('.ledger li')].filter((li) => li.querySelector('.ledger-actions').getBoundingClientRect().right > li.getBoundingClientRect().right + 0.5 || li.querySelector('.ledger-what').clientWidth < 100).length }
+            rows: [...document.querySelectorAll('.ledger li')].filter((li) => li.querySelector('.row-actions').getBoundingClientRect().right > li.getBoundingClientRect().right + 0.5 || li.querySelector('.ledger-what').clientWidth < 100).length }
         })
         expect(r.cards, `${name} at ${width}: every Today card fits`).toBe(0)
         expect(r.rows, `${name} at ${width}: every ledger row keeps its buttons inside and room for its text`).toBe(0)
@@ -1603,5 +1603,78 @@ test.describe('messages stay in view (D42)', () => {
     await page.getByRole('status').evaluate((el) => { el.textContent = 'Restored 12 entries. Skipped 3 damaged entries. A whole list could not be read and was skipped. Some settings in the file were ignored. The damaged file was kept as tessora-backup-damaged.json. Joined 2 items with the same name. Start dates changed for 3 habits. You can edit them on the Habits screen.' })
     expect(await page.getByRole('status').evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(568 * 0.4)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  })
+})
+
+// Mockup 05 (user, 2026-12-30: yes to each question).
+test.describe('To-dos screen', () => {
+  const NOW = '2026-12-30T12:00:00'
+  const card = (page, name) => page.locator('.card').filter({ has: page.getByRole('heading', { name, level: 3 }) })
+  const open = async (page) => {
+    await page.clock.setFixedTime(new Date(NOW)) // only the date is fixed; timers keep running
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'To-dos' }).click()
+  }
+  const add = async (page, title, day, time) => {
+    await page.getByLabel('Task', { exact: true }).fill(title)
+    await page.getByLabel('Due Date').fill(day)
+    await page.getByLabel('Due Time').fill(time)
+    await page.getByRole('button', { name: 'Add To-Do', exact: true }).click()
+    await expect(page.getByLabel(`Done: ${title}`)).toBeVisible()
+  }
+  const wide = (page) => page.viewportSize().width >= 900
+
+  test('an empty screen has the form and three cards that say what goes in them', async ({ page }) => {
+    await open(page)
+    await expect(page.getByRole('heading', { name: 'New To-do' })).toBeVisible()
+    await expect(page.getByPlaceholder('Enter task title...')).toBeVisible()
+    await expect(card(page, /^Pending \(0\)/)).toContainText('No pending tasks')
+    await expect(card(page, /^Not Done \(0\)/)).toContainText('Tasks overdue by more than 24 hours move here and remain tickable.')
+    await expect(card(page, /^Done \(0\)/)).toContainText('Completed tasks stay here.')
+    await expect(page.locator('.todo-art')).toBeVisible({ visible: wide(page) })
+    await expect(page.getByText('Every task includes a due date and time')).toBeVisible({ visible: wide(page) })
+    await expect(page.getByText('0 Pending · 0 Not Done · 0 Done')).toBeVisible({ visible: wide(page) })
+    await expect(page.getByText('0 due now', { exact: true })).toBeVisible({ visible: !wide(page) })
+    await expect(page.locator('.status-line')).toBeVisible({ visible: wide(page) })
+    await expect(page.locator('.status-line')).toHaveText('Status: 0 tasks due now. All three fields are required to add a task.')
+  })
+
+  test('each to-do sits in its own card, a tick moves it, and coming back to the app moves an overdue one (D22)', async ({ page }) => {
+    await open(page)
+    await add(page, 'Later', '2026-12-31', '09:00')
+    await add(page, 'Due', '2026-12-30', '11:00')
+    await add(page, 'Missed', '2026-12-28', '09:00')
+    await expect(card(page, /^Pending \(2\)/).getByRole('listitem')).toHaveText([/^Due2026-12-30 11:00/, /^Later2026-12-31 09:00/]) // earliest first
+    await expect(card(page, /^Not Done \(1\)/).getByRole('listitem')).toHaveText([/^Missed/])
+    await expect(card(page, /^Not Done \(1\)/)).not.toContainText('move here')
+    await expect(page.getByText('(not done)')).toHaveCount(0)
+    await expect(page.locator('.due-now')).toHaveText('1 due now')
+
+    await page.getByLabel('Done: Missed').click() // still tickable
+    await expect(card(page, /^Done \(1\)/).getByLabel('Done: Missed')).toBeChecked()
+
+    await page.clock.setFixedTime(new Date('2026-12-31T11:00:00')) // exactly 24 hours after "Due"
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(card(page, /^Not Done \(1\)/).getByLabel('Done: Due')).toBeVisible()
+    await expect(card(page, /^Pending \(1\)/).getByLabel('Done: Later')).toBeVisible()
+  })
+
+  test('long text wraps, nothing scrolls sideways, and the date and time are not cut off', async ({ page }) => {
+    await open(page)
+    await add(page, 'Averyveryverylongtaskname'.repeat(8), '2026-12-31', '22:45')
+    await page.getByLabel('Due Date').fill('2026-12-31')
+    await page.getByLabel('Due Time').fill('22:45')
+    for (const width of wide(page) ? [900, 1100, 1280] : [320, 360, 390, 412]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+      const row = await page.getByLabel(/^Done: Avery/).boundingBox()
+      const text = await page.locator('.task-what').boundingBox()
+      expect(text.x).toBeGreaterThan(row.x) // the text stays beside its box
+      const [date, time, button] = await Promise.all([page.getByLabel('Due Date'), page.getByLabel('Due Time'), page.getByRole('button', { name: 'Add To-Do' })].map((el) => el.boundingBox()))
+      expect(date.x + date.width <= time.x || date.y + date.height <= time.y, `no overlap at ${width}`).toBe(true)
+      expect(time.x + time.width).toBeLessThanOrEqual(button.x + button.width + 0.5)
+      for (const label of ['Due Date', 'Due Time']) expect(await page.getByLabel(label).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    }
   })
 })

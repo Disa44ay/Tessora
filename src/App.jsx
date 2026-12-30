@@ -159,7 +159,7 @@ export function App() {
             {needsReconnect && page === 'habits' && <ReconnectButton onResult={onFolderResult} />}
             {page === 'habits' && <HabitsPage show={setMessage} onStatus={setStatus} />}
             {page === 'notes' && <NotesPage show={setMessage} />}
-            {page === 'tasks' && <TasksPage show={setMessage} />}
+            {page === 'tasks' && <TasksPage show={setMessage} onStatus={setStatus} />}
             {page === 'dashboard' && <DashboardPage currency={currencyFor(country)} show={setMessage} onPage={goTo} />}
             {page === 'money' && <MoneyPage currency={currencyFor(country)} show={setMessage} onStatus={setStatus} />}
             {page === 'settings' && (

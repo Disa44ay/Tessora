@@ -131,6 +131,13 @@ export const moneyStatusText = (currency) => `Default currency set to ${currency
 export const entriesText = (n) => `${n} ${entries(n)} this month`
 export const NO_TRANSACTIONS = 'No transactions logged yet' // user, 2026-12-30: the ledger of an empty month
 export const checkinsText = (ticked, countable) => `${ticked} of ${countable} check-ins logged`
+export const tasksStatusText = (due) => `${due} ${due === 1 ? 'task' : 'tasks'} due now. All three fields are required to add a task.`
+export const taskCountsText = (pending, notDone, done) => `${pending} Pending · ${notDone} Not Done · ${done} Done`
+export const TASKS_EMPTY = {
+  pending: 'No pending tasks',
+  not_done: 'Tasks overdue by more than 24 hours move here and remain tickable.',
+  done: 'Completed tasks stay here.',
+}
 export const DELETE_CANCELLED = 'Delete cancelled.' // D77: the user cancelled the Confirm delete? question
 
 // Charts (user, 2026-12-13). What a tap on a bar or slice says, and what an empty chart says. kind is 'bars', 'money' or 'pie'.

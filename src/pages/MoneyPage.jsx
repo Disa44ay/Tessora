@@ -146,7 +146,7 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
         <MonthNav title={title} onMove={moveMonth} />
       </div>
       <div className="split">
-        <form className="quick-entry" onSubmit={(e) => e.preventDefault()}>
+        <form onSubmit={(e) => e.preventDefault()}>
           <h3>Quick Entry</h3>
           <label>
             Amount ({currency}) <input inputMode="decimal" placeholder="0.00" value={amount} onInput={(e) => setAmount(e.target.value)} />
@@ -178,7 +178,7 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
           </div>
         </form>
         {data && (
-          <div className="money-month">
+          <div className="stack">
             {totals.map((t) => (
               <div key={t.currency} className="money-totals">
                 {['income', 'expense'].map((kind) => (
@@ -210,10 +210,10 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
                 ))}
               </div>
             ))}
-            <div className="card ledger">
+            <div className="card list-card ledger">
               <h3>{title.split(' ')[0]} Ledger</h3>
               {data.entries.length === 0 && (
-                <div className="ledger-empty">
+                <div className="list-empty">
                   <MoneyArt />
                   <p>{NO_TRANSACTIONS}</p>
                 </div>
@@ -223,7 +223,7 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
                   <li key={entry.id}>
                     <span className="ledger-what">{[localDate(new Date(entry.occurred_at)), entry.category, entry.description].filter(Boolean).join(' · ')}</span>{' '}
                     <span className="ledger-kind">{KINDS[entry.kind]}</span> <Amount minor={entry.amount_minor} currency={entry.currency} />{' '}
-                    <span className="ledger-actions">
+                    <span className="row-actions">
                       <button onClick={() => setEditing(entry)}>Edit</button>{' '}
                       <button className="danger" onClick={() => remove(entry)}>Delete</button>
                     </span>

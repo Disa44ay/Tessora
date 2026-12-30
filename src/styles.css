@@ -276,12 +276,12 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .money-title h2 { margin: 0; }
 .money-title .month-nav { gap: 4px; margin-left: auto; }
 .money-title .month-title { min-width: 0; }
-.quick-entry, .quick-entry h3 { margin: 0; }
+.split > form, .split > form h3 { margin: 0; }
 .category-field { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px; }
 .category-field select { grid-column: 1 / -1; }
 .entry-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.money-month { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0 0 16px; }
-.money-month .card { margin: 0; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0 0 16px; }
+.stack .card { margin: 0; }
 .money-totals { display: flex; flex-wrap: wrap; gap: 12px; }
 .money-totals .card { flex: 1 1 calc(50% - 6px); max-width: 100%; padding: 16px; }
 .money-totals .figure { overflow-x: auto; font-size: 1.125rem; line-height: 28px; }
@@ -289,20 +289,34 @@ dialog form { margin: 0; padding: 0; border: 0; }
 .baseline h3 { grid-column: 1 / -1; margin: 0; }
 .baseline-row { display: contents; }
 .baseline-row > span { min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
-.baseline h3, .ledger h3 { font: 600 1rem / 24px var(--font-ui); color: var(--ink); }
-.ledger-empty { text-align: center; color: var(--ink-2); }
+.baseline h3, .list-card h3 { font: 600 1rem / 24px var(--font-ui); color: var(--ink); }
+.list-empty { text-align: center; color: var(--ink-2); }
 .money-art { width: 140px; max-width: 100%; color: var(--ink); }
 .ledger-what { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
 .ledger-kind { color: var(--ink-3); font-size: 0.8125rem; }
 .ledger .amount { margin-left: auto; font-weight: 600; }
-.ledger-actions { flex: 1 0 100%; text-align: right; }
+.row-actions { flex: 1 0 100%; text-align: right; }
 @media (min-width: 900px) {
   .money-totals .figure { font-size: 1.5rem; line-height: 32px; }
 }
 @media (min-width: 1100px) {
-  .ledger li { flex-wrap: nowrap; }
+  .list-card li { flex-wrap: nowrap; }
   .ledger-what { flex: 1; }
-  .ledger-actions { flex: none; }
+  .row-actions { flex: none; }
+}
+/* Mockup 05: To-dos. Due Date and Due Time share a row on a phone where both fit, and stack where they do not. */
+.page-title { flex-wrap: wrap; align-items: center; justify-content: flex-start; margin: 0 0 16px; }
+.page-title h2 { margin: 0; }
+.due-now { flex: 1 0 100%; margin: -8px 0 0; color: var(--ink-2); font-size: 0.875rem; }
+.due-fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.due-fields label { flex: 1 1 auto; }
+.due-fields input:not([type="checkbox"]) { padding-inline: 12px; }
+.task-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.todo-art { display: none; width: 140px; max-width: 100%; margin: 0 auto 8px; color: var(--ink); }
+@media (min-width: 900px) {
+  .due-fields label { flex-basis: 100%; }
+  .only-narrow { display: none; }
+  .todo-art { display: block; }
 }
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0 0 16px; }
 .cards .card { min-width: 0; margin: 0; padding: 16px; }

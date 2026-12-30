@@ -50,25 +50,25 @@ describe('To-dos add form', () => {
   it('opens clean, marks while a field has text, and lets go when the text is cleared', () => {
     const { getByLabelText } = open()
     clean()
-    type(getByLabelText('To-do'), 'Pay rent')
+    type(getByLabelText('Task'), 'Pay rent')
     busy()
-    type(getByLabelText('To-do'), '')
+    type(getByLabelText('Task'), '')
     clean()
   })
   it('lets go after a save and keeps hold after a rejected save', async () => {
     const { getByLabelText, getByText } = open()
-    type(getByLabelText('To-do'), 'Pay rent')
+    type(getByLabelText('Task'), 'Pay rent')
     fireEvent.click(getByText('Add To-Do')) // no date or time: rejected
     await Promise.resolve()
     busy()
-    type(getByLabelText('Date'), '2026-12-30')
-    type(getByLabelText('Time'), '09:00')
+    type(getByLabelText('Due Date'), '2026-12-30')
+    type(getByLabelText('Due Time'), '09:00')
     fireEvent.click(getByText('Add To-Do'))
     await waitFor(clean)
   })
   it('lets go when the screen is left', async () => {
     const { getByLabelText, unmount } = open()
-    type(getByLabelText('To-do'), 'Pay rent')
+    type(getByLabelText('Task'), 'Pay rent')
     busy()
     unmount()
     await waitFor(clean) // the cleanup runs after the unmount call returns
@@ -181,7 +181,7 @@ describe('Habits add form', () => {
 describe('Edit box (all four screens share it)', () => {
   // Each case seeds one saved item, opens its Edit box and edits the first field.
   const cases = [
-    ['To-dos', () => addTask({ title: 'Pay rent', day: '2026-12-30', time: '09:00' }), TasksPage, 'To-do'],
+    ['To-dos', () => addTask({ title: 'Pay rent', day: '2026-12-30', time: '09:00' }), TasksPage, 'Task'],
     ['Notes', () => addNote({ title: 'Idea', body: 'A thought' }), NotesPage, 'Title'],
     ['Habits', () => addHabit({ name: 'Walk', start_date: '2026-12-01' }), HabitsPage, 'Habit'],
   ]
