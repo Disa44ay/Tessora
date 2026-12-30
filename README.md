@@ -5,7 +5,7 @@ A free, open-source, offline-first tracker for habits, money, to-dos and notes, 
 Live at https://disa44ay.github.io/Tessora/. It is hosted on GitHub Pages, and every push to `main` that passes the checks is deployed there.
 
 ## Status
-The five sections and the Today screen work. Task 10, the new look, is in progress: Welcome, Today, Habits and Money are redone, and To-dos, Notes and Settings still have the older look.
+The five sections and the Today screen work. Task 10, the new look, is in progress: Welcome, Today, Habits, Money and To-dos are redone, and Notes and Settings still have the older look.
 
 - [x] Idea, research, PRD, risk review
 - [x] Installable offline app shell (Task 1)
