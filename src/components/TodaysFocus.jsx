@@ -14,7 +14,7 @@ export function TodaysFocus({ focus, show, onChanged }) {
   const [time, setTime] = useState('')
   const once = useOneAtATime()
 
-  // Typed text must survive an app update (the banner waits), and a draft is dropped when the user leaves Today (D80).
+  // Typed text must survive an app update (the banner waits), and leaving Today asks before the draft is dropped (D101).
   useUnsavedGuard('today-focus', Boolean(title || time))
 
   async function add() {

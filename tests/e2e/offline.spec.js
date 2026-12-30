@@ -1059,7 +1059,7 @@ test("Today's Focus: nothing sticks out at phone and desktop widths", async ({ p
   }
 })
 
-// User, 2026-12-29 (D78, D80, D82, mockup 02): the Quick Scratchpad saves what is typed as a note with no title, says why when it is empty, and drops its draft when Today is left.
+// User, 2026-12-29 (D78, D80, D82, mockup 02): the Quick Scratchpad saves what is typed as a note with no title, says why when it is empty, and asks before dropping its draft when Today is left (D101).
 test('Quick Scratchpad: an empty save says why, a save makes a note with no title, and a draft is dropped when Today is left', async ({ page }) => {
   await page.goto('./')
   await startAsNewUser(page)
@@ -1082,11 +1082,12 @@ test('Quick Scratchpad: an empty save says why, a save makes a note with no titl
   await expect(box).toHaveValue('')
   await expect(notesCard).toHaveText('1') // the stat card counts it at once
   await box.fill('A draft I never save')
+  page.once('dialog', (d) => d.accept()) // D101: it asks "Discard changes?" first
   await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
   await expect(page.getByText('Call mum about Sunday')).toBeVisible()
   await expect(page.locator('li').filter({ hasText: 'Call mum about Sunday' }).locator('strong')).toHaveCount(0) // no title
   await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
-  await expect(page.locator('.scratchpad-card').getByLabel('Quick Scratchpad')).toHaveValue('') // D80: the draft was dropped
+  await expect(page.locator('.scratchpad-card').getByLabel('Quick Scratchpad')).toHaveValue('') // the draft was dropped
 })
 
 test('Quick Scratchpad: nothing sticks out at phone and desktop widths, and it sits beside Today\'s Focus from 1100 px', async ({ page }) => {
@@ -1913,7 +1914,7 @@ test.describe('Settings screen', () => {
   })
 })
 
-// D98: typed text on an add form is not lost by a tap on another tab or by a reload. Drafts on Today are dropped when it is left (D80).
+// D98: typed text on an add form is not lost by a tap on another tab or by a reload. Today asks too (D101).
 test('leaving a screen with an unsaved draft asks first, and a saved or empty form does not', async ({ page }) => {
   await page.goto('./')
   await startAsNewUser(page)
@@ -1941,10 +1942,11 @@ test('leaving a screen with an unsaved draft asks first, and a saved or empty fo
   await page.getByRole('button', { name: 'Save Note' }).click()
   await expect(page.getByRole('status')).toHaveText('Note saved.')
   await tab('Today')
-  await page.getByLabel('Quick Scratchpad').fill('dropped')
+  await page.getByLabel('Quick Scratchpad').fill('almost lost')
+  answer = 'dismiss'
   await tab('Money')
-  await expect(heading('Money')).toBeVisible()
-  expect(asked).toHaveLength(3)
+  await expect.poll(() => asked.length).toBe(4)
+  await expect(page.getByLabel('Quick Scratchpad')).toHaveValue('almost lost')
 })
 
 // D46: the app may stay open for days, so a new day's copy is also taken when the user comes back to it.

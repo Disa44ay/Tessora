@@ -122,9 +122,9 @@ export function App() {
       })
 
   // D77: a message clears only when the user taps a tab or the gear.
-  // D98: an add form with typed text asks first. Today's drafts are dropped without asking (D80).
+  // D98, D101: an add form with typed text asks first, on Today too.
   const goTo = (next) => {
-    if (next !== page && page !== 'dashboard' && !unsaved.canReload() && !confirm('Discard changes?')) return
+    if (next !== page && !unsaved.canReload() && !confirm('Discard changes?')) return
     setMessage('')
     setPage(next)
   }
