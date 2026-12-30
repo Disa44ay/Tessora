@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesSearch, sortNotes } from '../../src/lib/notes.js'
+import { matchesSearch, NOTE_TEMPLATES, sortNotes } from '../../src/lib/notes.js'
 
 const note = (over) => ({ id: 'a', title: '', body: 'text', updated_at: '2026-12-10T09:00:00.000Z', created_at: '2026-12-10T09:00:00.000Z', ...over })
 
@@ -56,5 +56,16 @@ describe('sortNotes', () => {
     const list = [note({ id: 'a', created_at: '2026-12-01T00:00:00.000Z' }), note({ id: 'b', created_at: '2026-12-02T00:00:00.000Z' })]
     expect(sortNotes(list).map((n) => n.id)).toEqual(['b', 'a'])
     expect(list.map((n) => n.id)).toEqual(['a', 'b'])
+  })
+})
+
+// D78: each part on its own line, with a blank line between parts.
+describe('NOTE_TEMPLATES', () => {
+  it('has the three approved texts', () => {
+    expect(NOTE_TEMPLATES.map((t) => [t.name, t.body])).toEqual([
+      ['Daily Reflection', 'Three things that went well today:\n\n1.\n2.\n3.'],
+      ['Meeting & Class Notes', 'Key takeaways:\n\nFollow-up actions:'],
+      ['Project Scratchpad', 'Ideas:\n\nLinks:\n\nRough outline:'],
+    ])
   })
 })

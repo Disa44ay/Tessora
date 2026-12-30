@@ -16,7 +16,7 @@ const PAGES = [
   ['notes', 'Notes'],
 ]
 
-const Icon = ({ id }) => (
+export const Icon = ({ id }) => (
   <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
     <path d={ICONS[id]} />
   </svg>

@@ -219,16 +219,16 @@ test('notes: a blank body is refused, search finds the title or the body, delete
   await context.setOffline(true)
   const nav = () => page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
   await nav()
-  await expect(page.getByText('No notes yet.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Saved Notes · 0' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByRole('button', { name: 'Save Note', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Enter text for the note.')
   await page.getByLabel('Title').fill('Shopping')
-  await page.getByLabel('Note', { exact: true }).fill('milk and eggs')
-  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByLabel('Body (required)').fill('milk and eggs')
+  await page.getByRole('button', { name: 'Save Note', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Note saved.')
-  await page.getByLabel('Note', { exact: true }).fill('call the bank')
-  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByLabel('Body (required)').fill('call the bank')
+  await page.getByRole('button', { name: 'Save Note', exact: true }).click()
   await expect(page.getByRole('listitem')).toHaveCount(2) // the second add has finished before the search starts
 
   // Wait for the expected note first, then check nothing else is listed: an old list is still on screen until the search result arrives.
@@ -377,8 +377,8 @@ test('notes: Edit opens a floating box, an untouched close is silent, a changed 
   await page.goto('./')
   await startAsNewUser(page)
   await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
-  await page.getByLabel('Note', { exact: true }).fill('milk and eggs')
-  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByLabel('Body (required)').fill('milk and eggs')
+  await page.getByRole('button', { name: 'Save Note', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Note saved.')
 
   const asked = []
@@ -396,11 +396,11 @@ test('notes: Edit opens a floating box, an untouched close is silent, a changed 
   expect(asked).toEqual([]) // nothing was changed, so nothing was asked
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await box.getByLabel('Note', { exact: true }).fill('milk, eggs and bread')
+  await box.getByLabel('Body (required)').fill('milk, eggs and bread')
   await page.keyboard.press('Escape')
   await expect.poll(() => asked).toEqual(['Discard changes?'])
   await expect(box).toBeVisible() // the question was dismissed, so the box stays and keeps the typed text
-  await expect(box.getByLabel('Note', { exact: true })).toHaveValue('milk, eggs and bread')
+  await expect(box.getByLabel('Body (required)')).toHaveValue('milk, eggs and bread')
 
   page.removeAllListeners('dialog')
   page.once('dialog', (d) => d.accept())
@@ -409,7 +409,7 @@ test('notes: Edit opens a floating box, an untouched close is silent, a changed 
   await expect(page.getByText('milk and eggs')).toBeVisible() // the discarded text was not saved
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await box.getByLabel('Note', { exact: true }).fill('milk, eggs and bread')
+  await box.getByLabel('Body (required)').fill('milk, eggs and bread')
   await box.getByRole('button', { name: 'Save Changes' }).click()
   await expect(box).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveText('Note updated.')
@@ -642,8 +642,8 @@ test('a cancelled delete says "Delete cancelled." on Habits, Money, To-dos and N
   await expect(page.getByText('Pay rent')).toBeVisible()
 
   await nav.getByRole('button', { name: 'Notes' }).click()
-  await page.getByLabel('Note', { exact: true }).fill('milk')
-  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByLabel('Body (required)').fill('milk')
+  await page.getByRole('button', { name: 'Save Note', exact: true }).click()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Delete cancelled.')
   await expect(page.getByText('milk')).toBeVisible()
@@ -671,8 +671,8 @@ test('the edit box focuses the box itself, not its first field, and its Save but
   await page.goto('./')
   await startAsNewUser(page)
   await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
-  await page.getByLabel('Note', { exact: true }).fill('milk')
-  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByLabel('Body (required)').fill('milk')
+  await page.getByRole('button', { name: 'Save Note', exact: true }).click()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   const box = page.getByRole('dialog')
   await expect(box).toBeVisible()
@@ -697,8 +697,8 @@ test('the edit box fits the visible area when a keyboard shrinks it, and Save Ch
   await page.goto('./')
   await startAsNewUser(page)
   await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
-  await page.getByLabel('Note', { exact: true }).fill('milk')
-  await page.getByRole('button', { name: 'Add Note', exact: true }).click()
+  await page.getByLabel('Body (required)').fill('milk')
+  await page.getByRole('button', { name: 'Save Note', exact: true }).click()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   const box = page.getByRole('dialog')
   await expect(box).toBeVisible()
@@ -1146,7 +1146,7 @@ test.describe('Quick Add on Today (D79, D82, D84, D85)', () => {
   test('lists Habit, Expense, Income, To-do, Note and Cancel, and each pick opens that screen with its form in view, no field focused and no message', async ({ page }) => {
     await openToday(page)
     const box = page.getByRole('dialog', { name: 'Quick Add' })
-    const picks = { Habit: ['Habits', 'Habit'], Expense: ['Money', /Amount/], Income: ['Money', /Amount/], 'To-do': ['To-dos', 'Task'], Note: ['Notes', 'Note'] }
+    const picks = { Habit: ['Habits', 'Habit'], Expense: ['Money', /Amount/], Income: ['Money', /Amount/], 'To-do': ['To-dos', 'Task'], Note: ['Notes', 'Body (required)'] }
     for (const [pick, [screen, field]] of Object.entries(picks)) {
       await page.getByRole('button', { name: 'Quick Add', exact: true }).click()
       await expect(box.getByRole('button')).toHaveText(['Habit', 'Expense', 'Income', 'To-do', 'Note', 'Cancel'])
@@ -1541,7 +1541,7 @@ test.describe('messages stay in view (D42)', () => {
       ['Money', 'Expense', 'Type an amount.'],
       ['Money', 'Income', 'Type an amount.'],
       ['To-dos', 'Add To-Do', 'Enter text for the to-do.'],
-      ['Notes', 'Add Note', 'Enter text for the note.'],
+      ['Notes', 'Save Note', 'Enter text for the note.'],
       ['Today', 'Save to Notes', 'Enter text for the note.'],
     ]) {
       await go(screen)
@@ -1669,12 +1669,82 @@ test.describe('To-dos screen', () => {
       await page.setViewportSize({ width, height: 844 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
       const row = await page.getByLabel(/^Done: Avery/).boundingBox()
-      const text = await page.locator('.task-what').boundingBox()
+      const text = await page.locator('.row-text').boundingBox()
       expect(text.x).toBeGreaterThan(row.x) // the text stays beside its box
       const [date, time, button] = await Promise.all([page.getByLabel('Due Date'), page.getByLabel('Due Time'), page.getByRole('button', { name: 'Add To-Do' })].map((el) => el.boundingBox()))
       expect(date.x + date.width <= time.x || date.y + date.height <= time.y, `no overlap at ${width}`).toBe(true)
       expect(time.x + time.width).toBeLessThanOrEqual(button.x + button.width + 0.5)
       for (const label of ['Due Date', 'Due Time']) expect(await page.getByLabel(label).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    }
+  })
+})
+
+// Mockup 06 and D78.
+test.describe('Notes screen', () => {
+  const open = async (page) => {
+    await page.goto('./')
+    await startAsNewUser(page)
+    await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+  }
+  const wide = (page) => page.viewportSize().width >= 900
+  const body = (page) => page.getByLabel('Body (required)')
+  const save = (page) => page.getByRole('button', { name: 'Save Note', exact: true }).click()
+
+  test('an empty screen says what to do, and the figures count all notes and the notes found', async ({ page }) => {
+    await open(page)
+    await expect(page.getByText('Your local notebook is ready')).toBeVisible({ visible: wide(page) })
+    await expect(page.getByText('No notes yet.')).toBeVisible({ visible: !wide(page) })
+    await expect(page.getByText('0 notes', { exact: true })).toBeVisible({ visible: wide(page) })
+    await expect(page.locator('.status-line')).toHaveText('Status: Local notes ready. Search matches titles and full body text.')
+    await body(page).fill('milk\n  and eggs')
+    await save(page)
+    await expect(page.getByRole('heading', { name: 'Saved Notes · 1' })).toBeVisible()
+    await expect(page.getByText('Your local notebook is ready')).toHaveCount(0)
+    await body(page).fill('call the bank')
+    await save(page)
+    await page.getByLabel('Search notes').fill('milk')
+    await expect(page.getByRole('heading', { name: 'Saved Notes · 1' })).toBeVisible()
+    await expect(page.locator('.page-title .status-pill')).toHaveText('2 notes')
+    expect(await page.getByRole('listitem').locator('.note-body').innerText()).toBe('milk\n  and eggs') // line breaks and spaces kept
+    await page.getByLabel('Search notes').fill('zzz')
+    await expect(page.getByText('No notes match your search.')).toBeVisible()
+    await expect(page.getByText('Your local notebook is ready')).toHaveCount(0)
+  })
+
+  test('a template fills the body, saves nothing until Save Note, and asks before it replaces typed text (D78)', async ({ page }) => {
+    await open(page)
+    const use = (name) => page.getByRole('button', { name: `Use Template: ${name}` }).click()
+    await page.getByLabel('Title (optional)').fill('Monday')
+    await use('Daily Reflection')
+    await expect(body(page)).toHaveValue('Three things that went well today:\n\n1.\n2.\n3.')
+    await expect(body(page)).toBeFocused()
+    await expect(body(page)).toBeInViewport()
+    await expect(page.getByLabel('Title (optional)')).toHaveValue('Monday')
+    await expect(page.getByRole('status')).toHaveText('Template added. Tap Save Note to save it.')
+    await expect(page.getByRole('listitem')).toHaveCount(0)
+
+    page.once('dialog', (d) => { expect(d.message()).toBe('Discard changes?'); d.dismiss() })
+    await use('Project Scratchpad')
+    await expect(body(page)).toHaveValue(/^Three things/) // refused: the typed text stays
+    page.once('dialog', (d) => d.accept())
+    await use('Project Scratchpad')
+    await expect(body(page)).toHaveValue('Ideas:\n\nLinks:\n\nRough outline:')
+    await save(page)
+    await expect(page.getByRole('listitem')).toHaveCount(1)
+    await expect(body(page)).toHaveValue('')
+  })
+
+  test('long text wraps and nothing scrolls sideways', async ({ page }) => {
+    await open(page)
+    await page.getByLabel('Title (optional)').fill('Averyverylongtitle'.repeat(8))
+    await body(page).fill('Averyverylongword'.repeat(12))
+    await save(page)
+    await expect(page.getByRole('listitem')).toHaveCount(1)
+    for (const width of wide(page) ? [900, 1100, 1280] : [320, 360, 412]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+      const button = await page.getByRole('button', { name: /^Use Template: Daily/ }).boundingBox()
+      expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44)
     }
   })
 })

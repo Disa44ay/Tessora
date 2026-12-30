@@ -132,7 +132,7 @@ export function TasksPage({ show, onStatus = () => {} }) {
                       return (
                         <li key={task.id}>
                           <input type="checkbox" aria-label={`Done: ${task.title}`} checked={task.done} onChange={(e) => tick(task, e.target.checked)} />
-                          <div className="task-what">
+                          <div className="row-text">
                             {task.title}
                             <p className="meta">
                               {day} {time}

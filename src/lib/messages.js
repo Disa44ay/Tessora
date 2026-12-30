@@ -138,6 +138,9 @@ export const TASKS_EMPTY = {
   not_done: 'Tasks overdue by more than 24 hours move here and remain tickable.',
   done: 'Completed tasks stay here.',
 }
+export const NOTES_STATUS = 'Local notes ready. Search matches titles and full body text.'
+export const notesCountText = (n) => `${n} ${n === 1 ? 'note' : 'notes'}`
+export const TEMPLATE_ADDED = 'Template added. Tap Save Note to save it.'
 export const DELETE_CANCELLED = 'Delete cancelled.' // D77: the user cancelled the Confirm delete? question
 
 // Charts (user, 2026-12-13). What a tap on a bar or slice says, and what an empty chart says. kind is 'bars', 'money' or 'pie'.

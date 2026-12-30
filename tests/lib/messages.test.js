@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TASKS_EMPTY, taskCountsText, tasksStatusText, checkinsText, entriesText, moneyStatusText, habitsStatusText, FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
+import { notesCountText, TASKS_EMPTY, taskCountsText, tasksStatusText, checkinsText, entriesText, moneyStatusText, habitsStatusText, FOLDER_PROMPT_HINT, recoveredText, datesText, joinedText, barTapText, categoryMessage, chartEmptyMessage, emptyDashboardMessage, NO_HABITS_THIS_MONTH, sliceTapText, emptyNotesMessage, habitMessage, moneyMessage, moneyBarTapText, noteMessage, percentText, reminderMessage, settingsMessage, storageLine, taskMessage, tickMessage, usageLine } from '../../src/lib/messages.js'
 
 // D42: every accepted and rejected case has its own message. The wording is proposed and waits for the user's approval.
 describe('habitMessage', () => {
@@ -331,5 +331,11 @@ describe('To-dos screen text', () => {
       not_done: 'Tasks overdue by more than 24 hours move here and remain tickable.',
       done: 'Completed tasks stay here.',
     })
+  })
+})
+
+describe('Notes screen text', () => {
+  it('counts notes, with one note in the singular', () => {
+    expect([0, 1, 2].map(notesCountText)).toEqual(['0 notes', '1 note', '2 notes'])
   })
 })

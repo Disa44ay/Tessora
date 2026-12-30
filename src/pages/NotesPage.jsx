@@ -1,33 +1,33 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { EditDialog } from '../components/EditDialog.jsx'
+import { Icon } from '../components/NavBar.jsx'
+import { NotesArt } from '../components/NotesArt.jsx'
 import { useUnsavedGuard } from '../components/useUnsavedGuard.js'
 import { addNote, deleteNote, editNote, loadNotes } from '../controllers/notes.js'
-import { DELETE_CANCELLED, emptyNotesMessage, noteMessage } from '../lib/messages.js'
+import { DELETE_CANCELLED, emptyNotesMessage, noteMessage, NOTES_STATUS, notesCountText, TEMPLATE_ADDED } from '../lib/messages.js'
+import { matchesSearch, NOTE_TEMPLATES } from '../lib/notes.js'
 
-// Optional title and a required body. Used to add a note and to edit one.
-function NoteForm({ note, submitLabel, onSubmit, onCancel }) {
-  const [title, setTitle] = useState(note?.title ?? '')
-  const [body, setBody] = useState(note?.body ?? '')
-  useUnsavedGuard(note ? 'note-edit-form' : 'note-add', !note && Boolean(title || body))
+const EMPTY = { title: '', body: '' }
+
+// Optional title and a required body. Used to add a note and to edit one; the page holds the text, so a template can fill it.
+function NoteForm({ note, onChange, onSubmit, onCancel, bodyRef }) {
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        onSubmit({ title, body }).then((saved) => {
-          if (saved && !note) {
-            setTitle('')
-            setBody('')
-          }
-        })
+        onSubmit()
       }}
     >
+      {!onCancel && <h3>New Note</h3>}
       <label>
-        Title <input value={title} onInput={(e) => setTitle(e.target.value)} />
+        Title (optional) <input placeholder="Untitled note" value={note.title} onInput={(e) => onChange({ ...note, title: e.target.value })} />
       </label>
       <label>
-        Note <textarea value={body} onInput={(e) => setBody(e.target.value)} />
+        Body (required){' '}
+        <textarea className="lined" ref={bodyRef} placeholder="Write a thought, checklist, or reference..." value={note.body} onInput={(e) => onChange({ ...note, body: e.target.value })} />
       </label>
-      <button type="submit">{submitLabel}</button>
+      {!onCancel && <p className="meta only-wide">Preserves exact line breaks and spacing</p>}
+      <button type="submit">{onCancel ? 'Save Changes' : 'Save Note'}</button>
       {onCancel && (
         <button type="button" onClick={onCancel}>
           Cancel
@@ -37,40 +37,36 @@ function NoteForm({ note, submitLabel, onSubmit, onCancel }) {
   )
 }
 
-export function NotesPage({ show }) {
+export function NotesPage({ show, onStatus = () => {} }) {
   const [notes, setNotes] = useState(null) // null until the first read
   const [query, setQuery] = useState('')
+  const [draft, setDraft] = useState(EMPTY)
   const [editing, setEditing] = useState(null)
+  const bodyRef = useRef(null)
+  useUnsavedGuard('note-add', Boolean(draft.title || draft.body))
 
-  // Every read goes through here, and only the newest one may set the list. refresh() runs after an add, edit or delete that may finish
-  // late, so it reads the search text as it is now, not as it was when the button was clicked.
-  const latest = useRef(0)
-  const current = useRef(query)
-  current.current = query
-  const load = () => {
-    const mine = ++latest.current
-    return loadNotes(current.current).then((found) => {
-      if (mine === latest.current) setNotes(found)
-    })
-  }
-  const refresh = load
+  const refresh = () => loadNotes('').then(setNotes)
   useEffect(() => {
-    load()
-  }, [query])
+    refresh()
+    onStatus(NOTES_STATUS)
+    return () => onStatus('')
+  }, [])
 
-  async function add(fields) {
-    const result = await addNote(fields)
+  const found = (notes ?? []).filter((n) => matchesSearch(n, query))
+
+  async function add() {
+    const result = await addNote(draft)
     show(noteMessage(result, 'add'))
-    if (result.status === 'saved') refresh()
-    return result.status === 'saved'
+    if (result.status !== 'saved') return
+    setDraft(EMPTY)
+    refresh()
   }
 
-  async function edit(id, fields) {
-    const result = await editNote(id, fields)
+  async function edit() {
+    const result = await editNote(editing.id, editing)
     show(noteMessage(result, 'edit'))
     if (result.status === 'saved') setEditing(null)
     refresh()
-    return result.status === 'saved'
   }
 
   async function remove(note) {
@@ -79,30 +75,80 @@ export function NotesPage({ show }) {
     refresh()
   }
 
+  // D78: a template fills the form and saves nothing. Typed text is never replaced without asking.
+  function applyTemplate(body) {
+    if (draft.body.trim() && !confirm('Discard changes?')) return
+    setDraft({ ...draft, body })
+    show(TEMPLATE_ADDED)
+    bodyRef.current.focus()
+  }
+
   return (
     <section>
-      <h2>Notes</h2>
-      <div className="split">
-      <NoteForm submitLabel="Add Note" onSubmit={add} />
-      <div>
-      <label>
-        Search <input type="search" value={query} onInput={(e) => setQuery(e.target.value)} />
-      </label>
-      {notes && <p>{emptyNotesMessage(notes.length, query)}</p>}
-      <ul>
-        {(notes ?? []).map((note) => (
-          <li key={note.id}>
-            {note.title && <strong>{note.title}</strong>}
-            <div style="white-space: pre-wrap">{note.body}</div>
-            <button onClick={() => setEditing(note)}>Edit</button> <button className="danger" onClick={() => remove(note)}>Delete</button>
-          </li>
-        ))}
-      </ul>
+      <div className="title-row page-title">
+        <h2>Notes</h2>
+        {notes && <span className="status-pill only-wide">{notesCountText(notes.length)}</span>}
       </div>
+      <div className="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M16 16 L21 21" />
+        </svg>
+        <input type="search" aria-label="Search notes" placeholder="Search notes by title or body..." value={query} onInput={(e) => setQuery(e.target.value)} />
+      </div>
+      <div className="split">
+        <NoteForm note={draft} onChange={setDraft} onSubmit={add} bodyRef={bodyRef} />
+        {notes && (
+          <div className="stack">
+            <h3>Saved Notes · {found.length}</h3>
+            {notes.length === 0 && !query.trim() && (
+              <div className="card notebook">
+                <div>
+                  <strong>Your local notebook is ready</strong>
+                  <p className="meta">Create a note on the left or get started with a template below.</p>
+                </div>
+                <NotesArt />
+              </div>
+            )}
+            {found.length === 0 && <p className={query.trim() ? 'meta' : 'meta only-narrow'}>{emptyNotesMessage(0, query)}</p>}
+            {found.length > 0 && (
+              <div className="card list-card">
+                <ul>
+                  {found.map((note) => (
+                    <li key={note.id}>
+                      <div className="row-text">
+                        {note.title && <strong>{note.title}</strong>}
+                        <div className="note-body">{note.body}</div>
+                      </div>
+                      <span className="row-actions">
+                        <button onClick={() => setEditing(note)}>Edit</button> <button className="danger" onClick={() => remove(note)}>Delete</button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <h3>Starter Templates</h3>
+            {NOTE_TEMPLATES.map(({ name, hint, body }) => (
+              <div key={name} className="template">
+                <div className="row-text">
+                  <strong>{name}</strong>
+                  <p className="meta">{hint}</p>
+                </div>
+                <button aria-label={`Use Template: ${name}`} onClick={() => applyTemplate(body)}>
+                  <span className="only-wide">Use Template</span>
+                  <span className="only-narrow">
+                    <Icon id="notes" />
+                  </span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       {editing && (
         <EditDialog title="Edit note" show={show} onClose={() => setEditing(null)}>
-          {(close) => <NoteForm key={editing.id} note={editing} submitLabel="Save Changes" onSubmit={(fields) => edit(editing.id, fields)} onCancel={close} />}
+          {(close) => <NoteForm note={editing} onChange={setEditing} onSubmit={edit} onCancel={close} />}
         </EditDialog>
       )}
     </section>

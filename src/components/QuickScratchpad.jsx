@@ -22,7 +22,7 @@ export function QuickScratchpad({ show, onChanged }) {
     <article className="card scratchpad-card">
       <h3 id="scratchpad-title">Quick Scratchpad</h3>
       <form onSubmit={(e) => e.preventDefault()}>
-        <textarea aria-labelledby="scratchpad-title" placeholder="What would make today feel complete?" value={text} onInput={(e) => setText(e.target.value)} />
+        <textarea className="lined" aria-labelledby="scratchpad-title" placeholder="What would make today feel complete?" value={text} onInput={(e) => setText(e.target.value)} />
         <button type="button" onClick={save}>
           Save to Notes
         </button>

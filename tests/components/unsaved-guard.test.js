@@ -80,28 +80,28 @@ describe('Notes add form', () => {
   it('opens clean and marks while the title or the note has text; the search box does not mark', () => {
     const { getByLabelText } = open()
     clean()
-    type(getByLabelText('Search'), 'rent')
+    type(getByLabelText('Search notes'), 'rent')
     clean()
-    type(getByLabelText('Title'), 'Idea')
+    type(getByLabelText('Title (optional)'), 'Idea')
     busy()
-    type(getByLabelText('Title'), '')
+    type(getByLabelText('Title (optional)'), '')
     clean()
-    type(getByLabelText('Note'), 'text')
+    type(getByLabelText('Body (required)'), 'text')
     busy()
   })
   it('lets go after a save and keeps hold after a rejected save', async () => {
     const { getByLabelText, getByText } = open()
-    type(getByLabelText('Title'), 'Idea')
-    fireEvent.click(getByText('Add Note')) // no body: rejected
+    type(getByLabelText('Title (optional)'), 'Idea')
+    fireEvent.click(getByText('Save Note')) // no body: rejected
     await Promise.resolve()
     busy()
-    type(getByLabelText('Note'), 'A thought')
-    fireEvent.click(getByText('Add Note'))
+    type(getByLabelText('Body (required)'), 'A thought')
+    fireEvent.click(getByText('Save Note'))
     await waitFor(clean)
   })
   it('lets go when the screen is left', async () => {
     const { getByLabelText, unmount } = open()
-    type(getByLabelText('Note'), 'text')
+    type(getByLabelText('Body (required)'), 'text')
     busy()
     unmount()
     await waitFor(clean) // the cleanup runs after the unmount call returns
@@ -182,7 +182,7 @@ describe('Edit box (all four screens share it)', () => {
   // Each case seeds one saved item, opens its Edit box and edits the first field.
   const cases = [
     ['To-dos', () => addTask({ title: 'Pay rent', day: '2026-12-30', time: '09:00' }), TasksPage, 'Task'],
-    ['Notes', () => addNote({ title: 'Idea', body: 'A thought' }), NotesPage, 'Title'],
+    ['Notes', () => addNote({ title: 'Idea', body: 'A thought' }), NotesPage, 'Title (optional)'],
     ['Habits', () => addHabit({ name: 'Walk', start_date: '2026-12-01' }), HabitsPage, 'Habit'],
   ]
   it.each(cases)('%s: opening untouched is clean, typing marks, Cancel and Save let go', async (name, seed, Page, label) => {
@@ -221,7 +221,7 @@ describe('Edit box (all four screens share it)', () => {
     await addNote({ title: 'Idea', body: 'A thought' })
     const { findByText, container, unmount } = render(h(NotesPage, { show }))
     fireEvent.click(await findByText('Edit'))
-    type(within(container.querySelector('dialog')).getByLabelText('Title'), 'changed')
+    type(within(container.querySelector('dialog')).getByLabelText('Title (optional)'), 'changed')
     busy()
     unmount()
     await waitFor(clean) // the cleanup runs after the unmount call returns
