@@ -76,8 +76,10 @@ const KINDS = { income: 'Income', expense: 'Expense' }
 
 export function MoneyPage({ currency, show, onStatus = () => {} }) {
   const now = new Date()
-  const [year, setYear] = useState(now.getFullYear())
-  const [month, setMonth] = useState(now.getMonth() + 1)
+  const [picked, setPicked] = useState(null) // the month chosen with the arrows; null is the current one, so a screen left open past midnight moves on
+  const shown = () => picked ?? new Date()
+  const year = shown().getFullYear()
+  const month = shown().getMonth() + 1
   const [data, setData] = useState(null) // null until the first read, so no zero shows before the real figures
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
@@ -93,7 +95,7 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
   // One pair of cards and one set of bars per currency (D38); an empty month shows zeros in the settings currency.
   const totals = data?.totals.length > 0 ? data.totals : [{ currency, income: 0, expense: 0 }]
 
-  const refresh = () => loadMoney(year, month).then(setData)
+  const refresh = () => loadMoney(shown().getFullYear(), shown().getMonth() + 1).then(setData)
   useEffect(() => {
     refresh()
   }, [year, month])
@@ -104,9 +106,7 @@ export function MoneyPage({ currency, show, onStatus = () => {} }) {
   }, [currency])
 
   function moveMonth(step) {
-    const d = new Date(year, month - 1 + step, 1)
-    setYear(d.getFullYear())
-    setMonth(d.getMonth() + 1)
+    setPicked(new Date(year, month - 1 + step, 1))
   }
 
   // One tap on Income or Expense saves (D14).

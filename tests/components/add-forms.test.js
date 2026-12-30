@@ -63,6 +63,27 @@ describe('a screen left open past midnight', () => {
     fireEvent.click(getByRole('button', { name: button }))
     await waitFor(async () => expect((await list(table)).map(dayOf[table])).toEqual(['2026-12-31']))
   })
+  it('Money shows the new month, so the entry it saved is in the list', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 31, 23, 59) })
+    const { getByLabelText, getByRole, findByText } = render(h(MoneyPage, { currency: 'USD', show }))
+    await findByText('December Ledger')
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 1))
+    fireEvent.input(getByLabelText('Amount (USD)'), { target: { value: '5' } })
+    fireEvent.click(getByRole('button', { name: 'Expense' }))
+    await findByText('January Ledger')
+    await findByText(/2027-01-01/)
+  })
+  it('Money stays on a month the user picked', async () => {
+    const { getByLabelText, getByRole, findByText } = render(h(MoneyPage, { currency: 'USD', show }))
+    fireEvent.click(getByRole('button', { name: 'Previous Month' }))
+    const d = new Date()
+    const title = new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long' }) + ' Ledger'
+    await findByText(title)
+    fireEvent.input(getByLabelText('Amount (USD)'), { target: { value: '5' } })
+    fireEvent.click(getByRole('button', { name: 'Expense' }))
+    await waitFor(() => expect(getByLabelText('Amount (USD)').value).toBe(''))
+    await findByText(title)
+  })
   it('Money still saves under a day the user picked', async () => {
     const { getByLabelText, getByRole } = render(h(MoneyPage, { currency: 'USD', show }))
     fireEvent.input(getByLabelText('Date'), { target: { value: '2026-12-02' } })
