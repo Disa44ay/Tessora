@@ -78,6 +78,17 @@ export function App() {
     return startAutoBackup({ onResult: onFolderResult })
   }, [])
 
+  // The app can stay open for days, so a new day's copy is also taken when the user comes back to it (D46).
+  useEffect(() => {
+    const onReturn = () => !document.hidden && snapshotOnOpen().catch(() => {}) // a failed copy is tried again at the next return
+    document.addEventListener('visibilitychange', onReturn)
+    window.addEventListener('focus', onReturn)
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn)
+      window.removeEventListener('focus', onReturn)
+    }
+  }, [])
+
   // The browser's own question before a reload or a closed tab loses typed text.
   useEffect(() => {
     const ask = (e) => !unsaved.canReload() && e.preventDefault()

@@ -1946,3 +1946,27 @@ test('leaving a screen with an unsaved draft asks first, and a saved or empty fo
   await expect(heading('Money')).toBeVisible()
   expect(asked).toHaveLength(3)
 })
+
+// D46: the app may stay open for days, so a new day's copy is also taken when the user comes back to it.
+test('coming back to the open app on a new day takes that day\'s copy, and a restore copy is listed with its time (D46, D97)', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-29T12:00:00'))
+  await page.goto('./')
+  await startAsNewUser(page)
+  const settings = () => page.getByRole('banner').getByRole('button', { name: 'Settings' }).click()
+  const rows = page.locator('.card', { hasText: 'Daily Snapshots' }).getByRole('listitem')
+  for (const [day, event] of [['2026-12-30', 'visibilitychange'], ['2026-12-31', 'focus']]) {
+    await page.clock.setFixedTime(new Date(`${day}T14:05:00`))
+    await page.evaluate((name) => (name === 'focus' ? window : document).dispatchEvent(new Event(name)), event)
+    await expect(async () => {
+      await page.getByRole('navigation').getByRole('button', { name: 'Notes' }).click()
+      await settings()
+      await expect(rows.first()).toContainText(`Dec ${day.slice(-2)}, 2026 · Today`, { timeout: 500 })
+    }).toPass()
+  }
+  await expect(rows).toHaveCount(3)
+  page.on('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Restore Dec 29, 2026' }).click()
+  await expect(page.getByRole('status')).toHaveText('Restored the copy from Dec 29, 2026.')
+  await expect(rows.first()).toContainText(/Dec 31, 2026, 2:05\sPM · Before restore/)
+  await expect(rows).toHaveCount(4)
+})
