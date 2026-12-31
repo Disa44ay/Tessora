@@ -5,6 +5,7 @@ import { addHabit, deleteHabit, setTick } from '../../src/controllers/habits.js'
 import { addNote } from '../../src/controllers/notes.js'
 import { loadUsage } from '../../src/controllers/usage.js'
 import { localDate } from '../../src/lib/date.js'
+import { olderVersion } from '../../src/lib/note-history.js'
 import { setMeta } from '../../src/models/meta.js'
 import { db } from '../../src/models/schema.js'
 
@@ -50,4 +51,13 @@ describe('loadUsage', () => {
     await db.notes.add(note('old', daysAgo(40)))
     expect((await loadUsage(today)).used).toBe(0)
   })
+})
+
+// D66, D100: the older version kept of a note edited on two devices is not a new entry, and its creation time is made up.
+it('does not count the kept version of a note as a day of use (D100)', async () => {
+  const note = { id: 'a', created_at: '2026-12-31T06:00:00.000Z', updated_at: '2026-12-31T06:10:00.000Z', deleted_at: null, title: '', body: 'x' }
+  const kept = olderVersion(note)
+  expect(kept.created_at < '2026-12-31').toBe(true) // it falls on the day before
+  await db.notes.bulkPut([note, kept])
+  expect((await loadUsage('2026-12-31')).used).toBe(1)
 })

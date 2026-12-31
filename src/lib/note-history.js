@@ -14,6 +14,7 @@ export function editedApart(a, b) {
 
 // The older version as a note of its own. Its id and creation time come only from the note and that version, so every device makes the same one
 // and a later import matches it. The offset keeps two notes last edited in the same millisecond apart, because a file may not hold one creation time twice.
+export const isOlderVersion = (row) => row.id.includes('/') // every other id is a UUID
 export function olderVersion(note) {
   const offset = [...note.created_at].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 86_400_000, 0)
   return { ...note, id: `${note.created_at}/${note.updated_at}`, created_at: new Date(Date.parse(note.updated_at) - offset).toISOString() }
