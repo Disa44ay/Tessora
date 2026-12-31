@@ -1,3 +1,4 @@
+import { stamp } from '../lib/fold-names.js'
 import { checkFields, checkRow } from '../lib/validate.js'
 import { markBackupPending } from './meta.js'
 import { db, USER_TABLES } from './schema.js'
@@ -17,6 +18,9 @@ function refuseBaseFields(fields) {
 
 // D100: a note remembers the edit times it grew from.
 const withHistory = (name, before) => (name === 'notes' ? { history: [...(before.history ?? []), before.updated_at] } : {})
+
+// D103: later than the version being changed, also when this device's clock is behind, or the next import would drop the change (D39).
+const editTime = (before) => stamp(before, new Date().toISOString())
 
 async function liveRow(table, id) {
   const row = await table.get(id)
@@ -52,7 +56,7 @@ export async function update(name, id, patch) {
   checkFields(name, patch)
   return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
-    const row = { ...before, ...patch, ...withHistory(name, before), updated_at: new Date().toISOString() }
+    const row = { ...before, ...patch, ...withHistory(name, before), updated_at: editTime(before) }
     checkRow(name, row)
     await table.put(row)
     await markBackupPending()
@@ -64,7 +68,7 @@ export async function softDelete(name, id) {
   const table = tableFor(name)
   return db.transaction('rw', table, db.meta, async () => {
     const before = await liveRow(table, id)
-    const now = new Date().toISOString()
+    const now = editTime(before)
     await table.put({ ...before, ...withHistory(name, before), deleted_at: now, updated_at: now })
     await markBackupPending()
   })

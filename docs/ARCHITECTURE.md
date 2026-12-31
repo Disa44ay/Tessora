@@ -16,7 +16,7 @@ Every table has these base fields:
 ```
 id          uuid
 created_at  ISO datetime
-updated_at  ISO datetime   // merge key
+updated_at  ISO datetime   // merge key; always later than the version it changed (D103)
 deleted_at  ISO datetime | null   // soft delete
 ```
 

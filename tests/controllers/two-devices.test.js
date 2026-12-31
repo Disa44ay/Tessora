@@ -1,12 +1,15 @@
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startFromFile } from '../../src/controllers/actions.js'
 import { localDate } from '../../src/lib/date.js'
 import { exportAll } from '../../src/controllers/export.js'
+import { addHabit, setTick } from '../../src/controllers/habits.js'
 import { importFile } from '../../src/controllers/import.js'
+import { editEntry } from '../../src/controllers/money.js'
 import { addNote, deleteNote, editNote } from '../../src/controllers/notes.js'
 import { listSnapshots, restoreSnapshot, takeSnapshot } from '../../src/controllers/snapshot.js'
+import { addTask, setDone } from '../../src/controllers/tasks.js'
 import { add, list, update } from '../../src/models/repo.js'
 import { db, USER_TABLES } from '../../src/models/schema.js'
 
@@ -160,6 +163,39 @@ describe('a restore counts as the newest change (D99)', () => {
     await edit(pc, 'pc text')
     await on(phone, () => importFile(pc.file))
     expect(bodies(phone)).toEqual(['pc text'])
+  })
+})
+
+// D103: a change is always later than the version it was made from, also on a device whose clock is behind.
+describe('a device clock that is 3 minutes slow (D103)', () => {
+  const NOON = new Date(2026, 11, 20, 12).getTime()
+  const DAY = '2026-12-20'
+  const clock = (d) => vi.setSystemTime(d === phone ? NOON - 180_000 : NOON)
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOON }))
+  afterEach(() => vi.useRealTimers())
+
+  it.each([
+    ['a note edit', 'notes', async () => (await addNote({ body: 'pc' })).note.id, (id) => editNote(id, { body: 'pc again' }), (id) => editNote(id, { body: 'phone' }), { body: 'phone' }],
+    ['a to-do tick', 'tasks', async () => (await addTask({ title: 'Rent', day: DAY, time: '18:00' })).task.id, (id) => update('tasks', id, { title: 'Rent!' }), (id) => setDone(id, true), { done: true, title: 'Rent!' }],
+    ['a money edit', 'money', async () => (await add('money', { kind: 'expense', amount_minor: 500, currency: 'USD', description: '', category: 'food', occurred_at: new Date(NOON).toISOString() })).id, (id) => update('money', id, { description: 'pc' }), (id) => editEntry(id, { amount: '9' }), { amount_minor: 900, description: 'pc' }],
+    ['a habit untick', 'habit_logs', async () => {
+      const { habit } = await addHabit({ name: 'Gym', start_date: DAY })
+      await setTick(habit.id, DAY, true, DAY)
+      return (await list('habit_logs'))[0].id
+    }, (id) => update('habit_logs', id, { done: true }), async () => setTick((await list('habits'))[0].id, DAY, false, DAY), { done: false }],
+    ['a delete', 'notes', async () => (await addNote({ body: 'pc' })).note.id, (id) => editNote(id, { body: 'pc again' }), (id) => deleteNote(id), { deleted_at: expect.any(String) }],
+  ])('%s made on it is not lost', async (_name, table, make, change, changeOnPhone, expected) => {
+    const row = (d) => d.data[table].find((r) => r.id === made)
+    const run = (d, step) => (clock(d), on(d, step))
+    const made = await run(pc, make)
+    await run(pc, () => change(made))
+    await run(phone, () => importFile(pc.file))
+    await run(phone, () => changeOnPhone(made))
+    const out = await run(pc, () => importFile(phone.file))
+    expect(row(pc)).toMatchObject(expected)
+    expect(out.keptBoth).toBe(0) // it grew from the PC's version, so it is one note
+    await run(phone, () => importFile(pc.file))
+    expect(row(phone)).toMatchObject(expected)
   })
 })
 
