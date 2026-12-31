@@ -238,7 +238,7 @@ describe('loadMonth, the figures on the Habits screen', () => {
     const { habit: gone } = await addHabit({ name: 'Gone', ...dates })
     await deleteHabit(gone.id)
     await addHabit({ name: 'Late', start_date: '2026-12-05' })
-    await db.habits.put({ id: 'no-start', name: 'No start', start_date: null, created_at: '2026-12-31T00:00:00.000Z', updated_at: '2026-12-31T00:00:00.000Z', deleted_at: null }) // older data; the app no longer saves one
+    await db.habits.put({ id: 'no-start', name: 'No start', start_date: null, created_at: '2999-01-01T00:00:00.000Z', updated_at: '2999-01-01T00:00:00.000Z', deleted_at: null }) // older data; the app no longer saves one
     const nov = await loadMonth(2026, 11)
     expect(nov.habits.map((h) => h.name)).toEqual(['No start'])
     expect(nov.live.map((h) => h.name)).toEqual(['Late', 'No start'])
