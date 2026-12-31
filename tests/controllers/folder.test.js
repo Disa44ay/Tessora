@@ -492,6 +492,30 @@ it.each([false, true])('adds the kept versions to the saved message, also when t
   expect((await list('notes')).map((n) => n.body).sort()).toEqual([...(changesAgain ? ['arrived late'] : []), 'mine', 'theirs'])
 })
 
+it.each([
+  ['a failed save', new Error('disk'), 'failed'],
+  ['a full device', new DOMException('full', 'QuotaExceededError'), 'no_space'],
+  ['a withdrawn permission', new DOMException('no', 'NotAllowedError'), 'needs_permission'],
+])('still says both versions were kept after %s (D100)', async (_name, error, status) => {
+  const note = await add('notes', { body: 'first' })
+  await new Promise((r) => setTimeout(r, 3))
+  await update('notes', note.id, { body: 'mine' })
+  const { exportAll } = await import('../../src/controllers/export.js')
+  const file = await exportAll()
+  file.data.notes[0] = { ...file.data.notes[0], body: 'theirs', updated_at: '2999-01-01T00:00:00.000Z' }
+  folder.put('tessora-backup.json', JSON.stringify(file))
+  vi.stubGlobal('showDirectoryPicker', async () => folder)
+  await chooseFolder()
+  const original = folder.getFileHandle
+  folder.getFileHandle = async (name, opts) => {
+    if (opts?.create) throw error
+    return original(name, opts)
+  }
+  const out = await syncFolder()
+  expect(out.status).toBe(status)
+  expect(out.message).toContain('Kept both versions of 1 note edited on two devices.')
+})
+
 // D70 (user, 2026-12-13): when the folder file changes a habit's dates, the saved message says so.
 describe('dates changed by the folder file', () => {
   it('adds the new dates to the saved message', async () => {

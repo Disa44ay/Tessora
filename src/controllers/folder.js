@@ -141,8 +141,10 @@ async function sync(now) {
   if (!folder) return result('no_folder')
   let damaged, imported, recoverable, missing, keepOffer, seen
   let sawDamage = false // a damaged file was found in this sync, even if the retry then read a good one; it changes the message only
-  // Every failed exit tells what the earlier merge in this sync produced: changed habit dates (D70) and a damaged file that can be restored (D72).
-  const failed = () => ({ ...result('failed', [SAVE_FAILED, datesText(imported?.datesChanged)].filter(Boolean).join(' ')), ...(recoverable && { recoverable: true }) })
+  // What the merge in this sync did, for every message after it: notes kept in both versions (D100) and changed habit dates (D70).
+  const withNote = (message) => [message, keptBothText(imported?.keptBoth), datesText(imported?.datesChanged)].filter(Boolean).join(' ')
+  // Every failed exit tells that too, and offers the restore of a damaged file (D72).
+  const failed = () => ({ ...result('failed', withNote(SAVE_FAILED)), ...(recoverable && { recoverable: true }) })
   try {
     if ((await folder.queryPermission({ mode: 'readwrite' })) !== 'granted') return NEEDS_PERMISSION
     ;({ damaged, imported, recoverable, missing, keepOffer, seen } = await mergeOutsideChanges(folder, now))
@@ -194,17 +196,14 @@ async function sync(now) {
     await db.transaction('rw', db.meta, async () => {
       if ((await getMeta('backup_pending')) === pending) await setMeta('backup_pending', null)
     })
-    // D70: when the file that was read changed a habit's dates, the message says so after the usual text. D100: so does a note kept in both versions.
-    const message = [DAMAGED_MESSAGE[damaged] ?? (sawDamage ? KEPT_DAMAGED_MESSAGE : 'Backup saved.'), keptBothText(imported?.keptBoth), datesText(imported?.datesChanged)].filter(Boolean).join(' ')
+    const message = withNote(DAMAGED_MESSAGE[damaged] ?? (sawDamage ? KEPT_DAMAGED_MESSAGE : 'Backup saved.'))
     return { ...result(damaged === 'no_copy' || damaged === 'older_kept' ? 'damaged' : 'saved', message), ...(recoverable && { recoverable: true }) }
   } catch (e) {
-    if (e.name === 'NotAllowedError') return NEEDS_PERMISSION
+    if (e.name === 'NotAllowedError') return { ...NEEDS_PERMISSION, message: withNote(NEEDS_PERMISSION.message) }
     const known = spaceError(e)
-    // Every exit that follows a merge tells the changed habit dates (D70) and offers the restore of a kept damaged file (D72).
-    const tail = datesText(imported?.datesChanged)
     const kept = recoverable ? { recoverable: true } : {}
-    if (known.reason === 'no_space') return { ...result('no_space', [known.message, tail].filter(Boolean).join(' ')), ...kept }
-    if (e.name === 'ImportError') return { ...result('blocked', [e.message, tail].filter(Boolean).join(' ')), ...kept }
+    if (known.reason === 'no_space') return { ...result('no_space', withNote(known.message)), ...kept }
+    if (e.name === 'ImportError') return { ...result('blocked', withNote(e.message)), ...kept }
     return failed()
   }
 }

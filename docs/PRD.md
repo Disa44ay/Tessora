@@ -20,7 +20,7 @@ First user: the builder, in Bangladesh, on a phone daily. The product is open so
 | F9 | Habits & goals | A row is a name with a start date and no end date (D75). Grid of habit rows × day columns, ticked by hand. Today and past days only. Days before a row's start date are greyed and not counted |
 | F24 | Dashboard | Habit %: overall, per habit, daily average, weekly, monthly and yearly trend. Money: income vs expense by day, week and month, spending by category, tap a day to see its entries |
 | F10 | Export | One-tap JSON backup via share sheet / download |
-| F11 | Import | Choose a file, or on Chromium a folder. Validate → snapshot → atomic merge: the newest `updated_at` wins and the older copy is dropped (D39) |
+| F11 | Import | Choose a file, or on Chromium a folder. Validate → snapshot → atomic merge: the newest `updated_at` wins and the older copy is dropped (D39), except that a note edited on two devices keeps both versions (D100) |
 | F12 | Auto snapshots | Daily internal snapshot, keep last 7 |
 | F13 | Backup reminder | An always-visible "Last exported" date, and a banner on open when there has been no export or the last one is more than 7 days old (D36) |
 | F21 | Country & currency | First run asks "Where are you from?" from a fixed list; amounts show as currency code + number (`USD 2,200`, `BDT 100.50`; digits grouped by currency, D32), no symbol or full name; changeable in Settings (D13) |
