@@ -168,8 +168,9 @@ describe('a restore counts as the newest change (D99)', () => {
 
 // D103: a change is always later than the version it was made from, also on a device whose clock is behind.
 describe('a device clock that is 3 minutes slow (D103)', () => {
-  const NOON = new Date(2026, 11, 20, 12).getTime()
-  const DAY = '2026-12-20'
+  // Tomorrow, because a new entry never gets an earlier creation time than the last one: only the phone may be behind.
+  const NOON = new Date().setHours(36, 0, 0, 0)
+  const DAY = localDate(new Date(NOON))
   const clock = (d) => vi.setSystemTime(d === phone ? NOON - 180_000 : NOON)
   beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOON }))
   afterEach(() => vi.useRealTimers())
@@ -197,6 +198,21 @@ describe('a device clock that is 3 minutes slow (D103)', () => {
     await run(phone, () => importFile(pc.file))
     expect(row(phone)).toMatchObject(expected)
   })
+})
+
+it('edits on two devices that are both behind the note still get different times, so both versions are kept (D100, D103)', async () => {
+  const ahead = new Date(Date.now() + 86_400_000).toISOString() // saved while a clock was a day ahead
+  for (const d of [phone, pc]) d.data.notes[0].updated_at = ahead
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.2)
+  await edit(phone, 'phone text')
+  random.mockReturnValue(0.7)
+  await edit(pc, 'pc text')
+  random.mockRestore()
+  const before = phone.file
+  expect((await on(phone, () => importFile(pc.file))).keptBoth).toBe(1)
+  await on(pc, () => importFile(before))
+  expect(bodies(phone)).toEqual(['pc text', 'phone text'])
+  expect(byId(pc)).toEqual(byId(phone))
 })
 
 describe('copies dated after today (D99)', () => {

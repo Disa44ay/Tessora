@@ -1,4 +1,3 @@
-import { stamp } from '../lib/fold-names.js'
 import { checkFields, checkRow } from '../lib/validate.js'
 import { markBackupPending } from './meta.js'
 import { db, USER_TABLES } from './schema.js'
@@ -20,7 +19,13 @@ function refuseBaseFields(fields) {
 const withHistory = (name, before) => (name === 'notes' ? { history: [...(before.history ?? []), before.updated_at] } : {})
 
 // D103: later than the version being changed, also when this device's clock is behind, or the next import would drop the change (D39).
-const editTime = (before) => stamp(before, new Date().toISOString())
+// The step is random, so two devices that are both behind do not give different edits the same time, which would count as one edit (D45).
+// shortcut: they still match once in 1000 times, store a device id with each edit if that ever matters.
+function editTime(before) {
+  const now = new Date().toISOString()
+  if (now > before.updated_at) return now
+  return new Date(Date.parse(before.updated_at) + 1 + Math.floor(Math.random() * 1000)).toISOString()
+}
 
 async function liveRow(table, id) {
   const row = await table.get(id)
